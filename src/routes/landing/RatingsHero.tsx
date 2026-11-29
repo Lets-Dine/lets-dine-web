@@ -112,7 +112,7 @@ export function RatingsHero() {
           >
             <img
               src="/img/chicken-sekuwa.jpg"
-              alt=""
+              alt="Chicken sekuwa, a grilled dish from the FeastoX demo menu"
               width={1200}
               height={1600}
               className="size-full scale-105 object-cover"
@@ -200,7 +200,7 @@ function MenuScreen() {
   return (
     <div className="flex h-full flex-col">
       <div className="relative h-[132px] shrink-0">
-        <img src="/img/cover.jpg" alt="" width={720} height={400} className="size-full object-cover" />
+        <img src="/img/cover.jpg" alt={`${RESTAURANT_NAME} restaurant cover photo`} width={720} height={400} className="size-full object-cover" />
         <span className="absolute inset-0 wash-ink" aria-hidden />
         <div className="absolute bottom-3 left-4 right-4">
           <b className="block text-[15px] font-semibold tracking-tight text-white">{RESTAURANT_NAME}</b>
@@ -227,7 +227,7 @@ function MenuScreen() {
           { dish: popular, badge: 'Popular', tone: 'bg-flame-2/15 text-flame-1' },
         ].map(({ dish, badge, tone }) => (
           <div key={dish.name} className="flex gap-2.5 rounded-[14px] bg-surface p-2 ring-1 ring-hairline ring-inset">
-            <img src={dish.image} alt="" width={160} height={160} className="size-[58px] shrink-0 rounded-[10px] object-cover" />
+            <img src={dish.image} alt={dish.name} width={160} height={160} className="size-[58px] shrink-0 rounded-[10px] object-cover" />
             <div className="min-w-0 flex-1 py-0.5">
               <span className={cx('inline-flex rounded-full px-1.5 py-[2px] text-[9px] font-bold', tone)}>{badge}</span>
               <div className="mt-1 truncate text-[12.5px] font-semibold tracking-tight text-ink">{dish.name}</div>
