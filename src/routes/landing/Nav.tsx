@@ -120,18 +120,18 @@ export function LandingNav() {
 
       <header
         className={cx(
-          'fixed inset-x-0 top-0 z-50 transition-[background-color,border-color,backdrop-filter] duration-400 ease-out-quart',
-          compact
-            ? 'border-b border-hairline bg-bg/88 backdrop-blur-xl backdrop-saturate-150'
-            : 'border-b border-transparent bg-transparent',
+          'pointer-events-none fixed inset-x-0 top-0 z-50 px-3 transition-[padding] duration-400 ease-out-quart sm:px-6',
+          compact ? 'pt-3' : 'pt-0',
         )}
       >
         <nav
           aria-label="Primary"
           className={cx(
-            'mx-auto flex w-full max-w-300 items-center justify-between gap-6 px-5 sm:px-8 lg:px-12',
-            'transition-[height] duration-400 ease-out-quart',
-            compact ? 'h-15.5' : 'h-20',
+            'pointer-events-auto mx-auto flex w-full items-center justify-between gap-6',
+            'transition-[height,max-width,padding,background-color,box-shadow,border-radius] duration-400 ease-out-quart',
+            compact
+              ? 'h-15 max-w-250 rounded-2xl bg-bg/50 px-4 shadow-[0_2px_12px_-4px_oklch(0_0_0/0.08)] ring-1 ring-hairline ring-inset backdrop-blur backdrop-saturate-150 sm:px-6'
+              : 'h-20 max-w-300 bg-transparent px-2 sm:px-5 lg:px-9',
           )}
         >
           <Link to="/" className="shrink-0 rounded-md" aria-label="FeastoX — home">
@@ -161,7 +161,7 @@ export function LandingNav() {
             </Link>
             <Link
               to="/get-started"
-              className="inline-flex h-10 items-center rounded-full bg-ink px-5 text-[14.5px] font-semibold text-bg transition-move active:scale-[0.97] hover:bg-flame-3"
+              className="inline-flex h-10 items-center rounded-full bg-flame px-5 text-[14.5px] font-semibold text-white transition-move active:scale-[0.97] hover:bg-flame-3"
             >
               Get started
             </Link>

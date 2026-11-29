@@ -213,6 +213,6 @@ export function buildReceiptSlip(r: ReceiptBody, paper: Paper = '80mm'): Uint8Ar
   if (doc.words) for (const l of wrap(`In words: ${doc.words}`, cols)) s.text(l);
   s.text(rule).raw(ALIGN.center);
   if (doc.notice) for (const l of wrap(doc.notice, cols)) s.text(l);
-  s.text(doc.issuedAt ? 'Thank you' : `Thank you - ${new Date().toLocaleString()}`).raw([LF, LF, LF], CUT);
+  s.text(doc.issuedAt ? 'Thank you' : `Thank you - ${new Date().toLocaleString()}`).text('Powered by FeastoX').raw([LF, LF, LF], CUT);
   return Uint8Array.from(s.bytes);
 }

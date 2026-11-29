@@ -907,3 +907,8 @@ body.driver-active:has([role='dialog']:not(.driver-popover)) .driver-popover { d
 /* AnimatedMoney: each digit is a 0-9 strip that slides to its value, so a change shows every digit in between. */
 .roll-strip { transition-property: transform; transition-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
 @media (prefers-reduced-motion: reduce) { .roll-strip { transition: none; } }
+
+/* ── Landing story stage: idle motion for the floating widgets ── */
+@keyframes morph-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+@keyframes morph-scan { from { transform: translateY(0); } to { transform: translateY(120px); } }
+@keyframes morph-ring { from { transform: scale(0.7); opacity: 0.55; } to { transform: scale(1.8); opacity: 0; } }

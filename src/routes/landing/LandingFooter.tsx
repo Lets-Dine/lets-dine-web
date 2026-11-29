@@ -18,7 +18,22 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
       { label: 'Features', href: '#operations' },
       { label: 'Reports', href: '#dashboard' },
       { label: 'Pricing', href: '/pricing' },
-      ...features.map((f) => ({ label: f.name, href: `/${f.slug}` })),
+    ],
+  },
+  { title: 'Capabilities', links: features.map((f) => ({ label: f.name, href: `/${f.slug}` })) },
+  {
+    title: 'Company',
+    links: [
+      { label: 'About us', href: '/about' },
+      { label: 'Contact us', href: '/contact' },
+      { label: 'Get started', href: '/get-started' },
+    ],
+  },
+  {
+    title: 'Resources',
+    links: [
+      { label: 'Guides', href: '/blog' },
+      ...(legal.ready ? legal.pages.map((p) => ({ label: p.name, href: `/${p.slug}` })) : []),
     ],
   },
 ];
@@ -37,7 +52,7 @@ export function LandingFooter() {
           One system. <span className="italic text-flame-2">Every part of the restaurant.</span>
         </p>
 
-        <div className="mt-14 grid gap-10 border-t border-hairline pt-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr]">
+        <div className="mt-14 grid gap-10 border-t border-hairline pt-10 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1.2fr_1fr_1fr]">
           <div>
             <span className="font-display text-[19px] font-semibold tracking-[-0.03em] text-ink">
               <BrandName />
@@ -98,13 +113,6 @@ export function LandingFooter() {
 
         <div className="mt-14 flex flex-col gap-3 border-t border-hairline pt-6 text-[12.5px] text-ink-4 sm:flex-row sm:items-center sm:justify-between">
           <span>© {new Date().getFullYear()} <BrandName />. Built for dining rooms.</span>
-          <nav aria-label="Legal" className="flex flex-wrap gap-x-5 gap-y-1">
-            {legal.ready && legal.pages.map((p) => (
-              <Link key={p.slug} to={`/${p.slug}`} className="hover:text-flame-1">{p.name}</Link>
-            ))}
-            <Link to="/blog" className="hover:text-flame-1">Guides</Link>
-            <a href="/llms.txt" className="hover:text-flame-1">Info for AI</a>
-          </nav>
           {/* <span>
             Dishes, ratings and figures throughout this page come from Sekuwa Ghar, the demo restaurant you can open
             at <Link to="/demo" className="font-medium text-ink-3 underline underline-offset-2 hover:text-flame-1">/demo</Link>.

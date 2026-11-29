@@ -27,6 +27,9 @@ import { TopBar } from './Shell';
 /** The server's key for an order refused because the branch is closed or switched off. */
 const BRANCH_CLOSED_KEY = 'ORDER_BRANCH_CLOSED';
 
+/** Where the last order was sent, so a remounted checkout can follow it instead of bouncing to an empty cart. */
+let lastPlaced: { path: string; at: number } | null = null;
+
 export function Checkout() {
   const { menu, customer, floor, dinerIdentity, setDinerIdentity, floorPlace, setFloorPlace, identityLabel, session, base, guest, openVisit } =
     useRestaurant();
@@ -155,8 +158,13 @@ export function Checkout() {
   };
 
   // Emptying the cart on success must not trip this guard and bounce the diner
-  // back to an empty cart instead of their new order.
-  if (cart.lines.length === 0 && !placed) return <Navigate to={`${base}/cart`} replace />;
+  // back to an empty cart instead of their new order. A guest's order opens their
+  // visit, which swaps the layout and remounts this screen with `placed` lost, so
+  // the guard also honours the order screen we have just sent them to.
+  if (cart.lines.length === 0 && !placed) {
+    const justPlaced = lastPlaced && Date.now() - lastPlaced.at < 5000 ? lastPlaced.path : null;
+    return <Navigate to={justPlaced ?? `${base}/cart`} replace />;
+  }
 
   const placeOrder = async () => {
     if (!canSubmit) return;
@@ -187,6 +195,7 @@ export function Checkout() {
       if (isDelivery) rememberPlace({ address: address.trim(), pin });
       track('order_placed', { orderId: order.id, total: order.total, items: cart.count });
       setPlaced(true);
+      lastPlaced = { path: `${base}/order/${order.id}`, at: Date.now() };
       cart.clear();
       cart.rotateIdempotencyKey();
       rememberOrder(order);

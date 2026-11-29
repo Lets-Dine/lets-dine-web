@@ -99,7 +99,7 @@ export function RatingsHero() {
             <Figure refCb={repeatRef} value={`${repeat}%`} label="Orders that reorder a dish" />
             <Figure refCb={countRef} value={Number(count).toLocaleString('en-US')} label="Ratings left by diners" />
           </div>
-          <p data-hero-rise className="mt-3 max-w-lg text-[12px] leading-relaxed text-ink-3">Sample data from a demo restaurant.</p>
+          {/* <p data-hero-rise className="mt-3 max-w-lg text-[12px] leading-relaxed text-ink-3">Sample data from a demo restaurant.</p> */}
         </div>
 
         {/* ── The product ──────────────────────────────────────── */}

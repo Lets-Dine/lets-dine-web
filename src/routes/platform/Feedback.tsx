@@ -32,7 +32,7 @@ export function PlatformFeedback() {
       (f) =>
         (status === 'all' || f.status === status) &&
         (type === 'all' || f.type === type) &&
-        (!needle || [f.message, f.restaurantName, f.senderName, f.pagePath].some((v) => v.toLowerCase().includes(needle))),
+        (!needle || [f.message, f.restaurantName ?? '', f.senderName, f.pagePath].some((v) => v.toLowerCase().includes(needle))),
     );
   }, [all, status, type, keyword]);
 
@@ -79,9 +79,9 @@ export function PlatformFeedback() {
               <li key={f.id} className="border-b border-hairline px-4 py-4 last:border-0 sm:px-5">
                 <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-ink-3">
                   <Badge tone={TYPE_TONE[f.type]}>{FEEDBACK_TYPE_LABEL[f.type]}</Badge>
-                  <span className="font-semibold text-ink">{f.restaurantName}</span>
+                  <span className="font-semibold text-ink">{f.restaurantName ?? 'Website contact form'}</span>
                   <span>
-                    {f.senderName} · {f.senderRole.toLowerCase()}
+                    {f.senderName}{f.senderRole && ` · ${f.senderRole.toLowerCase()}`}
                   </span>
                   {f.pagePath && <span className="text-ink-4">{f.pagePath}</span>}
                   <span className="ml-auto text-ink-4">{relTime(f.createdAt)}</span>

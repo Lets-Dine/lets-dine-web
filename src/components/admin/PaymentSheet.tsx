@@ -1069,7 +1069,6 @@ export function PaymentSheet({
                   />
                 </div>
                 {buyerBad && <p className="text-[13px] text-[oklch(0.539_0.163_36)]">A PAN needs the buyer's name and exactly 9 digits.</p>}
-                {!buyerBad && !(effectiveBuyer && buyerPan) && <p className="text-[13px] text-[oklch(0.463_0.031_74)]">Without name and PAN this prints as an abbreviated tax invoice.</p>}
               </div>
             )}
 

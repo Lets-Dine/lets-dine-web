@@ -13,6 +13,7 @@ import { RestaurantTypes } from './landing/RestaurantTypes';
 import { Faq } from './landing/Faq';
 import { FinalCta } from './landing/FinalCta';
 import { LandingFooter } from './landing/LandingFooter';
+import { HeroV2, NightJourney, ProblemV2, StartSteps } from './landing/StoryV2';
 import { ScrollTrigger, scrollToSection, useRefreshOnLoad, useSmoothScroll } from './landing/motion';
 
 const PAPER = '#f6f1e7';
@@ -30,7 +31,9 @@ const DINER = '#12100e';
  * diner routes are never left holding it.
  */
 export function Landing() {
-  const { hash } = useLocation();
+  const { hash, search } = useLocation();
+  // The story-led page is the homepage; `/?v=1` still shows the original.
+  const v2 = new URLSearchParams(search).get('v') !== '1';
 
   usePageTitle(home.title, home.description, home.keywords);
 
@@ -65,15 +68,30 @@ export function Landing() {
     <div className="min-h-dvh bg-bg text-ink">
       <LandingNav />
       <main id="main">
-        <Hero />
-        <Marquee />
-        <Operations />
-        <TaglineReveal />
-        <Dashboard />
-        <RatingsTeaser />
-        <RestaurantTypes />
-        <Faq />
-        <FinalCta />
+        {v2 ? (
+          <>
+            <HeroV2 />
+            <ProblemV2 />
+            <NightJourney />
+            <RatingsTeaser />
+            <StartSteps />
+            <RestaurantTypes />
+            <Faq />
+            <FinalCta />
+          </>
+        ) : (
+          <>
+            <Hero />
+            <Marquee />
+            <Operations />
+            <TaglineReveal />
+            <Dashboard />
+            <RatingsTeaser />
+            <RestaurantTypes />
+            <Faq />
+            <FinalCta />
+          </>
+        )}
       </main>
       <LandingFooter />
     </div>

@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { fetchOrder, listPayments } from '../../api/staff';
+import { fetchOrder, listPayments, reprintKitchenTickets } from '../../api/staff';
 import { formatMoney } from '../../domain/money';
 import { STATUS_LABEL, focusMap, itemStatusSummary, unpaidTotal } from '../../domain/orderStatus';
 import type { Order, Payment } from '../../domain/types';
-import { Contact } from '../../components/icons';
+import { Contact, Printer } from '../../components/icons';
 import { MapLink } from '../../components/admin/MapLink';
 import { CourierTag } from '../../components/admin/delivery';
 import { ADMIN_GHOST, Loading, StatusPill } from '../../components/admin/kit';
@@ -19,6 +19,7 @@ import { usePayingOrder } from '../../components/admin/usePayingOrder';
 import { DISPLAY, cx } from '../../components/ui';
 import { relativeTime } from '../../components/time';
 import { useAuth, useStaff } from '../../state/AuthContext';
+import { useToast } from '../../state/ToastContext';
 import { useAsync } from '../../state/useAsync';
 import { useNow } from '../../state/useNow';
 import { useDashboard } from './AdminLayout';
@@ -70,6 +71,8 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
   const { setPayingId, payingOrder } = usePayingOrder([order]);
   const { menu } = useDashboard();
   const { allows } = useAuth();
+  const push = useToast();
+  const [printOpen, setPrintOpen] = useState(false);
   const staff = useStaff();
   // The bills this order's visit produced — paying raises the invoice, so ask once it is paid. A delivery's cash-on-delivery
   // bill opens when it goes out, before anyone has paid it, so ask from then on.
@@ -144,7 +147,7 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
         ← Orders
       </Link>
 
-      <header className="mb-6 flex animate-rise flex-wrap items-end justify-between gap-x-6 gap-y-5 [animation-delay:40ms]">
+      <header className="relative z-20 mb-6 flex animate-rise flex-wrap items-end justify-between gap-x-6 gap-y-5 [animation-delay:40ms]">
         <div className="min-w-0">
           <h1 className={cx(DISPLAY, 'wrap-break-word text-[clamp(34px,6vw,56px)] leading-none tracking-[-0.03em]')}>{place}</h1>
           <p className="mt-3 text-[15px] text-ink-2 tnum">
@@ -193,9 +196,53 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
               Pay this order · {formatMoney(unpaidTotal(order, paidQty), order.currency)}
             </button>
           )}
-          <button type="button" onClick={() => void printOrderSlip(order)} className={cx(ADMIN_GHOST, 'h-11 px-5 text-[15px]')}>
-            Print slip
-          </button>
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="Print"
+              aria-haspopup="menu"
+              aria-expanded={printOpen}
+              onClick={() => setPrintOpen((o) => !o)}
+              className={cx(ADMIN_GHOST, 'size-11 justify-center !px-0')}
+            >
+              <Printer size={18} />
+            </button>
+            {printOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setPrintOpen(false)} />
+                <div role="menu" className="absolute right-0 z-50 mt-2 w-64 rounded-2xl bg-surface p-2 shadow-xl ring-1 ring-hairline ring-inset">
+                  {[
+                    { label: 'Order slip', run: () => printOrderSlip(order) },
+                    {
+                      label: 'Kitchen tickets',
+                      run: () =>
+                        reprintKitchenTickets(order.id).then(
+                          () => push('Kitchen tickets sent to the printer', '🖨️'),
+                          (e: Error) => push(e.message, '⚠️'),
+                        ),
+                    },
+                    ...(bills.data ?? []).map((bill) => ({
+                      label: bill.invoiceNumber != null && bill.fiscalYear ? `Invoice ${bill.invoiceNumber} · ${bill.fiscalYear}` : 'Bill',
+                      run: () => printBill(bill),
+                    })),
+                  ].map((o) => (
+                    <button
+                      key={o.label}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setPrintOpen(false);
+                        void o.run();
+                      }}
+                      className="flex w-full rounded-lg px-3 py-2.5 text-left text-[13.5px] font-semibold text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink"
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
           {cancel}
         </div>
       </header>
@@ -285,9 +332,6 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
                   {bill.invoiceNumber != null && bill.fiscalYear ? `Invoice ${bill.invoiceNumber} · ${bill.fiscalYear}` : 'Bill'}
                   {bill.paymentStatus !== 'PAID' && <span className="ml-2 font-normal text-gold">{money(bill.total - bill.paidAmount)} owed</span>}
                 </span>
-                <button type="button" onClick={() => void printBill(bill)} className="font-semibold text-flame-1 hover:underline">
-                  Print
-                </button>
               </div>
             ))}
           </Section>

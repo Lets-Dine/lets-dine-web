@@ -3,17 +3,8 @@ import { Link } from 'react-router-dom';
 import { cx } from '../../components/ui';
 import { Band, BODY, DISPLAY_LG, DISPLAY_MD, LEAD, RAIL, SplitHeading } from './kit';
 import { useReveal } from './motion';
+import { AREAS } from './data';
 import { BooksPanel, StockPanel } from './panels';
-
-/** Each card links to the keyword page that goes deeper, so the homepage passes weight to them. */
-const AREAS = [
-  { slug: 'restaurant-pos', title: 'POS and billing', body: 'Take orders at the counter or the table, settle by payment mode, print guest receipts and show the bill on a customer display.' },
-  { slug: 'qr-ordering', title: 'QR table ordering', body: 'Diners scan, order and follow their food in the phone browser. No app, no account, and the order lands in the same queue as the till.' },
-  { slug: 'kitchen-display-system', title: 'Kitchen and bar screens', body: 'Tickets for the kitchen and the bar, from new to ready, with the status flowing back to the table.' },
-  { slug: 'restaurant-delivery', title: 'Delivery', body: 'Delivery orders from a link, with partners and riders and the cash and fees each one holds.' },
-  { slug: 'table-management', title: 'Floors and tables', body: 'Lay out floors and tables, give each table its own QR code, and retire a printed code in one click.' },
-  { slug: null, title: 'Staff, roles and branches', body: 'Several branches in one account, staff roles, approvals for sensitive actions and an audit log of every change.' },
-] as const;
 
 function Row({ title, body, points, link, flip, children }: { title: string; body: string; points: string[]; link: { to: string; label: string }; flip?: boolean; children: ReactNode }) {
   return (
@@ -97,7 +88,7 @@ export function Operations() {
           loading="lazy"
           className="w-full rounded-[22px] ring-1 ring-hairline ring-inset"
         />
-        <figcaption className="mt-3 text-[12px] text-ink-3">Illustration. Figures shown are sample data.</figcaption>
+        {/* <figcaption className="mt-3 text-[12px] text-ink-3">Illustration. Figures shown are sample data.</figcaption> */}
       </figure>
     </Band>
   );

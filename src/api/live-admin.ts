@@ -597,6 +597,13 @@ export interface SignUpInput {
   pin: string;
   /** Another restaurant's slug, from /get-started?ref= */
   referralCode?: string;
+  /** The 6 digit code mailed by `sendSignUpCode`. */
+  emailCode: string;
+}
+
+/** Mails a verification code to the address; sign-up refuses to create anything without it. */
+export async function sendSignUpCode(email: string): Promise<void> {
+  await apiRequest('/auth/signup/code', { method: 'POST', body: JSON.stringify({ email: email.trim() }) });
 }
 
 /** Creates the restaurant, its owner and the trial. The caller signs in afterwards with the same email and PIN. */
@@ -608,6 +615,7 @@ export async function signUp(input: SignUpInput): Promise<void> {
       legalName: input.legalName.trim(),
       slug: input.slug,
       owner: { name: input.ownerName.trim(), email: input.email.trim(), phone: input.phone, pin: input.pin.trim() },
+      emailCode: input.emailCode.trim(),
       ...(input.referralCode ? { referralCode: input.referralCode } : {}),
     }),
   });

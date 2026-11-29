@@ -26,6 +26,7 @@ import * as live from './live-admin';
 export type { StaffDraft, UploadTarget } from './admin';
 export type { BranchDraft, SignUpInput } from './live-admin';
 export const signUp = live.signUp;
+export const sendSignUpCode = live.sendSignUpCode;
 export {
   SUBSCRIPTION_ENABLED,
   changePlan,

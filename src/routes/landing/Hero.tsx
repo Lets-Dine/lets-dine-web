@@ -81,7 +81,7 @@ export function Hero() {
               <KitchenPanel />
             </div>
           </div>
-          <p className="mt-4 text-[12px] text-ink-3 lg:ml-12">Sample data from a demo restaurant.</p>
+          {/* <p className="mt-4 text-[12px] text-ink-3 lg:ml-12">Sample data from a demo restaurant.</p> */}
         </div>
       </div>
     </section>

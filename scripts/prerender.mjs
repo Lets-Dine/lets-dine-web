@@ -49,6 +49,22 @@ const pages = [
     priority: '0.8',
   },
   {
+    path: '/about',
+    title: 'About us · FeastoX',
+    description: 'FeastoX is restaurant software built for Nepal: QR ordering, POS, kitchen display, inventory and accounts.',
+    h1: 'Software built for dining rooms in Nepal.',
+    body: '<p>FeastoX puts QR table ordering, POS, kitchen display, inventory, accounts and delivery in one system.</p>',
+    priority: '0.5',
+  },
+  {
+    path: '/contact',
+    title: 'Contact us · FeastoX',
+    description: 'Get in touch with the FeastoX team for support, sales or partnerships.',
+    h1: 'Talk to the FeastoX team.',
+    body: `<p>Email <a href="mailto:${legal.email}">${legal.email}</a>.</p>`,
+    priority: '0.5',
+  },
+  {
     path: '/get-started',
     title: 'Get started — FeastoX for restaurants',
     description: 'Bring your restaurant onto FeastoX in a few minutes: tell us about your restaurant and create your owner account.',

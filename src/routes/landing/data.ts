@@ -215,3 +215,13 @@ export const VERIFIED_REVIEWS = [
     verified: 'Verified · ordered 1 week ago',
   },
 ];
+
+/** Each card links to the keyword page that goes deeper, so the homepage passes weight to them. */
+export const AREAS = [
+  { slug: 'restaurant-pos', title: 'POS and billing', body: 'Take orders at the counter or the table, settle by payment mode, print guest receipts and show the bill on a customer display.' },
+  { slug: 'qr-ordering', title: 'QR table ordering', body: 'Diners scan, order and follow their food in the phone browser. No app, no account, and the order lands in the same queue as the till.' },
+  { slug: 'kitchen-display-system', title: 'Kitchen and bar screens', body: 'Tickets for the kitchen and the bar, from new to ready, with the status flowing back to the table.' },
+  { slug: 'restaurant-delivery', title: 'Delivery', body: 'Delivery orders from a link, with partners and riders and the cash and fees each one holds.' },
+  { slug: 'table-management', title: 'Floors and tables', body: 'Lay out floors and tables, give each table its own QR code, and retire a printed code in one click.' },
+  { slug: null, title: 'Staff, roles and branches', body: 'Several branches in one account, staff roles, approvals for sensitive actions and an audit log of every change.' },
+] as const;

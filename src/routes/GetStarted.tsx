@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { signUp } from '../api/staff';
+import { sendSignUpCode, signUp } from '../api/staff';
 import { IS_LIVE_API } from '../api/http';
 import { ApiError } from '../api/store';
 import { useAuth } from '../state/AuthContext';
@@ -116,7 +116,8 @@ const QUESTIONS: Question[] = [
 ];
 
 const CONFIRM_STEP = QUESTIONS.length;
-const SUCCESS_STEP = QUESTIONS.length + 1;
+const VERIFY_STEP = QUESTIONS.length + 1;
+const SUCCESS_STEP = QUESTIONS.length + 2;
 
 const GROUPS = ['Restaurant', 'Owner', 'Confirm'] as const;
 
@@ -256,6 +257,7 @@ function ConfirmStage({
   onSubmit,
   submitting,
   error,
+  submitLabel,
 }: {
   values: Record<FieldId, string>;
   referralCode?: string;
@@ -264,6 +266,7 @@ function ConfirmStage({
   onSubmit: () => void;
   submitting: boolean;
   error?: string;
+  submitLabel: string;
 }) {
   const rows: { label: string; value: string; step: number }[] = [
     { label: 'Restaurant', value: values.restaurantName, step: 0 },
@@ -318,10 +321,76 @@ function ConfirmStage({
           Back
         </GhostButton>
         <PrimaryButton onClick={onSubmit} disabled={submitting} type="button">
-          {submitting ? 'Creating your account…' : 'Create my account'}
+          {submitting ? 'Sending a code…' : submitLabel}
           {!submitting && <ChevronRight size={18} />}
         </PrimaryButton>
       </div>
+    </div>
+  );
+}
+
+function VerifyStage({
+  email,
+  onBack,
+  onResend,
+  onSubmit,
+  submitting,
+  error,
+}: {
+  email: string;
+  onBack: () => void;
+  onResend: () => void;
+  onSubmit: (code: string) => void;
+  submitting: boolean;
+  error?: string;
+}) {
+  const [code, setCode] = useState('');
+  const ready = /^\d{6}$/.test(code);
+
+  return (
+    <div className="animate-rise mx-auto flex w-full max-w-140 flex-col gap-7 px-5">
+      <div>
+        <h1 className={cx(DISPLAY_LG, 'text-balance text-ink')}>Check your email.</h1>
+        <p className="mt-3 text-[15px] leading-relaxed text-ink-3">
+          We sent a 6 digit code to <span className="font-medium text-ink">{email}</span>. Enter it to create your account.
+        </p>
+      </div>
+
+      <input
+        autoFocus
+        type="text"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        maxLength={6}
+        value={code}
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && ready && !submitting) onSubmit(code);
+        }}
+        placeholder="123456"
+        aria-label="Verification code"
+        className="tnum rounded-full bg-surface-2 px-7 py-4 text-[23px] font-medium tracking-[0.3em] text-ink outline-none ring-1 ring-hairline ring-inset placeholder:font-normal placeholder:tracking-normal placeholder:text-ink-3 focus:ring-[1.5px] focus:ring-flame-2/35"
+      />
+
+      {error && (
+        <p role="alert" className="text-[13.5px] text-berry-ink">
+          {error}
+        </p>
+      )}
+
+      <div className="flex items-center gap-3">
+        <GhostButton onClick={onBack}>
+          <ChevronLeft size={16} />
+          Back
+        </GhostButton>
+        <PrimaryButton onClick={() => onSubmit(code)} disabled={!ready || submitting} type="button">
+          {submitting ? 'Creating your account…' : 'Verify and create account'}
+          {!submitting && <ChevronRight size={18} />}
+        </PrimaryButton>
+      </div>
+      <button type="button" onClick={onResend} className="self-start text-[13.5px] font-semibold text-flame-1 hover:text-flame-2">
+        Send a new code
+      </button>
     </div>
   );
 }
@@ -386,6 +455,8 @@ export function GetStarted() {
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
+  /** The address a code was last mailed to, so going Back and forward again does not trip the resend cooldown. */
+  const [codeSentTo, setCodeSentTo] = useState<string>();
   const { signIn } = useAuth();
   const navigate = useNavigate();
 
@@ -395,7 +466,22 @@ export function GetStarted() {
     setValues((prev) => ({ ...prev, [id]: value }));
   }
 
-  async function handleCreate() {
+  async function handleSendCode(force = false) {
+    setError(undefined);
+    if (!IS_LIVE_API || (!force && codeSentTo === values.email)) return setStep(VERIFY_STEP);
+
+    setSubmitting(true);
+    try {
+      await sendSignUpCode(values.email);
+      setCodeSentTo(values.email);
+      setStep(VERIFY_STEP);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Something went wrong. Please try again.');
+    }
+    setSubmitting(false);
+  }
+
+  async function handleCreate(emailCode: string) {
     setSubmitting(true);
     setError(undefined);
     if (!IS_LIVE_API) {
@@ -409,11 +495,11 @@ export function GetStarted() {
     const base = slugify(values.restaurantName);
     try {
       try {
-        await signUp({ ...values, slug: base, referralCode });
+        await signUp({ ...values, slug: base, referralCode, emailCode });
       } catch (err) {
         // The name is taken by somebody else: retry once with a suffix rather than make the owner invent a slug.
         if (!(err instanceof ApiError) || err.key !== 'RESTAURANT_SLUG_ALREADY_EXISTS') throw err;
-        await signUp({ ...values, slug: `${base}-${Math.random().toString(36).slice(2, 6)}`, referralCode });
+        await signUp({ ...values, slug: `${base}-${Math.random().toString(36).slice(2, 6)}`, referralCode, emailCode });
       }
       await signIn(values.email, values.pin);
       navigate('/admin', { replace: true });
@@ -468,6 +554,20 @@ export function GetStarted() {
             referralCode={referralCode}
             onEdit={(target) => setStep(target)}
             onBack={() => setStep((s) => Math.max(s - 1, 0))}
+            onSubmit={() => handleSendCode()}
+            submitting={submitting}
+            error={error}
+            submitLabel="Verify my email"
+          />
+        )}
+        {step === VERIFY_STEP && (
+          <VerifyStage
+            email={values.email}
+            onBack={() => {
+              setError(undefined);
+              setStep(CONFIRM_STEP);
+            }}
+            onResend={() => handleSendCode(true)}
             onSubmit={handleCreate}
             submitting={submitting}
             error={error}

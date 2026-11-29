@@ -26,15 +26,20 @@ export const sendFeedback = (draft: FeedbackDraft) =>
 
 export const getFeedbackSignature = () => apiRequest<UploadSignature>('/restaurant/feedback/screenshot-signature', { method: 'POST', headers: authHeaders() });
 
+/** The public contact form. Lands in the operator inbox below as a question with no restaurant. */
+export const sendContact = (body: { name: string; email: string; message: string }) =>
+  apiRequest<null>('/public/contact', { method: 'POST', body: JSON.stringify(body) });
+
 /* ── Operator inbox ────────────────────────────────────────────────── */
 
 export interface FeedbackItem {
   id: string;
-  restaurantId: string;
-  restaurantName: string;
+  /** Null for a message from the website contact form. */
+  restaurantId: string | null;
+  restaurantName: string | null;
   senderName: string;
   senderEmail: string;
-  senderRole: 'OWNER' | 'MANAGER' | 'STAFF';
+  senderRole: 'OWNER' | 'MANAGER' | 'STAFF' | null;
   type: FeedbackType;
   message: string;
   screenshotUrl: string | null;

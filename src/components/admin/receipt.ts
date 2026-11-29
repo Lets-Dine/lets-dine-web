@@ -71,7 +71,7 @@ export interface ReceiptBody {
 
 /** What makes the paper an invoice, resolved once so both renderers print the same words. */
 export interface ReceiptDoc {
-  /** "TAX INVOICE", "ABBREVIATED TAX INVOICE", "INVOICE", "CREDIT NOTE" or "BILL". */
+  /** "TAX INVOICE", "INVOICE", "CREDIT NOTE" or "BILL". */
   title: string;
   /** "2083/84-41", or undefined for a bill that has no number. */
   number?: string;
@@ -109,7 +109,7 @@ export function invoiceDoc(p: Payment, restaurant: ReceiptRestaurant, totals: Re
   const buyer = p.buyerName?.trim() ? { buyerName: p.buyerName.trim(), buyerPan: p.buyerPan?.trim() || undefined } : {};
   return {
     // Only a VAT-registered seller may call it a tax invoice; anyone else's numbered bill says plainly that it is not one.
-    title: !registered ? 'BILL' : !charged ? 'INVOICE' : buyer.buyerPan ? 'TAX INVOICE' : 'ABBREVIATED TAX INVOICE',
+    title: !registered ? 'BILL' : !charged ? 'INVOICE' : 'TAX INVOICE',
     notice: registered ? undefined : 'This is not a tax invoice.',
     numberLabel: registered ? 'Invoice no.' : 'Bill no.',
     number: `${p.fiscalYear}-${p.invoiceNumber}`,
@@ -336,6 +336,7 @@ function printInBrowser(body: ReceiptBody, sheet: Window): boolean {
     <div class="rule"></div>
     ${doc.notice ? `<p class="center notice">${escapeHtml(doc.notice)}</p>` : ''}
     <p class="center muted">Thank you${doc.issuedAt ? '' : ` · ${new Date().toLocaleString()}`}</p>
+    <p class="center muted">Powered by <b>FeastoX</b></p>
   </div>
   <script>window.onload = function () { setTimeout(function () { window.print(); }, 350); };</script>
   </body></html>`);
