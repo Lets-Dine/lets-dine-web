@@ -88,7 +88,7 @@ function writeTicketLines(s: Slip, ticket: KitchenTicket, cols: number) {
     const head = `${stop ? '-' : ''}${Math.abs(line.qtyDelta)}x ${line.dishNameSnapshot}`;
     s.raw(SIZE(0x01), BOLD(true));
     // Double height keeps the width, so the same column count applies.
-    for (const l of wrap(stop ? `VOID ${head}` : head, cols)) s.text(l);
+    for (const l of wrap(stop ? `CANCEL ${head}` : head, cols)) s.text(l);
     s.raw(SIZE(0x00), BOLD(false));
     if (line.variantNameSnapshot) for (const l of wrap(`  ${line.variantNameSnapshot}`, cols)) s.text(l);
     for (const name of line.addOnNames) for (const l of wrap(`  + ${name}`, cols)) s.text(l);

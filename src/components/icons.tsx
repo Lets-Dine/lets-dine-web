@@ -176,6 +176,14 @@ export const Plate = ({ size = 16, className }: IconProps) => (
   </svg>
 );
 
+/** A wall screen: the kitchen display, as opposed to a paper ticket. */
+export const Screen = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <rect x="3" y="4" width="18" height="12" rx="2" />
+    <path d="M8 20h8M12 16v4" />
+  </svg>
+);
+
 export const Box = ({ size = 16, className }: IconProps) => (
   <svg {...base(size)} className={className}>
     <path d="M12 3l8 4v10l-8 4-8-4V7l8-4z" strokeLinejoin="round" />

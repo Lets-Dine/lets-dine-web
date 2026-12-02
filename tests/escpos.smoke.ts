@@ -29,7 +29,7 @@ assert.deepEqual([...slip.slice(-4)], [0x1d, 0x56, 0x42, 0x03]); // ends with th
 assert.ok(!text(slip).includes('CANCELLED'));
 
 const voided = text(buildSlip({ ...ticket(-2), station: 'BAR' }, '58mm'));
-assert.ok(voided.includes('CANCELLED - STOP MAKING') && voided.includes('VOID -2x Chicken Momo'));
+assert.ok(voided.includes('CANCELLED - STOP MAKING') && voided.includes('CANCEL -2x Chicken Momo'));
 // No printable line may exceed the paper's columns, or the printer wraps it mid-word.
 for (const paper of ['80mm', '58mm'] as const) {
   for (const line of text(buildSlip(ticket(2), paper)).split('\n')) {

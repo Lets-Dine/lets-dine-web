@@ -2,7 +2,8 @@ import { useEffect, useRef } from 'react';
 import features from './content/features.json';
 import { Feature } from './routes/Feature';
 import { RatingsAndMenu } from './routes/RatingsAndMenu';
-import { Company } from './routes/Company';
+import { About } from './routes/About';
+import { Contact } from './routes/Contact';
 import { Legal } from './routes/Legal';
 import { legal } from './content/legal';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
@@ -206,8 +207,8 @@ export default function App() {
               {/* Where an owner activates a restaurant that was already set up for them (from the order welcome screen). */}
               <Route path="/claim" element={<Claim />} />
               <Route path="/pricing" element={<Pricing />} />
-              <Route path="/about" element={<Company page="about" />} />
-              <Route path="/contact" element={<Company page="contact" />} />
+              <Route path="/about" element={<About />} />
+              <Route path="/contact" element={<Contact />} />
               <Route path="/blog" element={<BlogIndex />} />
               <Route path="/blog/:slug" element={<BlogPost />} />
               {legal.pages.map((p) => (

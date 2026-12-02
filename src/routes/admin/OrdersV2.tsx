@@ -8,7 +8,7 @@ import { CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
 import { useOrderSheet } from '../../components/admin/OrderSheet';
 import { PayOrderHost } from '../../components/admin/PayOrderHost';
 import { NewOrderButton } from '../../components/admin/NewOrder';
-import { PosModeButton } from '../../components/admin/PosModeButton';
+import { KdsModeButton, PosModeButton } from '../../components/admin/PosModeButton';
 import { useDashboard } from './AdminLayout';
 import { useLaneOrders } from './useLaneOrders';
 import { usePayingOrder } from '../../components/admin/usePayingOrder';
@@ -105,6 +105,7 @@ export function OrdersV2() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <PosModeButton />
+          <KdsModeButton />
           <NewOrderButton />
         </div>
       </header>
