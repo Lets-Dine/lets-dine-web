@@ -1,3 +1,4 @@
+import { phoneError } from '../../domain/phone';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { addSupplier, fetchSuppliers } from '../../api/suppliers';
@@ -62,11 +63,11 @@ export function Suppliers() {
             <Field label="Name">
               <TextInput value={name} onChange={setName} maxLength={80} placeholder="Ram Traders" autoFocus />
             </Field>
-            <Field label="Phone (optional)">
+            <Field label="Phone (optional)" error={phoneError(phone.trim())}>
               <TextInput value={phone} onChange={setPhone} maxLength={30} placeholder="98…" type="tel" />
             </Field>
             <span className="flex gap-2">
-              <button type="submit" disabled={busy || !name.trim()} className={ADMIN_PRIMARY}>
+              <button type="submit" disabled={busy || !name.trim() || !!phoneError(phone.trim())} className={ADMIN_PRIMARY}>
                 Save
               </button>
               <button type="button" className={ADMIN_GHOST} onClick={() => setAdding(false)}>

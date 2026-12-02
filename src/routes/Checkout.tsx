@@ -5,6 +5,7 @@ import { createOrder, getBranches, startDeliverySession } from '../api/diner';
 import type { DeliverySessionResult } from '../api/diner';
 import { ApiError } from '../api/store';
 import { track } from '../domain/analytics';
+import { cleanPhone, isValidPhone } from '../domain/phone';
 import { formatMoney } from '../domain/money';
 import { haptic } from '../platform/haptics';
 import { BTN, BTN_FLAME, BTN_SIZE, DISPLAY, EYEBROW, GLASS, INPUT, SHELL, cx } from '../components/ui';
@@ -63,7 +64,7 @@ export function Checkout() {
   const guestBranch = choices.find((c) => c.slug === pickedBranch) ?? choices.find((c) => c.isDefault) ?? choices[0];
   const startedVisit = useRef<DeliverySessionResult | null>(null);
   const who = customer ?? (guest ? { name: guestName.trim(), phone: guestPhone.trim() } : null);
-  const guestReady = !guest || guestPhone.trim().length >= 6;
+  const guestReady = !guest || isValidPhone(guestPhone);
   usePageTitle(`Checkout · ${menu.restaurant.name}`);
   const cart = useCart();
   const { orders: sessionOrders, rememberOrder } = useSessionOrders();
@@ -152,7 +153,7 @@ export function Checkout() {
     event.preventDefault();
     const name = identityName.trim();
     const phone = identityPhone.trim();
-    if (!name || !phone) return;
+    if (!name || !isValidPhone(phone)) return;
     setDinerIdentity({ name, phone });
     setEditingIdentity(false);
   };
@@ -233,7 +234,7 @@ export function Checkout() {
                 <input
                   className={cx(INPUT, 'h-12')}
                   value={guestPhone}
-                  onChange={(event) => setGuestPhone(event.target.value.replace(/\D/g, '').slice(0, 10))}
+                  onChange={(event) => setGuestPhone(cleanPhone(event.target.value))}
                   placeholder="98XXXXXXXX"
                   type="tel"
                   inputMode="tel"
@@ -409,7 +410,7 @@ export function Checkout() {
                       <input
                         className={cx(INPUT, 'h-12')}
                         value={identityPhone}
-                        onChange={(event) => setIdentityPhone(event.target.value.replace(/\D/g, '').slice(0, 10))}
+                        onChange={(event) => setIdentityPhone(cleanPhone(event.target.value))}
                         placeholder="98XXXXXXXX"
                         type="tel"
                         maxLength={10}

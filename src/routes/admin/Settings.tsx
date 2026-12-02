@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { cleanPhone, phoneError } from '../../domain/phone';
 import { IS_LIVE_API } from '../../api/http';
 import { INVENTORY_ENABLED } from '../../api/inventory';
 import { listAudit, updateSettings } from '../../api/staff';
@@ -105,7 +106,7 @@ function SettingsForm({ onDiscard }: { onDiscard: () => void }) {
     const stored = restaurant.whatsappNumber ?? '';
     return stored.startsWith(COUNTRY_CODE) && stored.length > 10 ? stored.slice(COUNTRY_CODE.length) : stored;
   });
-  const whatsappError = whatsapp && !/^\d{10}$/.test(whatsapp) ? 'Enter a 10 digit phone number.' : undefined;
+  const whatsappError = phoneError(whatsapp);
   const whatsappFull = whatsapp ? `${COUNTRY_CODE}${whatsapp}` : '';
   const needsWhatsapp = deliveryOn && channel === 'WHATSAPP' && !whatsapp;
   const [autoConsume, setAutoConsume] = useState(restaurant.autoConsumeStock ?? true);
@@ -278,7 +279,7 @@ function SettingsForm({ onDiscard }: { onDiscard: () => void }) {
                 <TextInput
                   type="tel"
                   value={whatsapp}
-                  onChange={(v) => setWhatsapp(v.replace(/\D/g, '').slice(0, 10))}
+                  onChange={(v) => setWhatsapp(cleanPhone(v))}
                   maxLength={10}
                   placeholder="9800000000"
                 />

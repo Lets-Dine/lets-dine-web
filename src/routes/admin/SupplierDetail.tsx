@@ -1,3 +1,4 @@
+import { phoneError } from '../../domain/phone';
 import { useCallback, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -330,14 +331,14 @@ function Page({ item, reload }: { item: Detail; reload: () => void }) {
                   if (item.id && dirty) void run('save', () => updateSupplier(item.id as string, { phone: phone.trim(), note: note.trim() }), 'Saved').then((ok) => ok && reload());
                 }}
               >
-                <Field label="Phone">
+                <Field label="Phone" error={phoneError(phone.trim())}>
                   <TextInput value={phone} onChange={setPhone} maxLength={30} type="tel" disabled={!canManage} />
                 </Field>
                 <Field label="Note">
                   <TextInput value={note} onChange={setNote} maxLength={300} placeholder="Delivers before 8am" disabled={!canManage} />
                 </Field>
                 {canManage && (
-                  <button type="submit" disabled={busy || !dirty} className={cx(ADMIN_PRIMARY, 'justify-self-start')}>
+                  <button type="submit" disabled={busy || !dirty || !!phoneError(phone.trim())} className={cx(ADMIN_PRIMARY, 'justify-self-start')}>
                     Save
                   </button>
                 )}

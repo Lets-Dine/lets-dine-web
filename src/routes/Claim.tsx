@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { requestClaim } from '../api/diner';
+import { cleanPhone, isValidPhone } from '../domain/phone';
 import { salesWhatsAppUrl } from '../domain/contact';
 import { usePageTitle } from '../state/usePageTitle';
 import { ArrowUpRight, Check, WhatsApp } from '../components/icons';
@@ -41,7 +42,7 @@ export function Claim() {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return setError('Tell us your name so we know who to look for.');
-    if (!/^\d{10}$/.test(phone)) return setError('Enter a 10 digit phone number.');
+    if (!isValidPhone(phone)) return setError('Enter a valid phone number.');
     setError(null);
     try {
       if (slug) await requestClaim(slug, name.trim(), phone);
@@ -93,7 +94,7 @@ export function Claim() {
                 Phone number
                 <input
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  onChange={(e) => setPhone(cleanPhone(e.target.value))}
                   placeholder="98XXXXXXXX"
                   type="tel"
                   inputMode="tel"

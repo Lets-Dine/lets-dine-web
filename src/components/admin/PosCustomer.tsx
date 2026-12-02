@@ -1,3 +1,4 @@
+import { isValidPhone } from '../../domain/phone';
 import { useEffect, useState } from 'react';
 import { listCustomers } from '../../api/customers';
 import type { CustomerListItem } from '../../domain/types';
@@ -84,7 +85,7 @@ export function PosCustomer({ value, onChange, required, disabled }: { value: Gu
   }
 
   if (adding) {
-    const ready = adding.phone.replace(/\D/g, '').length >= 6 && adding.name.trim() !== '';
+    const ready = isValidPhone(adding.phone) && adding.name.trim() !== '';
     return (
       <form
         className="grid gap-2 rounded-lg bg-surface-2 p-2 ring-1 ring-hairline ring-inset"

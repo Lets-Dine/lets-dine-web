@@ -1,3 +1,4 @@
+import { cleanPhone, phoneError } from '../domain/phone';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { sendSignUpCode, signUp } from '../api/staff';
@@ -92,7 +93,7 @@ const QUESTIONS: Question[] = [
     placeholder: '9800000000',
     type: 'tel',
     autoComplete: 'tel',
-    validate: (v) => (/^\d{10}$/.test(v) ? undefined : 'Enter a 10 digit phone number.'),
+    validate: (v) => phoneError(v) ?? (v ? undefined : 'Enter a valid phone number.'),
   },
   {
     id: 'pin',
@@ -212,7 +213,7 @@ function QuestionStage({
             autoComplete={question.autoComplete}
             maxLength={question.id === 'phone' ? 10 : question.maxLength}
             value={value}
-            onChange={(e) => onChange(question.id === 'phone' ? e.target.value.replace(/\D/g, '').slice(0, 10) : e.target.value)}
+            onChange={(e) => onChange(question.id === 'phone' ? cleanPhone(e.target.value) : e.target.value)}
             onBlur={() => setTouched(true)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {

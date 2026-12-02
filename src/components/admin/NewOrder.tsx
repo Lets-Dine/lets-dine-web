@@ -1,3 +1,4 @@
+import { isValidPhone } from '../../domain/phone';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
@@ -1070,7 +1071,7 @@ function GuestSearch({ current, onPick }: { current: Guest | null; onPick: (g: G
     'w-full border-b-2 border-hairline-strong bg-transparent outline-none transition-colors placeholder:text-ink-4 focus:border-flame';
 
   if (adding) {
-    const ready = adding.phone.replace(/\D/g, '').length >= 6 && adding.name.trim().length > 0;
+    const ready = isValidPhone(adding.phone) && adding.name.trim().length > 0;
     return (
       <form
         className="animate-rise space-y-6"
