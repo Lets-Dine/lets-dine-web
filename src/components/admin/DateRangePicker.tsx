@@ -52,6 +52,8 @@ export function DateRangePicker({
   const [anchor, setAnchor] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [place, setPlace] = useState<Place>({ left: 0 });
+  const [years, setYears] = useState(false);
+  const [months, setMonths] = useState(false);
 
   const now = new Date();
   const today = iso(now.getFullYear(), now.getMonth(), now.getDate());
@@ -72,6 +74,8 @@ export function DateRangePicker({
     setView({ y: p.y, m: p.m });
     setAnchor(null);
     setHover(null);
+    setYears(false);
+    setMonths(false);
     locate();
     setOpen(true);
   }
@@ -113,12 +117,11 @@ export function DateRangePicker({
     close();
   }
 
-  function step(dm: number) {
-    setView((v) => {
-      const t = new Date(v.y, v.m + dm, 1);
-      return { y: t.getFullYear(), m: t.getMonth() };
-    });
-  }
+  const first = min ? parse(min) : null;
+  const last = max ? parse(max) : null;
+  const monthOut = (y: number, m: number) => outOf(iso(y, m, 1)) && outOf(iso(y, m, daysIn(y, m)));
+  const stepYear = (dy: number) => setView((v) => ({ ...v, y: v.y + dy }));
+  const decade = Math.floor(view.y / 12) * 12;
 
   // While a range is half-picked, the shade follows the pointer; otherwise it shows the saved range.
   const [lo, hi] = anchor !== null ? [anchor, hover ?? anchor].sort() : [from, to];
@@ -126,8 +129,6 @@ export function DateRangePicker({
   const lead = new Date(view.y, view.m, 1).getDay();
   const cells = [...Array<null>(lead).fill(null), ...Array.from({ length: daysIn(view.y, view.m) }, (_, i) => i + 1)];
   const text = from && to ? (from === to ? label(from) : `${label(from)} – ${label(to)}`) : from ? `From ${label(from)}` : to ? `Until ${label(to)}` : '';
-  const prevOff = !!min && iso(view.y, view.m, 1) <= min;
-  const nextOff = !!max && iso(view.y, view.m, daysIn(view.y, view.m)) >= max;
 
   return (
     <span ref={box} className={cx('relative block w-full', className)}>
@@ -181,55 +182,136 @@ export function DateRangePicker({
           className="animate-swap rounded-2xl border-0 bg-surface p-3 text-ink shadow-lift ring-1 ring-hairline ring-inset"
         >
           <div className="flex items-center justify-between gap-1">
-            <button type="button" aria-label="Previous month" onClick={() => step(-1)} disabled={prevOff} className={NAV}>
+            <button
+              type="button"
+              aria-label={years ? 'Earlier years' : 'Previous year'}
+              onClick={() => stepYear(years ? -12 : -1)}
+              disabled={!!first && (years ? decade <= first.y : view.y <= first.y)}
+              className={NAV}
+            >
               <ChevronLeft size={18} />
             </button>
-            <span className={cx(DISPLAY, 'text-[22px] leading-none tracking-[-0.02em] tnum')} aria-live="polite">
-              {MONTHS[view.m]} {view.y}
-            </span>
-            <button type="button" aria-label="Next month" onClick={() => step(1)} disabled={nextOff} className={NAV}>
+            <div className="flex items-center">
+              {!years && (
+                <button
+                  type="button"
+                  aria-expanded={months}
+                  aria-label="Choose month"
+                  onClick={() => setMonths((v) => !v)}
+                  className={cx(DISPLAY, 'inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-[22px] leading-none tracking-[-0.02em] transition-move hover:bg-surface-2 active:scale-95')}
+                >
+                  {MONTHS[view.m]}
+                  <ChevronDown size={14} className={cx('text-ink-4 transition-transform duration-150', months && 'rotate-180')} />
+                </button>
+              )}
+              <button
+                type="button"
+                aria-expanded={years}
+                onClick={() => {
+                  setMonths(false);
+                  setYears((v) => !v);
+                }}
+                className={cx(DISPLAY, 'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[22px] leading-none tracking-[-0.02em] transition-move hover:bg-surface-2 active:scale-95 tnum')}
+              >
+                {years ? `${decade}–${decade + 11}` : view.y}
+                <ChevronDown size={14} className={cx('text-ink-4 transition-transform duration-150', years && 'rotate-180')} />
+              </button>
+            </div>
+            <button
+              type="button"
+              aria-label={years ? 'Later years' : 'Next year'}
+              onClick={() => stepYear(years ? 12 : 1)}
+              disabled={!!last && (years ? decade + 11 >= last.y : view.y >= last.y)}
+              className={NAV}
+            >
               <ChevronRight size={18} />
             </button>
           </div>
 
-          <p className="mt-2 text-center text-[12px] text-ink-3">{anchor === null ? 'Pick the first day' : 'Now pick the last day'}</p>
+          {years ? (
+            <div key="years" className="mt-3 grid animate-swap grid-cols-4 gap-1.5">
+              {Array.from({ length: 12 }, (_, i) => decade + i).map((y) => (
+                <button
+                  key={y}
+                  type="button"
+                  disabled={(!!first && y < first.y) || (!!last && y > last.y)}
+                  onClick={() => {
+                    setView((v) => ({ ...v, y }));
+                    setYears(false);
+                  }}
+                  className={cx(
+                    'h-11 rounded-xl text-[14.5px] font-semibold transition-move active:scale-95 disabled:pointer-events-none disabled:opacity-25 tnum',
+                    y === view.y ? 'bg-flame text-white' : 'bg-surface-2 text-ink-2 hover:bg-surface-3',
+                  )}
+                >
+                  {y}
+                </button>
+              ))}
+            </div>
+          ) : months ? (
+            <div key="months" className="mt-3 grid animate-swap grid-cols-4 gap-1.5">
+              {MONTHS.map((name, m) => (
+                <button
+                  key={name}
+                  type="button"
+                  disabled={monthOut(view.y, m)}
+                  aria-pressed={m === view.m}
+                  onClick={() => {
+                    setView((v) => ({ ...v, m }));
+                    setMonths(false);
+                  }}
+                  className={cx(
+                    'h-11 rounded-xl text-[14.5px] font-semibold transition-move active:scale-95 disabled:pointer-events-none disabled:opacity-25',
+                    m === view.m ? 'bg-flame text-white' : 'bg-surface-2 text-ink-2 hover:bg-surface-3',
+                  )}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div key="days" className="animate-swap">
 
-          <div className="mt-2 grid grid-cols-7 text-center text-[11px] font-bold uppercase tracking-[0.08em] text-ink-4" aria-hidden>
-            {WEEK.map((w, i) => (
-              <span key={i} className="py-1">
-                {w}
-              </span>
-            ))}
-          </div>
-          <div className="grid grid-cols-7 gap-y-0.5" role="group" aria-label={`${MONTHS[view.m]} ${view.y}`} onMouseLeave={() => setHover(null)}>
-            {cells.map((d, i) => {
-              if (d === null) return <span key={`gap${i}`} />;
-              const s = iso(view.y, view.m, d);
-              const end = s === lo || s === hi;
-              const within = !!lo && !!hi && s > lo && s < hi;
-              // The shade runs behind the days as one band, with the two ends rounded off.
-              const band = within || (end && !!lo && !!hi && lo !== hi);
-              return (
-                <span key={d} className={cx(band && 'bg-flame-2/20', s === lo && lo !== hi && 'rounded-l-full', s === hi && lo !== hi && 'rounded-r-full')}>
-                  <button
-                    type="button"
-                    disabled={outOf(s)}
-                    aria-pressed={end}
-                    aria-label={longDay.format(new Date(view.y, view.m, d))}
-                    onMouseEnter={() => setHover(s)}
-                    onClick={() => pick(s)}
-                    className={cx(
-                      'mx-auto grid size-9 place-items-center rounded-full text-[14px] font-medium transition-move active:scale-90 disabled:pointer-events-none disabled:opacity-25 tnum',
-                      end ? 'bg-flame font-bold text-white' : within ? 'text-ink' : 'text-ink-2 hover:bg-surface-2 hover:text-ink',
-                      s === today && !end && 'text-flame-1',
-                    )}
-                  >
-                    {d}
-                  </button>
-                </span>
-              );
-            })}
-          </div>
+              <p className="mt-2 text-center text-[12px] text-ink-3">{anchor === null ? 'Pick the first day' : 'Now pick the last day'}</p>
+
+              <div className="mt-2 grid grid-cols-7 text-center text-[11px] font-bold uppercase tracking-[0.08em] text-ink-4" aria-hidden>
+                {WEEK.map((w, i) => (
+                  <span key={i} className="py-1">
+                    {w}
+                  </span>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-y-0.5" role="group" aria-label={`${MONTHS[view.m]} ${view.y}`} onMouseLeave={() => setHover(null)}>
+                {cells.map((d, i) => {
+                  if (d === null) return <span key={`gap${i}`} />;
+                  const s = iso(view.y, view.m, d);
+                  const end = s === lo || s === hi;
+                  const within = !!lo && !!hi && s > lo && s < hi;
+                  // The shade runs behind the days as one band, with the two ends rounded off.
+                  const band = within || (end && !!lo && !!hi && lo !== hi);
+                  return (
+                    <span key={d} className={cx(band && 'bg-flame-2/20', s === lo && lo !== hi && 'rounded-l-full', s === hi && lo !== hi && 'rounded-r-full')}>
+                      <button
+                        type="button"
+                        disabled={outOf(s)}
+                        aria-pressed={end}
+                        aria-label={longDay.format(new Date(view.y, view.m, d))}
+                        onMouseEnter={() => setHover(s)}
+                        onClick={() => pick(s)}
+                        className={cx(
+                          'mx-auto grid size-9 place-items-center rounded-full text-[14px] font-medium transition-move active:scale-90 disabled:pointer-events-none disabled:opacity-25 tnum',
+                          end ? 'bg-flame font-bold text-white' : within ? 'text-ink' : 'text-ink-2 hover:bg-surface-2 hover:text-ink',
+                          s === today && !end && 'text-flame-1',
+                        )}
+                      >
+                        {d}
+                      </button>
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </span>

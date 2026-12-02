@@ -93,6 +93,7 @@ export function DatePicker({
   const [open, setOpen] = useState(false);
   const [view, setView] = useState({ y: 0, m: 0 });
   const [years, setYears] = useState(false);
+  const [months, setMonths] = useState(false);
   const [draft, setDraft] = useState<string | null>(null);
   const [place, setPlace] = useState<Place>({ left: 0 });
 
@@ -120,6 +121,7 @@ export function DatePicker({
     };
     setView({ y: base.y, m: base.m });
     setYears(false);
+    setMonths(false);
     locate();
     setOpen(true);
   }
@@ -324,18 +326,35 @@ export function DatePicker({
             >
               <ChevronLeft size={18} />
             </button>
-            <button
-              type="button"
-              aria-expanded={years}
-              onClick={() => setYears((v) => !v)}
-              className={cx(
-                DISPLAY,
-                'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[24px] leading-none tracking-[-0.02em] transition-move hover:bg-surface-2 active:scale-95 tnum',
+            <div className="flex items-center">
+              {!years && (
+                <button
+                  type="button"
+                  aria-expanded={months}
+                  aria-label="Choose month"
+                  onClick={() => setMonths((v) => !v)}
+                  className={cx(DISPLAY, 'inline-flex h-9 items-center gap-1 rounded-full px-2.5 text-[22px] leading-none tracking-[-0.02em] transition-move hover:bg-surface-2 active:scale-95')}
+                >
+                  {MONTHS[view.m]}
+                  <ChevronDown size={14} className={cx('text-ink-4 transition-transform duration-150', months && 'rotate-180')} />
+                </button>
               )}
-            >
-              {years ? `${decade}–${decade + 11}` : view.y}
-              <ChevronDown size={14} className={cx('text-ink-4 transition-transform duration-150', years && 'rotate-180')} />
-            </button>
+              <button
+                type="button"
+                aria-expanded={years}
+                onClick={() => {
+                  setMonths(false);
+                  setYears((v) => !v);
+                }}
+                className={cx(
+                  DISPLAY,
+                  'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[22px] leading-none tracking-[-0.02em] transition-move hover:bg-surface-2 active:scale-95 tnum',
+                )}
+              >
+                {years ? `${decade}–${decade + 11}` : view.y}
+                <ChevronDown size={14} className={cx('text-ink-4 transition-transform duration-150', years && 'rotate-180')} />
+              </button>
+            </div>
             <button
               type="button"
               aria-label={years ? 'Later years' : 'Next year'}
@@ -372,25 +391,29 @@ export function DatePicker({
                 );
               })}
             </div>
+          ) : months ? (
+            <div key="months" className="mt-3 grid animate-swap grid-cols-4 gap-1.5">
+              {MONTHS.map((name, m) => (
+                <button
+                  key={name}
+                  type="button"
+                  disabled={monthOut(view.y, m)}
+                  aria-pressed={m === view.m}
+                  onClick={() => {
+                    setView((v) => ({ ...v, m }));
+                    setMonths(false);
+                  }}
+                  className={cx(
+                    'h-11 rounded-xl text-[14.5px] font-semibold transition-move active:scale-95 disabled:pointer-events-none disabled:opacity-25',
+                    m === view.m ? 'bg-flame text-white' : 'bg-surface-2 text-ink-2 hover:bg-surface-3',
+                  )}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
           ) : (
             <div key="days" className="animate-swap">
-              <div className="mt-3 grid grid-cols-6 gap-1">
-                {MONTHS.map((name, m) => (
-                  <button
-                    key={name}
-                    type="button"
-                    disabled={monthOut(view.y, m)}
-                    aria-pressed={m === view.m}
-                    onClick={() => setView((v) => ({ ...v, m }))}
-                    className={cx(
-                      'h-8 rounded-lg text-[12.5px] font-semibold transition-move active:scale-95 disabled:pointer-events-none disabled:opacity-25',
-                      m === view.m ? 'bg-ink text-surface' : 'text-ink-3 hover:bg-surface-2 hover:text-ink',
-                    )}
-                  >
-                    {name}
-                  </button>
-                ))}
-              </div>
 
               <div className="mt-3 grid grid-cols-7 text-center text-[11px] font-bold uppercase tracking-[0.08em] text-ink-4" aria-hidden>
                 {WEEK.map((w, i) => (

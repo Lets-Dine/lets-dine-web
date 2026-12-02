@@ -2,6 +2,7 @@ import { takeApproval } from './approval';
 import { currentBuyer } from './buyer';
 import type { BilledItem, BillLine, DeliveryChannel, PaymentRefund, PaymentStatus, PaymentTender, ServiceKind, ServiceRequest, SplitLine } from '../domain/types';
 import type { AddOnDraft, DishDraft, ItemOptions, DishVariantDraft, SettingsPatch, StaffDraft, UploadSignature, UploadTarget } from './admin';
+import type { AnalyticsReport, DateRange } from '../domain/analyticsReport';
 import type { BranchPerformance, OrderComparison, Period, RevenueComparison, RevenueTrend, TopSellingDish, TrendPeriod } from '../domain/adminMetrics';
 import { STATUS_ORDER, nextItemStatus } from '../domain/orderStatus';
 import type {
@@ -40,7 +41,7 @@ import { getSocket, joinRoom } from './socket';
  * roster, billing and settings (`/auth/staff/*`, `/restaurant/categories`,
  * `/restaurant/dishes`, `/restaurant/orders`, `/restaurant/profile`,
  * `/restaurant/tables`, `/restaurant/payments`).
- * Reviews and the analytics history (`allOrders`) still come from
+ * Reviews still come from
  * `admin.ts` — they have not been moved across yet.
  *
  * The mutation endpoints (create/update/archive/restore/reorder) return the
@@ -1236,6 +1237,25 @@ export async function listOrdersByStatus(statuses: OrderStatus[]): Promise<Order
   return page.rows.map(toOrder);
 }
 
+const HISTORY_PAGE = 500;
+const HISTORY_MAX_PAGES = 20;
+
+/**
+ * Every order placed since `from`, for the CSV export only (the Analytics page reads `fetchAnalyticsReport`). The
+ * list endpoint filters by `from` and pages, so this walks the pages. ponytail: capped at 10,000 orders — past that the figures undercount; a server-side
+ * aggregate endpoint is the upgrade.
+ */
+export async function listOrdersSince(from: Date): Promise<Order[]> {
+  const rows: Order[] = [];
+  for (let page = 0; page < HISTORY_MAX_PAGES; page++) {
+    const query = new URLSearchParams({ from: from.toISOString(), limit: String(HISTORY_PAGE), offset: String(page * HISTORY_PAGE) });
+    const batch = await apiRequest<Paginated<ApiOrder>>(`/restaurant/orders?${query}`, { headers: authHeaders() });
+    rows.push(...batch.rows.map(toOrder));
+    if (batch.rows.length < HISTORY_PAGE) break;
+  }
+  return rows;
+}
+
 /** What the dashboard keeps live: everything still in play, so completed and cancelled orders are not loaded up front. */
 export function listQueue(): Promise<Order[]> {
   return listOrdersByStatus(OPEN_STATUSES);
@@ -1634,6 +1654,14 @@ export async function fetchRevenueComparison(period: Period, branchId?: string):
 /** §31 — revenue slot by slot (day for a week or month, month for a year) against the period before it. */
 export async function fetchRevenueTrend(period: TrendPeriod, branchId?: string): Promise<RevenueTrend> {
   return apiRequest<RevenueTrend>(`/restaurant/analytics/revenue/trend?period=${period}${branchParam(branchId)}`, {
+    headers: authHeaders(),
+  });
+}
+
+/** Everything the Analytics page shows, summed in the database — no orders cross the wire. */
+export async function fetchAnalyticsReport(period: Period, branchId?: string, range?: DateRange): Promise<AnalyticsReport> {
+  const custom = range ? `&from=${range.from}&to=${range.to}` : '';
+  return apiRequest<AnalyticsReport>(`/restaurant/analytics/report?period=${period}${custom}${branchParam(branchId)}`, {
     headers: authHeaders(),
   });
 }

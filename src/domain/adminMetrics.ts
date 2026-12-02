@@ -241,8 +241,7 @@ export interface PeriodReport {
   revenueChange: number | null;
 }
 
-export function periodReport(orders: Order[], period: Period, now: number = Date.now()): PeriodReport {
-  const w = windowFor(period, now);
+export function periodReport(orders: Order[], period: Period, now: number = Date.now(), w: Window = windowFor(period, now)): PeriodReport {
   const current = totalsIn(orders, w.from, w.to);
   const previous = totalsIn(orders, w.prevFrom, w.prevTo);
   return {

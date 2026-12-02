@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { fetchOrder, listPayments, reprintKitchenTickets } from '../../api/staff';
 import { formatMoney } from '../../domain/money';
-import { STATUS_LABEL, focusMap, itemStatusSummary, unpaidTotal } from '../../domain/orderStatus';
+import { STATUS_LABEL, billableItems, focusMap, itemStatusSummary, unpaidTotal } from '../../domain/orderStatus';
 import type { Order, Payment } from '../../domain/types';
 import { Contact, Printer } from '../../components/icons';
 import { MapLink } from '../../components/admin/MapLink';
@@ -73,6 +73,20 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
   const { allows } = useAuth();
   const push = useToast();
   const [printOpen, setPrintOpen] = useState(false);
+  const printRef = useRef<HTMLDivElement>(null);
+  // Not a full-screen backdrop: the header's entrance animation makes `fixed` relative to the header, so it only covered that.
+  useEffect(() => {
+    if (!printOpen) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !printRef.current?.contains(e.target as Node)) setPrintOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [printOpen]);
   const staff = useStaff();
   // The bills this order's visit produced — paying raises the invoice, so ask once it is paid. A delivery's cash-on-delivery
   // bill opens when it goes out, before anyone has paid it, so ask from then on.
@@ -115,6 +129,16 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
       bill.paidAmount > 0 ? { method: bill.method, takenBy: bill.createdByName } : undefined,
       bill.customerName,
       bill,
+    );
+  // The guest asks for the bill, before or after paying: print what the order totals to.
+  const printRunningBill = () =>
+    printReceipt(
+      { name: order.tableName ?? order.floorVisitorName ?? (order.orderType === 'DELIVERY' ? 'Delivery' : order.orderType === 'PICKUP' ? 'Pick up' : 'Quick sale') },
+      billableItems(order.items).map((i) => ({ dishNameSnapshot: i.dishNameSnapshot, quantity: i.quantity, total: i.unitPrice * i.quantity })),
+      { currency: order.currency, subtotal: order.subtotal, serviceCharge: order.serviceCharge, tax: order.tax, discount: order.discount, total: order.total },
+      menu.restaurant,
+      undefined,
+      order.customerName,
     );
   const focus = useMemo(() => focusMap([order], now).get(order.id) ?? null, [order, now]);
 
@@ -196,7 +220,7 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
               Pay this order · {formatMoney(unpaidTotal(order, paidQty), order.currency)}
             </button>
           )}
-          <div className="relative">
+          <div className="relative" ref={printRef}>
             <button
               type="button"
               aria-label="Print"
@@ -209,7 +233,6 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
             </button>
             {printOpen && (
               <>
-                <div className="fixed inset-0 z-40" onClick={() => setPrintOpen(false)} />
                 <div role="menu" className="absolute right-0 z-50 mt-2 w-64 rounded-2xl bg-surface p-2 shadow-xl ring-1 ring-hairline ring-inset">
                   {[
                     { label: 'Order slip', run: () => printOrderSlip(order) },
@@ -221,6 +244,7 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
                           (e: Error) => push(e.message, '⚠️'),
                         ),
                     },
+                    ...(order.status === 'CANCELLED' ? [] : [{ label: 'Bill (order total)', run: printRunningBill }]),
                     ...(bills.data ?? []).map((bill) => ({
                       label: bill.invoiceNumber != null && bill.fiscalYear ? `Invoice ${bill.invoiceNumber} · ${bill.fiscalYear}` : 'Bill',
                       run: () => printBill(bill),

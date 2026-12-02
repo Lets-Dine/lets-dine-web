@@ -4,6 +4,8 @@ import { SEED_REVIEWS } from '../data/reviews';
 import { DEMO_PIN } from '../data/staff';
 import type { OrderComparison, Period, RevenueComparison, RevenueTrend, TopSellingDish, TrendPeriod } from '../domain/adminMetrics';
 import { buildRevenueTrend, dishPerformance, periodReport } from '../domain/adminMetrics';
+import { buildReportFromOrders } from '../domain/analyticsReport';
+import type { AnalyticsReport, DateRange } from '../domain/analyticsReport';
 import { formatMoney, percentOf, recomputeTotals, sumLines } from '../domain/money';
 import {
   ITEM_STATUS_LABEL,
@@ -352,6 +354,14 @@ export async function fetchOrderComparison(actor: StaffMember, period: Period): 
   const differencePercentage =
     report.orderChange === null ? (report.current.orders > 0 ? 100 : 0) : Number((report.orderChange * 100).toFixed(2));
   return { current: report.current.orders, previous: report.previous.orders, differencePercentage };
+}
+
+/** Demo mode's answer to `GET /restaurant/analytics/report`: the same shape, summed from the local store. */
+export async function fetchAnalyticsReport(actor: StaffMember, period: Period, range?: DateRange): Promise<AnalyticsReport> {
+  authorize(actor, 'analytics:view');
+  const store = seedQueue(readStore());
+  const menu = menuOf(store);
+  return buildReportFromOrders([...orderHistory(), ...store.orders], menu.dishes, menu.categories, period, Date.now(), range);
 }
 
 const DAY_MS = 86_400_000;

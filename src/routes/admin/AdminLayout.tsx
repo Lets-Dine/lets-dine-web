@@ -102,7 +102,7 @@ const NAV: NavItem[] = [
   { to: '/admin/customers', label: 'Customers', icon: Contact, permission: 'customers:view', group: '' },
   { to: '/admin/referrals', label: 'Referrals', icon: Megaphone, permission: 'billing:manage', liveOnly: true, group: '' },
   // { to: '/admin/reviews', label: 'Reviews', icon: Star, permission: 'reviews:view', group: 'Insights' },
-  // { to: '/admin/analytics', label: 'Analytics', icon: TrendUp, permission: 'analytics:view', group: 'Insights' },
+  { to: '/admin/analytics', label: 'Analytics', icon: TrendUp, permission: 'analytics:view', group: 'Insights' },
   { to: '/admin/branches', label: 'Branches', icon: MapPin, permission: 'settings:view', liveOnly: true, group: 'Business' },
   { to: '/admin/staff', label: 'Staff', icon: Users, permission: 'settings:view', group: 'Business' },
   { to: '/admin/audit', label: 'Audit log', icon: History, permission: 'audit:view', group: 'Business' },
@@ -112,7 +112,7 @@ const NAV: NavItem[] = [
 ];
 
 /** Every section is a top-level entry with an icon of its own; its pages sit beneath it. */
-const GROUP_ICON: Record<string, NavItem['icon']> = { Menu: Plate, 'Table & spaces': Table, Inventory: Box, Finance: Cash, Business: Building };
+const GROUP_ICON: Record<string, NavItem['icon']> = { Menu: Plate, 'Table & spaces': Table, Inventory: Box, Finance: Cash, Insights: TrendUp, Business: Building };
 
 /** How often the queue re-reads itself. A pass cannot wait a minute for a ticket. */
 const POLL_MS = 8000;

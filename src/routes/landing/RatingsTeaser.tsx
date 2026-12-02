@@ -31,7 +31,7 @@ export function RatingsTeaser() {
         <ul className="grid gap-3 sm:grid-cols-3 lg:col-span-7">
           {SHOWN.map((dish) => (
             <li key={dish.name} data-reveal className="overflow-hidden rounded-[18px] bg-surface ring-1 ring-hairline ring-inset">
-              <img src={dish.image} alt="" width={320} height={320} loading="lazy" className="aspect-square w-full object-cover" />
+              <img src={dish.image} alt="dish" width={320} height={320} loading="lazy" className="aspect-square w-full object-cover" />
               <div className="p-3.5">
                 <b className="block text-[14px] text-ink">{dish.name}</b>
                 <span className="mt-1 flex items-center gap-1 text-[12.5px] text-ink-2">

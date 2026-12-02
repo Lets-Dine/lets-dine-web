@@ -1,0 +1,164 @@
+import { categoryMix, prepTime, tableTurnover, weekdayHourGrid } from './analyticsExtras';
+import type { CategoryShare, PrepTime } from './analyticsExtras';
+import { changeRatio, dailySeries, dishPerformance, periodReport, rankedByRating, rankedByReorder } from './adminMetrics';
+import type { Period, Window } from './adminMetrics';
+import type { Dish, MenuCategory, Minor, Order, OrderType } from './types';
+
+/**
+ * What `GET /restaurant/analytics/report` answers: every figure the Analytics page shows, already added up.
+ * The page never receives orders. In demo mode (no backend) `buildReportFromOrders` produces the same shape
+ * from the local store, so the page has one code path.
+ */
+
+export interface ReportFigure {
+  current: number;
+  previous: number;
+  /** Percent, 12.5 = +12.5%. */
+  differencePercentage: number;
+}
+
+export interface ReportDish {
+  dishId: string;
+  name: string;
+  isAvailable: boolean;
+  isArchived: boolean;
+  units: number;
+  revenue: Minor;
+  avgRating: number | null;
+  ratingCount: number;
+  recommendRate: number | null;
+}
+
+export interface AnalyticsReport {
+  period: Period;
+  /** ISO instants; the window every figure below covers. */
+  range: { from: string; to: string };
+  summary: {
+    revenue: ReportFigure;
+    orders: ReportFigure;
+    averageOrder: ReportFigure;
+    cancelled: { current: number; previous: number; tickets: number };
+    dishesServed: number;
+  };
+  /** The trailing 30 restaurant-local days, oldest first, today last. `date` is "2026-01-14". */
+  dailyRevenue: { date: string; revenue: Minor }[];
+  /** `[weekday 0 = Monday .. 6][hour 0..23]` */
+  weekdayHours: number[][];
+  categories: CategoryShare[];
+  /** Non-cancelled orders per type, most orders first; a type with none is absent. */
+  orderTypes: { orderType: OrderType; orders: number; total: Minor }[];
+  tables: { tableId: string; name: string; orders: number; revenue: Minor; averageMinutes: number | null }[];
+  prep: PrepTime;
+  dishes: {
+    mostOrdered: ReportDish[];
+    leastOrdered: ReportDish[];
+    bestRated: ReportDish[];
+    worstRated: ReportDish[];
+    reorder: ReportDish[];
+  };
+}
+
+/** Whole local days, `from` and `to` inclusive, as "YYYY-MM-DD". */
+export interface DateRange {
+  from: string;
+  to: string;
+}
+
+const LIMIT = 8;
+/** Keep in step with the backend: only a dish that scores below this is "worst". */
+export const WORST_RATING_BELOW = 4.2;
+const percent = (ratio: number | null, current: number): number =>
+  ratio === null ? (current > 0 ? 100 : 0) : Number((ratio * 100).toFixed(2));
+const localDate = (ms: number): string => {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+function orderTypeTotals(orders: Order[], from: number, to: number): AnalyticsReport['orderTypes'] {
+  const rows = new Map<OrderType, { orderType: OrderType; orders: number; total: Minor }>();
+  for (const order of orders) {
+    const placed = Date.parse(order.createdAt);
+    if (placed < from || placed >= to || order.status === 'CANCELLED') continue;
+    const row = rows.get(order.orderType) ?? { orderType: order.orderType, orders: 0, total: 0 };
+    row.orders += 1;
+    row.total += order.total;
+    rows.set(order.orderType, row);
+  }
+  return [...rows.values()].sort((a, b) => b.orders - a.orders);
+}
+
+/** The days themselves, then the same number of days straight before them to compare against. */
+function customWindow({ from, to }: DateRange): Window {
+  const [fy, fm, fd] = from.split('-').map(Number);
+  const [ty, tm, td] = to.split('-').map(Number);
+  const start = new Date(fy, fm - 1, fd).getTime();
+  const end = new Date(ty, tm - 1, td + 1).getTime();
+  return { from: start, to: end - 1, prevFrom: start - (end - start), prevTo: start - 1 };
+}
+
+/** Demo mode only: the same report, summed in the browser from the local store. */
+export function buildReportFromOrders(
+  orders: Order[],
+  dishes: Dish[],
+  categories: MenuCategory[],
+  period: Period,
+  now: number = Date.now(),
+  custom?: DateRange,
+): AnalyticsReport {
+  const report = periodReport(orders, period, now, custom && customWindow(custom));
+  const { from, to } = report.window;
+  const { current, previous } = report;
+
+  const performance: ReportDish[] = dishPerformance(orders, dishes, from, to).map((d) => ({
+    dishId: d.dishId,
+    name: d.name,
+    isAvailable: d.isAvailable,
+    isArchived: d.isArchived,
+    units: d.units,
+    revenue: d.revenue,
+    avgRating: d.avgRating,
+    ratingCount: d.ratingCount,
+    recommendRate: d.recommendRate,
+  }));
+  const asReport = (rows: { dishId: string }[]): ReportDish[] =>
+    rows.map((row) => performance.find((d) => d.dishId === row.dishId)!).slice(0, LIMIT);
+  const asRows = performance.map((d) => ({ ...d, orders: 0 }));
+
+  const hours = weekdayHourGrid(orders, from, to);
+  return {
+    period,
+    range: { from: new Date(from).toISOString(), to: new Date(to).toISOString() },
+    summary: {
+      revenue: { current: current.revenue, previous: previous.revenue, differencePercentage: percent(report.revenueChange, current.revenue) },
+      orders: { current: current.orders, previous: previous.orders, differencePercentage: percent(report.orderChange, current.orders) },
+      averageOrder: {
+        current: current.averageOrder,
+        previous: previous.averageOrder,
+        differencePercentage: percent(changeRatio(current.averageOrder, previous.averageOrder), current.averageOrder),
+      },
+      cancelled: { current: current.cancelled, previous: previous.cancelled, tickets: current.orders + current.cancelled },
+      dishesServed: current.covers,
+    },
+    dailyRevenue: dailySeries(orders, 30, now).map((p) => ({ date: localDate(p.day), revenue: p.revenue })),
+    weekdayHours: hours,
+    categories: categoryMix(orders, dishes, categories, from, to),
+    orderTypes: orderTypeTotals(orders, from, to),
+    tables: tableTurnover(orders, from, to)
+      .slice(0, LIMIT)
+      .map((t) => ({ tableId: t.tableId, name: t.name, orders: t.orders, revenue: t.revenue, averageMinutes: t.avgMinutes })),
+    prep: prepTime(orders, from, to),
+    dishes: {
+      mostOrdered: performance
+        .filter((d) => d.units > 0)
+        .sort((a, b) => b.units - a.units)
+        .slice(0, LIMIT),
+      leastOrdered: performance
+        .filter((d) => !d.isArchived && d.isAvailable)
+        .sort((a, b) => a.units - b.units)
+        .slice(0, LIMIT),
+      bestRated: asReport(rankedByRating(asRows, 'best')),
+      worstRated: asReport(rankedByRating(asRows, 'worst').filter((d) => (d.avgRating ?? 5) < WORST_RATING_BELOW)),
+      reorder: asReport(rankedByReorder(asRows)),
+    },
+  };
+}

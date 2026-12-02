@@ -336,7 +336,7 @@ const STATUS_STYLE: Record<OrderStatus, string> = {
   OUT_FOR_DELIVERY: 'bg-mint/16 text-mint-ink',
   SETTLE: 'bg-flame-2/18 text-flame-1',
   UNPAID: 'bg-flame-2/18 text-flame-1',
-  COMPLETED: 'bg-ink/8 text-ink-3',
+  COMPLETED: 'bg-mint/28 text-mint-ink',
   CANCELLED: 'bg-berry/14 text-berry-ink',
 };
 

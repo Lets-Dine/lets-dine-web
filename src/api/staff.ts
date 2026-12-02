@@ -1,4 +1,5 @@
 import type { BilledItem, BillLine, PaymentStatus, ServiceKind, ServiceRequest, SplitLine } from '../domain/types';
+import type { AnalyticsReport, DateRange } from '../domain/analyticsReport';
 import type { BranchPerformance, OrderComparison, Period, RevenueComparison, RevenueTrend, TopSellingDish, TrendPeriod } from '../domain/adminMetrics';
 import type {
   AuditEntry,
@@ -60,10 +61,14 @@ const NEEDS_LIVE = () => Promise.reject(new Error('Branches need the live backen
  * implementation has to know about the other.
  *
  * Reviews and settings still come from `admin.ts` directly; they have not
- * been moved across yet. So does `allOrders` (the 90-day history behind
- * Dashboard/Analytics) — the live queue below deliberately reads only the
- * recent slice a pass needs, not a full reporting history.
+ * been moved across yet. The live queue below deliberately reads only the
+ * recent slice a pass needs; `allOrders` is the separate reporting history.
  */
+
+/** Orders placed since `from` (ms), for the CSV export only: the live list endpoint, or the demo history without a backend. */
+export function ordersSince(actor: StaffMember, from: number): Promise<Order[]> {
+  return IS_LIVE_API ? live.listOrdersSince(new Date(from)) : mock.allOrders(actor);
+}
 
 export function signIn(email: string, pin: string, branchId?: string): Promise<StaffMember> {
   return IS_LIVE_API ? live.signIn(email, pin, branchId) : mock.signIn(email, pin);
@@ -398,6 +403,11 @@ export function listAudit(actor: StaffMember, limit = 80, offset = 0): Promise<{
 }
 
 /** §31 — settled-payment revenue for the period against the whole of the one before it. */
+/** Every figure the Analytics page shows, already summed — by the database when live, by the local store in demo mode. */
+export function fetchAnalyticsReport(actor: StaffMember, period: Period, branchId?: string, range?: DateRange): Promise<AnalyticsReport> {
+  return IS_LIVE_API ? live.fetchAnalyticsReport(period, branchId, range) : mock.fetchAnalyticsReport(actor, period, range);
+}
+
 export function fetchRevenueComparison(actor: StaffMember, period: Period, branchId?: string): Promise<RevenueComparison> {
   return IS_LIVE_API ? live.fetchRevenueComparison(period, branchId) : mock.fetchRevenueComparison(actor, period);
 }
