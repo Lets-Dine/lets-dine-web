@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import {
   createCategory,
   createDish,
@@ -18,6 +18,7 @@ import { IS_LIVE_API } from '../../api/http';
 import { INVENTORY_ENABLED } from '../../api/inventory';
 import { AutoConsumeChoice, AutoConsumeLockedNote } from '../../components/admin/AutoConsumeChoice';
 import { RecipePanel } from '../../components/admin/RecipePanel';
+import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { planAllowsAutoStock } from '../../domain/subscription';
 import { useSubscription } from '../../state/SubscriptionContext';
 import { useAsync } from '../../state/useAsync';
@@ -236,7 +237,6 @@ export function DishEditorV2() {
   const { dishId } = useParams();
   const staff = useStaff();
   const { allows } = useAuth();
-  const navigate = useNavigate();
   const { menu, reloadMenu } = useDashboard();
   const { pending, busy, run } = useCommand();
   const planAllowsStockUse = planAllowsAutoStock(useSubscription().subscription);
@@ -339,16 +339,6 @@ export function DishEditorV2() {
   const orders = useCountUp(existing?.stats.orders30d ?? 0);
   const shownPrice = useCountUp(variantCount > 0 ? Math.min(...(isNew ? stagedVariants.map((v) => v.price) : liveVariants.map((v) => v.price))) : draft.price, 450);
 
-  if (!isNew && !existing)
-    return (
-      <p className="py-16 text-center text-[14px] text-ink-3">
-        That dish is no longer on the menu.{' '}
-        <Link to="/admin/menu" className="font-semibold text-flame-1">
-          Back to the menu
-        </Link>
-      </p>
-    );
-
   const addOnIdsChanged = [...addOnIds].sort().join(',') !== [...(existing?.addOnIds ?? [])].sort().join(',');
   const dirty =
     !existing ||
@@ -364,6 +354,23 @@ export function DishEditorV2() {
     draft.isFeatured !== existing.isFeatured ||
     (draft.autoConsumeStock ?? null) !== (existing.autoConsumeStock ?? null) ||
     addOnIdsChanged;
+  // A brand-new dish is "dirty" by definition (nothing is saved), but an untouched blank form has nothing to lose.
+  const guard = useUnsavedGuard(
+    isNew
+      ? Boolean(draft.name.trim() || draft.description.trim() || draft.price > 0 || draft.imageUrl || addOnIds.length > 0 || stagedVariants.length > 0)
+      : Boolean(existing) && dirty,
+  );
+
+  if (!isNew && !existing)
+    return (
+      <p className="py-16 text-center text-[14px] text-ink-3">
+        That dish is no longer on the menu.{' '}
+        <Link to="/admin/menu" className="font-semibold text-flame-1">
+          Back to the menu
+        </Link>
+      </p>
+    );
+
   const canSave = canEdit && dirty && draft.name.trim().length >= 2 && !busy;
 
   const flashSaved = () => {
@@ -392,7 +399,7 @@ export function DishEditorV2() {
         },
       ).then((ok) => {
         reloadMenu();
-        if (ok) navigate('/admin/menu');
+        if (ok) guard.leave('/admin/menu');
       });
       return;
     }
@@ -851,7 +858,7 @@ export function DishEditorV2() {
                     onConfirm={() =>
                       void run('archive', () => setDishArchived(staff, existing.id, true), `${existing.name} archived`).then((ok) => {
                         reloadMenu();
-                        if (ok) navigate('/admin/menu');
+                        if (ok) guard.leave('/admin/menu');
                       })
                     }
                   />
@@ -924,6 +931,8 @@ export function DishEditorV2() {
         </div>
       </div>
 
+      {guard.dialog}
+
       {/* ── Save bar: only exists while there is something to save ── */}
       {canEdit && (
         <div
@@ -937,7 +946,7 @@ export function DishEditorV2() {
               <span aria-hidden className={cx('size-2 shrink-0 rounded-full', justSaved ? 'bg-mint' : 'animate-breathe bg-gold')} />
               {justSaved ? 'Saved' : isNew ? 'Not saved yet' : 'Unsaved changes'}
             </span>
-            <Link to="/admin/menu" className={cx(ADMIN_GHOST, 'h-9 px-3.5')}>
+            <Link to="/admin/menu" onClick={guard.skip} className={cx(ADMIN_GHOST, 'h-9 px-3.5')}>
               {isNew ? 'Cancel' : 'Leave'}
             </Link>
             <button type="button" className={cx(ADMIN_PRIMARY, 'relative h-9 overflow-hidden px-4')} disabled={!canSave && !justSaved} onClick={save}>

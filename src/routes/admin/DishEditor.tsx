@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import {
   createCategory,
   createDish,
@@ -22,6 +22,7 @@ import { AutoConsumeChoice, AutoConsumeLockedNote } from '../../components/admin
 import { planAllowsAutoStock } from '../../domain/subscription';
 import { useSubscription } from '../../state/SubscriptionContext';
 import { RecipePanel } from '../../components/admin/RecipePanel';
+import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { formatMoney } from '../../domain/money';
 import type { DietaryType, Dish, DishVariant, MenuCategory } from '../../domain/types';
 import { useAuth, useStaff } from '../../state/AuthContext';
@@ -194,7 +195,6 @@ export function DishEditor() {
   const { dishId } = useParams();
   const staff = useStaff();
   const { allows } = useAuth();
-  const navigate = useNavigate();
   const { menu, reloadMenu } = useDashboard();
   const { pending, busy, run } = useCommand();
   const planAllowsStockUse = planAllowsAutoStock(useSubscription().subscription);
@@ -259,19 +259,6 @@ export function DishEditor() {
     [menu.dishes],
   );
 
-  if (!isNew && !existing)
-    return (
-      <Panel title="Dish not found">
-        <p className="py-4 text-center text-[14px] text-ink-3">
-          That dish is no longer on the menu.{' '}
-          <Link to="/admin/menu" className="font-semibold text-flame-1">
-            Back to the menu
-          </Link>
-        </p>
-      </Panel>
-    );
-
-  const canEdit = allows('menu:edit');
   const addOnIdsChanged = [...addOnIds].sort().join(',') !== [...(existing?.addOnIds ?? [])].sort().join(',');
   const dirty =
     !existing ||
@@ -286,6 +273,26 @@ export function DishEditor() {
     draft.isFeatured !== existing.isFeatured ||
     (draft.autoConsumeStock ?? null) !== (existing.autoConsumeStock ?? null) ||
     addOnIdsChanged;
+  // A brand-new dish is "dirty" by definition (nothing is saved), but an untouched blank form has nothing to lose.
+  const guard = useUnsavedGuard(
+    isNew
+      ? Boolean(draft.name.trim() || draft.description.trim() || draft.price > 0 || draft.imageUrl || addOnIds.length > 0 || stagedVariants.length > 0)
+      : Boolean(existing) && dirty,
+  );
+
+  if (!isNew && !existing)
+    return (
+      <Panel title="Dish not found">
+        <p className="py-4 text-center text-[14px] text-ink-3">
+          That dish is no longer on the menu.{' '}
+          <Link to="/admin/menu" className="font-semibold text-flame-1">
+            Back to the menu
+          </Link>
+        </p>
+      </Panel>
+    );
+
+  const canEdit = allows('menu:edit');
 
   const save = () => {
     if (isNew) {
@@ -308,7 +315,7 @@ export function DishEditor() {
         },
       ).then((ok) => {
         reloadMenu();
-        if (ok) navigate('/admin/menu');
+        if (ok) guard.leave('/admin/menu');
       });
       return;
     }
@@ -842,7 +849,7 @@ export function DishEditor() {
                   void run('archive', () => setDishArchived(staff, existing.id, true), `${existing.name} archived`).then(
                     (ok) => {
                       reloadMenu();
-                      if (ok) navigate('/admin/menu');
+                      if (ok) guard.leave('/admin/menu');
                     },
                   )
                 }
@@ -862,7 +869,8 @@ export function DishEditor() {
                 : `Live at ${formatMoney(existing!.price, menu.restaurant.currency)}`}
           </span>
           <div className="flex items-center gap-2">
-            <Link to="/admin/menu" className={ADMIN_GHOST}>
+            {guard.dialog}
+            <Link to="/admin/menu" onClick={guard.skip} className={ADMIN_GHOST}>
               Cancel
             </Link>
             <button type="button" className={ADMIN_PRIMARY} disabled={busy || !dirty || draft.name.trim().length < 2} onClick={save}>

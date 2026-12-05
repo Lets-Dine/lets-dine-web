@@ -23,6 +23,7 @@ import {
   Toggle,
   useCommand,
 } from '../../components/admin/kit';
+import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { BranchAddressMap } from '../../components/admin/BranchAddressMap';
 import { Check, ChevronLeft } from '../../components/icons';
 import { reduced } from '../../components/admin/profile';
@@ -137,6 +138,7 @@ function BranchEditor({ branch, canEdit, onSaved }: { branch: Branch; canEdit: b
   }, []);
 
   const dirty = norm(form) !== norm(initialOf(branch));
+  const guard = useUnsavedGuard(dirty);
   const canSave = canEdit && dirty && form.name.trim().length >= 2 && !busy;
 
   const save = () => {
@@ -318,6 +320,8 @@ function BranchEditor({ branch, canEdit, onSaved }: { branch: Branch; canEdit: b
           <MenuPanel branch={branch} canEdit={canEdit} />
         </div>
       </div>
+
+      {guard.dialog}
 
       {/* ── Save bar: only exists while there is something to save ── */}
       {canEdit && (

@@ -338,7 +338,7 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
 
   const locked = subscription.locked;
   const canManagePlan = allows('billing:manage');
-  const onPlanPage = location.pathname === '/admin/plan';
+  const onPlanPage = location.pathname === '/admin/plan' || location.pathname === '/admin/plan/checkout';
   const onBillingPage = onPlanPage || location.pathname === '/admin/referrals';
   // A closed restaurant has one door left, and only the owner has the key: the plan, to put it right.
   const items = NAV.filter((item) =>

@@ -173,7 +173,15 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
 
       <header className="relative z-20 mb-6 flex animate-rise flex-wrap items-end justify-between gap-x-6 gap-y-5 [animation-delay:40ms]">
         <div className="min-w-0">
-          <h1 className={cx(DISPLAY, 'wrap-break-word text-[clamp(34px,6vw,56px)] leading-none tracking-[-0.03em]')}>{place}</h1>
+          <h1 className={cx(DISPLAY, 'wrap-break-word text-[clamp(34px,6vw,56px)] leading-none tracking-[-0.03em]')}>
+            {order.tableId && order.tableName ? (
+              <Link to={`/admin/tables/${order.tableId}`} className="transition-colors hover:text-flame-1">
+                {place}
+              </Link>
+            ) : (
+              place
+            )}
+          </h1>
           <p className="mt-3 text-[15px] text-ink-2 tnum">
             {order.reference} · {kind}, placed {relativeTime(order.createdAt)}
           </p>

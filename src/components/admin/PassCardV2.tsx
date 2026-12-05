@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { formatMoney } from '../../domain/money';
 import { STATUS_LABEL, billableItems, itemStatusSummary } from '../../domain/orderStatus';
 import type { Focus } from '../../domain/orderStatus';
@@ -10,7 +11,7 @@ import { CourierTag } from './delivery';
 import { ADMIN_TINY, StatusPill } from './kit';
 import { MapLink } from './MapLink';
 import { FocusRibbon, ItemRow, Progress, useBilledQuantities } from './OrderLines';
-import { useOrderMoves } from './OrderMoves';
+import { useOpenOrderPage, useOrderMoves } from './OrderMoves';
 
 /**
  * A ticket, take two — the pass's card with only what the next decision needs:
@@ -43,6 +44,7 @@ export function PassCardV2({
   const paidQty = useBilledQuantities(order, open || order.status === 'UNPAID');
   const { move, cancel, sheets, courierRun, live } = useOrderMoves(order, { onApply, onResync, onTakePayment, paid: paidQty }, { moveClass: cx(ADMIN_TINY, 'h-10 flex-1 text-[13.5px]') });
 
+  const openPage = useOpenOrderPage(order);
   const isDelivery = order.orderType === 'DELIVERY';
   const lines = billableItems(order.items);
   const noted = order.items.find((i) => i.notes);
@@ -55,8 +57,9 @@ export function PassCardV2({
 
   return (
     <article
+      {...openPage}
       className={cx(
-        'animate-rise relative flex flex-col overflow-hidden rounded-3xl bg-surface ring-1 ring-hairline ring-inset transition-[translate,box-shadow] duration-300 ease-out-quart hover:-translate-y-0.5 hover:shadow-lift',
+        'animate-rise relative flex cursor-pointer flex-col overflow-hidden rounded-3xl bg-surface ring-1 ring-hairline ring-inset transition-[translate,box-shadow] duration-300 ease-out-quart hover:-translate-y-0.5 hover:shadow-lift',
         focus?.level === 'critical' && 'ring-[1.5px] ring-berry/45',
         focus?.level === 'warn' && 'ring-[1.5px] ring-gold/40',
       )}
@@ -79,7 +82,13 @@ export function PassCardV2({
             )}
             <p className="mt-2 flex min-w-0 items-center gap-1.5 text-[13.5px] text-ink-2">
               {isDelivery && <Bike size={14} className="shrink-0 text-mint-ink" />}
-              <span className="truncate font-semibold">{where}</span>
+              {order.tableId && order.tableName ? (
+                <Link to={`/admin/tables/${order.tableId}`} className="truncate font-semibold hover:text-flame-1 hover:underline">
+                  {where}
+                </Link>
+              ) : (
+                <span className="truncate font-semibold">{where}</span>
+              )}
               {!isDelivery && order.floorName && order.floorVisitorName && <span className="shrink-0 text-ink-4">· {order.floorName}</span>}
             </p>
             {(isDelivery ? order.deliveryAddress || order.deliveryPhone : order.customerName) && (

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { formatMoney } from '../../domain/money';
 import { STATUS_LABEL, billableItems, itemStatusSummary } from '../../domain/orderStatus';
 import type { Focus } from '../../domain/orderStatus';
@@ -10,7 +11,7 @@ import { CourierTag } from './delivery';
 import { ADMIN_TINY, StatusPill } from './kit';
 import { MapLink } from './MapLink';
 import { FocusRibbon, ItemRow, Progress, useBilledQuantities } from './OrderLines';
-import { useOrderMoves } from './OrderMoves';
+import { useOpenOrderPage, useOrderMoves } from './OrderMoves';
 
 /**
  * The status color language, borrowed for each ticket card's border. Tailwind only generates CSS
@@ -71,14 +72,16 @@ export function PassCard({
   const paidQty = useBilledQuantities(order, open || order.status === 'UNPAID');
   const { move, cancel, sheets, courierRun, live } = useOrderMoves(order, { onApply, onResync, onTakePayment, paid: paidQty }, { moveClass: cx(ADMIN_TINY, 'flex-1') });
 
+  const openPage = useOpenOrderPage(order);
   const noted = order.items.find((i) => i.notes);
   const progress = itemStatusSummary(order);
   const isDelivery = order.orderType === 'DELIVERY';
 
   return (
     <article
+      {...openPage}
       className={cx(
-        'animate-rise relative flex flex-col overflow-hidden rounded-2xl bg-surface-2/60',
+        'animate-rise relative flex cursor-pointer flex-col overflow-hidden rounded-2xl bg-surface-2/60',
         'transition-move hover:-translate-y-0.5 hover:shadow-lift border',
         ACCENT_BORDER[order.status],
         focus?.level === 'critical' && 'ring-[1.5px] ring-berry/40',
@@ -114,7 +117,17 @@ export function PassCard({
                 </span>
               )}
               {!isDelivery && (
-                <span className="truncate text-[13px] font-semibold text-ink-2">{order.orderType === 'PICKUP' ? 'Pick up' : (order.tableName ?? order.floorVisitorName ?? (order.floorName ? 'Floor order' : 'Quick sale'))}</span>
+                <span className="truncate text-[13px] font-semibold text-ink-2">
+                  {order.tableId && order.tableName ? (
+                    <Link to={`/admin/tables/${order.tableId}`} className="hover:text-flame-1 hover:underline">
+                      {order.tableName}
+                    </Link>
+                  ) : order.orderType === 'PICKUP' ? (
+                    'Pick up'
+                  ) : (
+                    (order.tableName ?? order.floorVisitorName ?? (order.floorName ? 'Floor order' : 'Quick sale'))
+                  )}
+                </span>
               )}
             </div>
             {isDelivery && (

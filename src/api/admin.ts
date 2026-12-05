@@ -464,6 +464,41 @@ export async function advanceOrderItem(
   return updated;
 }
 
+/** Undoes a start tapped by mistake: a `PREPARING` line goes back to `PENDING` and the order's status re-derives. */
+export async function undoOrderItemStart(actor: StaffMember, orderId: string, itemId: string): Promise<Order> {
+  authorize(actor, 'orders:advance');
+  await latency();
+  const store = seedQueue(readStore());
+  const order = store.orders.find((o) => o.id === orderId);
+  if (!order) throw new ApiError(404, 'That order is no longer on the queue.');
+  const item = order.items.find((i) => i.id === itemId);
+  if (!item) throw new ApiError(404, 'That item is no longer on this order.');
+  if (item.status !== 'PREPARING') throw new ApiError(409, `${item.dishNameSnapshot} is no longer being prepared.`);
+
+  const now = new Date().toISOString();
+  const items = order.items.map((i) => (i.id === itemId ? { ...i, status: 'PENDING' as const, statusUpdatedAt: now } : i));
+  const updated: Order = {
+    ...order,
+    items,
+    status: deriveOrderStatusForType(
+      { acceptedAt: order.acceptedAt, cancelledAt: order.cancelledAt, paidAt: order.paidAt, floorName: order.floorName, items },
+      order.orderType,
+    ),
+    updatedAt: now,
+  };
+
+  writeStore(
+    record(
+      { ...store, orders: store.orders.map((o) => (o.id === orderId ? updated : o)) },
+      actor,
+      'order_status_changed',
+      `Order ${order.reference}`,
+      `${item.dishNameSnapshot} — ${ITEM_STATUS_LABEL.PREPARING} → ${ITEM_STATUS_LABEL.PENDING}`,
+    ),
+  );
+  return updated;
+}
+
 /** Delivery-only: hands the ticket from the kitchen to whoever is taking it out — the one manual step between the pass and the door. */
 export async function advanceDeliveryOrder(actor: StaffMember, orderId: string, expected: 'READY'): Promise<Order> {
   authorize(actor, 'orders:advance');

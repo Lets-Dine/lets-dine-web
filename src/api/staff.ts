@@ -364,6 +364,10 @@ export function advanceOrderItem(actor: StaffMember, orderId: string, itemId: st
     : mock.advanceOrderItem(actor, orderId, itemId, expected);
 }
 
+export function undoOrderItemStart(actor: StaffMember, orderId: string, itemId: string): Promise<Order> {
+  return IS_LIVE_API ? live.undoOrderItemStart(orderId, itemId) : mock.undoOrderItemStart(actor, orderId, itemId);
+}
+
 export function rejectOrder(actor: StaffMember, orderId: string, reason: string): Promise<Order> {
   return IS_LIVE_API ? live.rejectOrder(orderId, reason) : mock.rejectOrder(actor, orderId, reason);
 }

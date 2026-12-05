@@ -8,6 +8,7 @@ import { useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
 import { relativeTime } from '../time';
 import { cx } from '../ui';
+import { useUnsavedGuard } from './UnsavedGuard';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Field, Loading, MoneyInput, PercentInput, TextInput, Toggle, useCommand } from './kit';
 import { Check } from '../icons';
 import { Block } from './profile';
@@ -205,6 +206,7 @@ function LoyaltyRules({ saved, currency, canEdit, onSaved }: { saved: LoyaltyPro
   const validBonus = /^\d+$/.test(bonus) && reviewBonus <= 1_000_000;
   const valid = spend >= 1 && spend <= 10_000_000 && value >= 1 && value <= 10_000_000 && wholePct && maxRedeemPct >= 1 && maxRedeemPct <= 100 && validBonus && safeRates;
   const dirty = enabled !== saved.enabled || spend !== saved.spendPerPoint || value !== saved.redeemValue || maxRedeemPct !== saved.maxRedeemPct || reviewBonus !== (saved.reviewBonus ?? 0);
+  const guard = useUnsavedGuard(dirty);
   const canSave = canEdit && dirty && valid && !busy;
   const [justSaved, setJustSaved] = useState(false);
   const saveRef = useRef<() => void>(() => {});
@@ -258,6 +260,7 @@ function LoyaltyRules({ saved, currency, canEdit, onSaved }: { saved: LoyaltyPro
           </p>
         )}
       </fieldset>
+      {guard.dialog}
       {canEdit && (
         <div
           className={cx(

@@ -6,7 +6,7 @@ import { About } from './routes/About';
 import { Contact } from './routes/Contact';
 import { Legal } from './routes/Legal';
 import { legal } from './content/legal';
-import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
+import { Navigate, Route, RouterProvider, Routes, createBrowserRouter, useLocation, useNavigationType } from 'react-router-dom';
 import { AuthProvider } from './state/AuthContext';
 import { AdminThemeProvider } from './state/AdminTheme';
 import { ToastProvider } from './state/ToastContext';
@@ -66,6 +66,7 @@ import { Recurring } from './routes/admin/Recurring';
 import { ProfitLossPage } from './routes/admin/ProfitLoss';
 import { Transactions } from './routes/admin/Transactions';
 import { Plan } from './routes/admin/Plan';
+import { PlanCheckout } from './routes/admin/PlanCheckout';
 import { Referrals } from './routes/admin/Referrals';
 import { Reviews } from './routes/admin/Reviews';
 import { Settings } from './routes/admin/Settings';
@@ -193,9 +194,9 @@ function CategoriesPage() {
   return new URLSearchParams(useLocation().search).get('v') === '1' ? <Categories /> : <CategoriesV2 />;
 }
 
-export default function App() {
+function AppRoutes() {
   return (
-    <BrowserRouter>
+    <>
       <Navigation />
       <ToastProvider>
         <AuthProvider>
@@ -313,6 +314,7 @@ export default function App() {
                 <Route path="staff/:memberId" element={<StaffDetail />} />
                 <Route path="audit" element={<AuditLog />} />
                 <Route path="plan" element={<Plan />} />
+                <Route path="plan/checkout" element={<PlanCheckout />} />
                 <Route path="referrals" element={<Referrals />} />
                 <Route path="settings" element={<Settings />} />
                 <Route path="profile" element={<Profile />} />
@@ -337,6 +339,13 @@ export default function App() {
           </AdminThemeProvider>
         </AuthProvider>
       </ToastProvider>
-    </BrowserRouter>
+    </>
   );
+}
+
+/** A data router (not `<BrowserRouter>`) because `useBlocker` — the unsaved-changes guard — only works on one. */
+const router = createBrowserRouter([{ path: '*', element: <AppRoutes /> }]);
+
+export default function App() {
+  return <RouterProvider router={router} />;
 }

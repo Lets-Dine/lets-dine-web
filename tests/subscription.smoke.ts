@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { changeEffect, deriveNotice, describeChange, upgradeCharge, isLockedOut, meterNote, monthsFree, planSummary } from '../src/domain/subscription';
+import { changeEffect, deriveNotice, nextStep, describeChange, upgradeCharge, isLockedOut, meterNote, monthsFree, planSummary } from '../src/domain/subscription';
 import type { Plan, Subscription, Usage } from '../src/domain/subscription';
+import { checkoutLabel, describeCheckout, selectable } from '../src/domain/checkout';
 
 const NOW = new Date('2026-10-03T12:00:00.000Z');
 const day = (n: number) => new Date(NOW.getTime() + n * 86_400_000).toISOString();
@@ -53,7 +54,7 @@ assert.equal(urgent?.dismissible, false);
 const forManager = notice(sub({ status: 'TRIAL', trialEndsAt: day(3) }), { canManage: false });
 assert.match(forManager!.body, /owner/i);
 assert.equal(forManager!.cta.to, '/admin/plan');
-assert.equal(notice(sub({ status: 'TRIAL', trialEndsAt: day(3) }), { canManage: true })!.cta.to, '/admin/plan#change-plan');
+assert.equal(notice(sub({ status: 'TRIAL', trialEndsAt: day(3) }), { canManage: true })!.cta.to, '/admin/plan/checkout?intent=renew');
 
 // Overdue and restricted outrank usage, and cannot be dismissed.
 assert.equal(notice(sub({ status: 'PAST_DUE' }), { usage: usage({ used: 20000, limit: 10000, level: 'over' }) })?.id, 'past-due');
@@ -68,7 +69,7 @@ assert.equal(isLockedOut('RESTRICTED') || isLockedOut('PAST_DUE'), false);
 assert.equal(notice(sub({ currentPeriodEnd: day(20) })), null);
 const upcoming = notice(sub({ currentPeriodEnd: day(5) }));
 assert.match(upcoming!.title, /ends in 5 days/);
-assert.equal(upcoming!.cta.to, '/admin/plan#renew');
+assert.equal(upcoming!.cta.to, '/admin/plan/checkout?intent=renew');
 assert.equal(upcoming!.dismissible, true);
 const ending = notice(sub({ currentPeriodEnd: day(1) }));
 assert.equal(ending!.dismissible, false);
@@ -109,6 +110,45 @@ assert.match(down.confirmLabel, /^Schedule switch/);
 const tight = plan({ key: 'starter', name: 'Starter', monthlyPrice: 150000, limits: { branches: 1, staffSeats: 3 }, extraBranchPrice: null, extraSeatPrice: null });
 const heavy = { orders: { used: 1, level: 'ok' }, branches: { used: 3, limit: 5, level: 'ok' }, seats: { used: 2, limit: 20, level: 'ok' } } as Usage;
 assert.equal(describeChange(sub(), tight, 'MONTHLY', heavy, NOW).blockers.length, 1);
+
+// The Plan page always answers "what now?": one primary action per state, none for a manager.
+const step = (s: Subscription, canManage = true) => nextStep(s, canManage, NOW);
+assert.equal(step(sub()).primary, undefined);
+assert.equal(step(sub()).secondary?.action, 'change');
+assert.equal(step(sub({ currentPeriodEnd: day(4) })).primary?.action, 'renew');
+assert.equal(step(sub({ currentPeriodEnd: day(4), pendingPlan: starter })).primary?.label, 'Renew Starter');
+assert.equal(step(sub({ status: 'PAST_DUE', currentPeriodEnd: day(-2) })).primary?.action, 'renew');
+assert.equal(step(sub({ status: 'RESTRICTED', currentPeriodEnd: day(-9) })).tone, 'bad');
+assert.equal(step(sub({ pendingPlan: starter })).secondary?.action, 'keep');
+// A trial cannot pick another plan, so it never points at one: nothing to do, then "continue" in the last week.
+assert.equal(step(sub({ status: 'TRIAL', trialEndsAt: day(20), currentPeriodEnd: day(20) })).primary, undefined);
+assert.equal(step(sub({ status: 'TRIAL', trialEndsAt: day(5), currentPeriodEnd: day(5) })).primary?.action, 'renew');
+assert.equal(step(sub({ status: 'CANCELLED' })).primary?.action, 'contact');
+for (const s of [sub({ currentPeriodEnd: day(4) }), sub({ status: 'RESTRICTED', currentPeriodEnd: day(-9) }), sub({ status: 'TRIAL', currentPeriodEnd: day(3) })]) {
+  assert.deepEqual([step(s, false).primary, step(s, false).secondary?.action === 'compare' ? undefined : step(s, false).secondary], [undefined, undefined]);
+}
+
+// Checkout: what picking a plan will do before the click.
+const co = (s: Subscription, target: Plan, intent: 'renew' | 'change' = 'change', interval = s.interval) => describeCheckout(s, target, interval, intent, null, NOW);
+const calm = sub();
+assert.equal(co(calm, calm.plan).switches, false); // already set to this
+assert.equal(checkoutLabel(co(calm, calm.plan), 'esewa', 'NPR'), 'Nothing to change');
+assert.equal(co(sub({ currentPeriodEnd: day(4) }), calm.plan, 'renew').renews, true);
+assert.equal(co(sub({ currentPeriodEnd: day(4) }), calm.plan, 'renew').amount, 400000); // renewal at the plan price
+assert.equal(co(sub({ currentPeriodEnd: day(4), extraBranches: 1 }), calm.plan, 'renew').amount, null); // extras: the API prices it
+const bigger = plan({ key: 'scale', name: 'Scale', monthlyPrice: 800000 });
+const up = co(calm, bigger);
+assert.equal(up.pays, true); // an upgrade on a paid period is paid first
+assert.equal(up.renews, false);
+assert.ok(up.amount && up.amount > 0);
+assert.equal(co(sub({ currentPeriodEnd: day(4) }), bigger, 'renew').renewalLater, true);
+const lower = co(calm, starter);
+assert.equal(lower.pays, false); // a downgrade is scheduled, nothing is charged
+assert.equal(checkoutLabel(lower, 'esewa', 'NPR'), 'Schedule switch to Starter');
+assert.equal(co(sub({ status: 'RESTRICTED', currentPeriodEnd: day(-9) }), calm.plan).renews, true); // overdue always pays to continue
+assert.equal(co(sub({ pendingPlan: starter }), calm.plan).switches, true); // picking the current plan cancels the scheduled switch
+assert.equal(selectable(sub({ status: 'TRIAL' }), bigger), false);
+assert.equal(selectable(sub({ status: 'TRIAL' }), calm.plan), true);
 
 // Words and arithmetic.
 assert.equal(monthsFree(plan()), 2);

@@ -1498,6 +1498,19 @@ export async function advanceOrderItem(orderId: string, itemId: string, expected
   return toOrder(order);
 }
 
+/** Undoes a start tapped by mistake: `PREPARING -> PENDING`. The server puts the stock the start took back. */
+export async function undoOrderItemStart(orderId: string, itemId: string): Promise<Order> {
+  const order = await apiRequest<ApiOrder>(
+    `/restaurant/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(itemId)}/status`,
+    {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify({ status: 'PENDING' }),
+    },
+  );
+  return toOrder(order);
+}
+
 /** Delivery-only: `READY -> OUT_FOR_DELIVERY`, the same one-shot manual override `acceptOrder` uses for `PENDING -> ACCEPTED`. */
 export async function advanceDeliveryOrder(orderId: string, expected: 'READY'): Promise<Order> {
   if (expected !== 'READY') throw new ApiError(409, 'This order is not ready to go out yet.');

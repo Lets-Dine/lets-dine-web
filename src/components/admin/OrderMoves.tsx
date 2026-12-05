@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAsync } from '../../state/useAsync';
 import { branchKeyOf, completeDelivery, fetchAssignmentForOrder, settleDelivery } from '../../api/delivery';
 import { acceptOrder, advanceDeliveryOrder, advanceOrderItem, deliverOrder, rejectOrder } from '../../api/staff';
@@ -25,6 +26,22 @@ export const ACCENT_BUTTON: Record<OrderStatus, string> = {
   COMPLETED: 'bg-ink-4',
   CANCELLED: 'bg-berry',
 };
+
+/**
+ * A ticket card opens its order's page wherever it is clicked, except on a control (button, link,
+ * field) — those keep their own job. Clicks that bubble up from a portal (a sheet or confirm popover
+ * opened by one of the card's buttons) sit outside the card's DOM and are ignored too.
+ */
+export function useOpenOrderPage(order: Pick<Order, 'id'>) {
+  const navigate = useNavigate();
+  return {
+    onClick: (e: MouseEvent<HTMLElement>) => {
+      const target = e.target as HTMLElement;
+      if (!e.currentTarget.contains(target) || target.closest('button, a, input, select, textarea, label, [role="button"]')) return;
+      navigate(`/admin/orders/${order.id}`);
+    },
+  };
+}
 
 /**
  * The whole-order moves, shared by the pass card and the order sheet so a ticket offers exactly the

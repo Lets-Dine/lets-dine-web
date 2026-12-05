@@ -5,6 +5,7 @@ import { cleanPhone, phoneError } from '../../domain/phone';
 import { useAuth, useStaff } from '../../state/AuthContext';
 import { useAdminTheme } from '../../state/AdminTheme';
 import { useAsync } from '../../state/useAsync';
+import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { ADMIN_PRIMARY, DOCKET_CARD, Field, Loading, PageTitle, Perforation, TextInput, useCommand } from '../../components/admin/kit';
 import { Avatar, AvatarPicker } from '../../components/admin/Avatar';
 import { Check, Eye, MapPin, Moon, Sun } from '../../components/icons';
@@ -156,6 +157,7 @@ function DetailsForm({
   const nameOk = name.trim().length >= 2;
   const phoneProblem = phoneError(phone);
   const dirty = name.trim() !== saved.name || phone !== saved.phone || avatar !== saved.avatarUrl;
+  const guard = useUnsavedGuard(dirty);
 
   function save() {
     const patch = {
@@ -213,6 +215,7 @@ function DetailsForm({
             </>
           )}
         </p>
+        {guard.dialog}
         <button type="submit" disabled={busy || !nameOk || !!phoneProblem || !dirty} className={ADMIN_PRIMARY}>
           {busy ? 'Saving…' : 'Save changes'}
         </button>

@@ -4,6 +4,7 @@ import { getSettings, rotateKey, saveSettings } from '../../api/platformConsole'
 import type { PlatformSettings } from '../../api/platformConsole';
 import { storePlatformKey } from '../../api/platform';
 import { useAsync } from '../../state/useAsync';
+import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Confirm, Field, Loading, PageTitle, PercentInput, Panel, Segmented, Select, TextArea, TextInput, Toggle, useCommand } from '../../components/admin/kit';
 import { usePageTitle } from '../../state/usePageTitle';
 import { useToast } from '../../state/ToastContext';
@@ -23,6 +24,7 @@ export function PlatformSettingsPage() {
   }, [data.data]);
 
   const dirty = useMemo(() => !!draft && !!data.data && JSON.stringify(draft) !== JSON.stringify(data.data), [draft, data.data]);
+  const guard = useUnsavedGuard(dirty);
   if (!draft) return <Loading label="Loading settings…" />;
 
   const set = <K extends keyof PlatformSettings>(key: K, value: PlatformSettings[K]) => setDraft((d) => (d ? { ...d, [key]: value } : d));
@@ -97,6 +99,7 @@ export function PlatformSettingsPage() {
         <PlatformKey settings={draft} />
       </div>
 
+      {guard.dialog}
       {dirty && (
         <div className="sticky bottom-4 z-30 mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-2 px-4 py-3 shadow-deep ring-1 ring-hairline-strong ring-inset" role="region" aria-label="Unsaved settings">
           <p className="text-[13.5px] font-semibold">Unsaved changes</p>

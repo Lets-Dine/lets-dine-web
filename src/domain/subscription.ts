@@ -448,6 +448,113 @@ export function keyDate(subscription: Subscription): { label: string; value: str
   }
 }
 
+/* ── The next step ─────────────────────────────────────────────────── */
+
+/** What the button on the Plan page does. The page owns the behaviour; this only names it. */
+export type StepAction = 'renew' | 'change' | 'keep' | 'compare' | 'contact';
+
+export interface NextStep {
+  tone: Tone;
+  /** What to do, or that there is nothing to do. */
+  title: string;
+  /** Why, and what happens if it waits. */
+  body: string;
+  /** The one thing to click. Absent when nothing is needed, or when the viewer cannot act (a manager). */
+  primary?: { action: StepAction; label: string };
+  secondary?: { action: StepAction; label: string };
+}
+
+/**
+ * The single question the Plan page has to answer first: "what do I do now?"
+ * One state in, one primary action out, so the page leads with the step and the
+ * detail (usage, plans, features) sits underneath it.
+ *
+ * Mirrors the server's rules: renewal opens {@link RENEWAL_LEAD_DAYS} days before the
+ * period ends (a trial included), and a trial cannot move to another plan until it ends.
+ */
+export function nextStep(subscription: Subscription, canManage: boolean, now: Date): NextStep {
+  const { status, plan, pendingPlan } = subscription;
+  const next = pendingPlan ?? plan;
+  const endDay = formatDay(subscription.currentPeriodEnd);
+  const left = daysUntil(subscription.currentPeriodEnd, now);
+  const due = left <= RENEWAL_LEAD_DAYS;
+  const owner = canManage ? '' : ' The owner handles renewal.';
+  const renew = canManage ? { action: 'renew' as const, label: `Renew ${next.name}` } : undefined;
+  const change = canManage ? { action: 'change' as const, label: 'Change plan first' } : undefined;
+
+  switch (status) {
+    case 'CANCELLED':
+      return {
+        tone: 'muted',
+        title: 'This subscription was cancelled',
+        body: `Contact the FeastoX team to start again.${owner}`,
+        primary: canManage ? { action: 'contact', label: 'Contact FeastoX' } : undefined,
+      };
+    case 'SUSPENDED':
+      return { tone: 'bad', title: 'Renew to reopen the dashboard', body: `Staff cannot sign in until the plan is renewed.${owner}`, primary: renew, secondary: change };
+    case 'RESTRICTED':
+      return {
+        tone: 'bad',
+        title: 'Renew to unlock editing',
+        body: `Menu, table, branch and settings changes are paused. Orders and payments still work.${owner}`,
+        primary: renew,
+        secondary: change,
+      };
+    case 'PAST_DUE':
+      return {
+        tone: 'warn',
+        title: 'Renew to avoid a lock',
+        body: `Everything still works for now. Editing the menu, tables and settings will lock soon.${owner}`,
+        primary: renew,
+        secondary: change,
+      };
+    case 'TRIAL': {
+      const compare = canManage ? { action: 'compare' as const, label: 'Compare plans' } : undefined;
+      if (!due) {
+        return {
+          tone: 'info',
+          title: 'Nothing to pay yet',
+          body: `Everything in ${plan.name} is included until ${endDay}. You can continue with it in the last ${RENEWAL_LEAD_DAYS} days, and switch to another plan once the trial ends.`,
+          secondary: compare,
+        };
+      }
+      return {
+        tone: left <= TRIAL_URGENT_DAYS ? 'warn' : 'info',
+        title: `Continue with ${plan.name}`,
+        body: `The trial ${left < 0 ? 'has ended' : left === 0 ? 'ends today' : `ends on ${endDay}`}. Pay to carry on without a break, and switch plans any time after.${owner}`,
+        primary: canManage ? { action: 'renew', label: `Continue with ${plan.name}` } : undefined,
+        secondary: compare,
+      };
+    }
+    case 'ACTIVE': {
+      if (due) {
+        return {
+          tone: left <= 2 ? 'warn' : 'info',
+          title: left < 0 ? 'Your plan has ended' : left === 0 ? 'Your plan ends today' : `Renew by ${endDay}`,
+          body: `${pendingPlan ? `Renewing carries on with ${pendingPlan.name}, the plan you scheduled.` : `Renew to keep ${plan.name}.`} Orders keep going either way.${owner}`,
+          primary: renew,
+          secondary: change,
+        };
+      }
+      const renewFrom = formatDay(new Date(Date.parse(subscription.currentPeriodEnd) - RENEWAL_LEAD_DAYS * DAY_MS).toISOString());
+      if (pendingPlan) {
+        return {
+          tone: 'info',
+          title: `Switching to ${pendingPlan.name} on ${endDay}`,
+          body: `You keep everything in ${plan.name} until then. Renewal opens on ${renewFrom}.`,
+          secondary: canManage ? { action: 'keep', label: `Keep ${plan.name}` } : undefined,
+        };
+      }
+      return {
+        tone: 'good',
+        title: 'Nothing to do right now',
+        body: `Renews on ${endDay}. Renewal opens on ${renewFrom}.`,
+        secondary: canManage ? { action: 'change', label: 'Change plan' } : undefined,
+      };
+    }
+  }
+}
+
 /** The status in the few words a sidebar chip has room for. */
 export function chipStatus(subscription: Subscription, now: Date): string {
   if (subscription.status === 'TRIAL' && subscription.trialEndsAt) {
@@ -499,7 +606,7 @@ export function deriveNotice({ subscription, usage, canManage, now }: NoticeInpu
       body: canManage
         ? 'Menu, table, branch and settings edits are paused. Orders and payments keep working.'
         : 'Menu, table, branch and settings edits are paused. Orders and payments keep working. Ask the owner to renew the plan.',
-      cta: canManage ? { label: 'Renew', to: '/admin/plan#renew' } : seePlan,
+      cta: canManage ? { label: 'Renew', to: '/admin/plan/checkout?intent=renew' } : seePlan,
       dismissible: false,
     };
   }
@@ -512,7 +619,7 @@ export function deriveNotice({ subscription, usage, canManage, now }: NoticeInpu
       body: canManage
         ? 'Renew soon, or editing the menu, tables and settings will be locked. Orders keep working either way.'
         : 'Ask the owner to renew before editing the menu, tables and settings gets locked. Orders keep working either way.',
-      cta: canManage ? { label: 'Renew', to: '/admin/plan#renew' } : seePlan,
+      cta: canManage ? { label: 'Renew', to: '/admin/plan/checkout?intent=renew' } : seePlan,
       dismissible: false,
     };
   }
@@ -526,9 +633,9 @@ export function deriveNotice({ subscription, usage, canManage, now }: NoticeInpu
         tone: urgent ? 'warn' : 'info',
         title: left < 0 ? 'The trial has ended' : left === 0 ? 'The trial ends today' : `The trial ends in ${plural(left, 'day')}`,
         body: canManage
-          ? 'Choose a plan to keep editing the menu, tables and settings. Orders are not affected.'
-          : 'The owner needs to choose a plan to keep editing the menu, tables and settings. Orders are not affected.',
-        cta: canManage ? { label: 'Choose a plan', to: '/admin/plan#change-plan' } : seePlan,
+          ? 'Pay to keep editing the menu, tables and settings. Orders are not affected.'
+          : 'The owner needs to pay to keep editing the menu, tables and settings. Orders are not affected.',
+        cta: canManage ? { label: 'Continue', to: '/admin/plan/checkout?intent=renew' } : seePlan,
         dismissible: !urgent,
       };
     }
@@ -545,7 +652,7 @@ export function deriveNotice({ subscription, usage, canManage, now }: NoticeInpu
       body: canManage
         ? 'Renew to keep this plan. Orders keep going either way.'
         : 'The owner needs to renew to keep this plan. Orders keep going either way.',
-      cta: canManage ? { label: 'Renew', to: '/admin/plan#renew' } : seePlan,
+      cta: canManage ? { label: 'Renew', to: '/admin/plan/checkout?intent=renew' } : seePlan,
       dismissible: !urgent,
     };
   }
@@ -559,7 +666,7 @@ export function deriveNotice({ subscription, usage, canManage, now }: NoticeInpu
       body: canManage
         ? 'Orders are still accepted. Move to a bigger plan to stay within your allowance.'
         : 'Orders are still accepted. Let the owner know, so they can move to a bigger plan.',
-      cta: canManage ? { label: 'Change plan', to: '/admin/plan#change-plan' } : seePlan,
+      cta: canManage ? { label: 'Change plan', to: '/admin/plan/checkout?intent=change' } : seePlan,
       dismissible: true,
     };
   }

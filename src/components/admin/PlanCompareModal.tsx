@@ -4,7 +4,7 @@ import { limitLabel, monthsFree, planPrice } from '../../domain/subscription';
 import type { BillingInterval, Plan } from '../../domain/subscription';
 import { Check, Lock, X } from '../icons';
 import { DISPLAY, cx } from '../ui';
-import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, Loading, PANEL, Segmented } from './kit';
+import { ADMIN_GHOST, Empty, Loading, PANEL, Segmented } from './kit';
 
 interface Props {
   plans: { data: Plan[] | null; loading: boolean; reload: () => void };
@@ -12,8 +12,10 @@ interface Props {
   current: string;
   /** The interval the restaurant is billed on — where the toggle starts. */
   interval: BillingInterval;
-  /** An owner can go on to change plan; a manager only reads. */
-  onChangePlan?: () => void;
+  /** An owner picks a plan straight from its column; a manager only reads. */
+  onChoose?: (planKey: string, interval: BillingInterval) => void;
+  /** Said in the footer when a plan cannot be picked yet (a trial). */
+  note?: string;
   onClose: () => void;
 }
 
@@ -44,7 +46,7 @@ const ADDONS: { label: string; cell: (p: Plan) => Cell | null }[] = [
  * Every plan side by side in a modal, opened on demand from the Plan page. A native
  * `<dialog>` gives the focus trap, Escape and the inert page behind for free.
  */
-export function PlanCompareModal({ plans, current, interval: billed, onChangePlan, onClose }: Props) {
+export function PlanCompareModal({ plans, current, interval: billed, onChoose, note, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [interval, setPicked] = useState<BillingInterval>(billed);
   const list = plans.data;
@@ -115,7 +117,14 @@ export function PlanCompareModal({ plans, current, interval: billed, onChangePla
                   <span className="sr-only">Feature</span>
                 </th>
                 {list.map((plan) => (
-                  <PlanHead key={plan.key} plan={plan} interval={interval} isCurrent={plan.key === current} showMoney={showMoney} />
+                  <PlanHead
+                    key={plan.key}
+                    plan={plan}
+                    interval={interval}
+                    isCurrent={plan.key === current}
+                    showMoney={showMoney}
+                    onChoose={onChoose && plan.key !== current ? () => onChoose(plan.key, interval) : undefined}
+                  />
                 ))}
               </tr>
             </thead>
@@ -137,12 +146,9 @@ export function PlanCompareModal({ plans, current, interval: billed, onChangePla
         )}
       </div>
 
-      {onChangePlan && list && (
-        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-hairline px-5 py-4 sm:px-7">
-          <p className="text-[13px] text-ink-3">Moving up starts now. Moving down waits for the end of the paid period.</p>
-          <button type="button" className={ADMIN_PRIMARY} onClick={onChangePlan}>
-            Change plan
-          </button>
+      {(onChoose || note) && list && (
+        <footer className="border-t border-hairline px-5 py-4 sm:px-7">
+          <p className="text-[13px] text-ink-3">{note ?? 'Moving up is charged for the days left and starts once paid. Moving down waits for the end of the paid period.'}</p>
         </footer>
       )}
     </dialog>
@@ -151,7 +157,19 @@ export function PlanCompareModal({ plans, current, interval: billed, onChangePla
 
 const CURRENT_COL = 'bg-surface-2/55';
 
-function PlanHead({ plan, interval, isCurrent, showMoney }: { plan: Plan; interval: BillingInterval; isCurrent: boolean; showMoney: boolean }) {
+function PlanHead({
+  plan,
+  interval,
+  isCurrent,
+  showMoney,
+  onChoose,
+}: {
+  plan: Plan;
+  interval: BillingInterval;
+  isCurrent: boolean;
+  showMoney: boolean;
+  onChoose?: () => void;
+}) {
   const price = planPrice(plan, interval);
   const free = monthsFree(plan);
   return (
@@ -171,6 +189,11 @@ function PlanHead({ plan, interval, isCurrent, showMoney }: { plan: Plan; interv
             {interval === 'ANNUAL' && free > 0 && <span className="font-semibold text-mint-ink"> · {free} months free</span>}
           </div>
         </>
+      )}
+      {onChoose && (
+        <button type="button" className={cx(ADMIN_GHOST, 'mt-4 w-full')} onClick={onChoose}>
+          Choose {plan.name}
+        </button>
       )}
     </th>
   );

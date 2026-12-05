@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams } from 'react-router-dom';
 import { BRANCHES_ENABLED, listBranches, listStaff, removeStaffMember, updateStaffDetails } from '../../api/staff';
 import { ROLE_LABEL, ROLE_SCOPE } from '../../domain/permissions';
 import { phoneError } from '../../domain/phone';
 import type { BranchRef, StaffMember, StaffRole } from '../../domain/types';
 import { useAuth, useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
+import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { ADMIN_DANGER, ADMIN_GHOST, ADMIN_PRIMARY, Field, Loading, TextInput, useCommand } from '../../components/admin/kit';
 import { Avatar, AvatarPicker } from '../../components/admin/Avatar';
 import { BranchChecklist } from '../../components/admin/BranchChecklist';
@@ -65,7 +66,6 @@ function Section({ id, title, hint, children }: { id: string; title: string; hin
 
 function StaffEditor({ member, canEdit, branchList, onSaved }: { member: StaffMember; canEdit: boolean; branchList: BranchRef[]; onSaved: () => void }) {
   const staff = useStaff();
-  const navigate = useNavigate();
   const { busy, run } = useCommand();
   const pickBranches = BRANCHES_ENABLED && branchList.length > 1;
 
@@ -95,6 +95,7 @@ function StaffEditor({ member, canEdit, branchList, onSaved }: { member: StaffMe
     ...(showBranches && (!sameIds || needsBranches) && { branchIds: ids }),
   };
   const dirty = Object.keys(patch).length > 0;
+  const guard = useUnsavedGuard(dirty);
   const canSave = canEdit && dirty && nameOk && !phoneProblem && (!showBranches || ids.length > 0) && !busy;
 
   const changeRole = (next: StaffRole) => {
@@ -285,6 +286,8 @@ function StaffEditor({ member, canEdit, branchList, onSaved }: { member: StaffMe
         </div>
       </div>
 
+      {guard.dialog}
+
       {/* ── Save bar: only exists while there is something to save ── */}
       {canEdit && (
         <div
@@ -325,7 +328,7 @@ function StaffEditor({ member, canEdit, branchList, onSaved }: { member: StaffMe
           onClose={() => setRemoving(false)}
           onRemoved={() => {
             onSaved();
-            navigate('/admin/staff');
+            guard.leave('/admin/staff');
           }}
         />
       )}

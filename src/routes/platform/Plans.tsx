@@ -6,6 +6,7 @@ import { monthsFree } from '../../domain/subscription';
 import { symbolFor } from '../../domain/money';
 import type { Minor } from '../../domain/types';
 import { useAsync } from '../../state/useAsync';
+import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { ADMIN_GHOST, ADMIN_PRIMARY, INPUT_BOX, Loading, PageTitle, Panel, Select, useCommand } from '../../components/admin/kit';
 import { usePageTitle } from '../../state/usePageTitle';
 import { cx } from '../../components/ui';
@@ -26,6 +27,7 @@ export function PlatformPlans() {
   }, [data.data]);
 
   const dirty = useMemo(() => !!draft && !!data.data && JSON.stringify(draft) !== JSON.stringify(data.data.plans), [draft, data.data]);
+  const guard = useUnsavedGuard(dirty);
 
   if (!draft || !data.data) return <Loading label="Loading plans…" />;
   const counts = data.data.counts;
@@ -132,6 +134,7 @@ export function PlatformPlans() {
         New prices apply when a restaurant next renews. Anyone mid-period keeps what they signed up at, and a limit you lower never switches anything off — restaurants over a limit are flagged to you instead.
       </p>
 
+      {guard.dialog}
       {dirty && (
         <div className="sticky bottom-4 z-30 mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-surface-2 px-4 py-3 shadow-deep ring-1 ring-hairline-strong ring-inset" role="region" aria-label="Unsaved plan changes">
           <p className="text-[13.5px]">

@@ -14,6 +14,7 @@ import { useSubscription } from '../../state/SubscriptionContext';
 import { useAuth, useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
 import { relativeTime } from '../../components/time';
+import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Field, LABEL, MoneyInput, PercentInput, TextArea, TextInput, Toggle, useCommand } from '../../components/admin/kit';
 import { Block } from '../../components/admin/profile';
 import { CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
@@ -137,6 +138,7 @@ function SettingsForm({ onDiscard }: { onDiscard: () => void }) {
     stock: autoConsume !== (restaurant.autoConsumeStock ?? true),
   };
   const dirty = Object.values(unsaved).some(Boolean);
+  const guard = useUnsavedGuard(dirty);
 
   const tabs = TABS.filter(
     (t) => (t.key !== 'loyalty' || (IS_LIVE_API && allows('settings:view'))) && (t.key !== 'stock' || INVENTORY_ENABLED) && (t.key !== 'printing' || (IS_LIVE_API && allows('settings:view'))),
@@ -485,6 +487,8 @@ function SettingsForm({ onDiscard }: { onDiscard: () => void }) {
           </>
         )}
       </div>
+
+      {guard.dialog}
 
       {canEdit && savesHere && (
         <div

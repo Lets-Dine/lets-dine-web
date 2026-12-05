@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { advanceOrderItem, fetchBilledItems, removeOrderItem } from '../../api/staff';
+import { advanceOrderItem, fetchBilledItems, removeOrderItem, undoOrderItemStart } from '../../api/staff';
 import {
   ITEM_ADVANCE_LABEL,
   ITEM_STATUS_LABEL,
@@ -242,14 +242,26 @@ export function ItemRow({
           ) : !started ? null : (
             next &&
             allows('orders:advance') && (
-              <button
-                type="button"
-                disabled={pending !== null}
-                className={cx(ADMIN_TINY, ITEM_ACTION[item.status])}
-                onClick={() => apply(item.id, () => advanceOrderItem(staff, order.id, item.id, item.status))}
-              >
-                {pending === item.id ? '…' : ITEM_ADVANCE_LABEL[item.status]}
-              </button>
+              <>
+                {item.status === 'PREPARING' && (
+                  <button
+                    type="button"
+                    disabled={pending !== null}
+                    className={cx(ADMIN_TINY, 'px-2 text-ink-3 ring-1 ring-hairline ring-inset hover:text-ink')}
+                    onClick={() => apply(`undo:${item.id}`, () => undoOrderItemStart(staff, order.id, item.id), `${item.dishNameSnapshot} put back`)}
+                  >
+                    Undo
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={pending !== null}
+                  className={cx(ADMIN_TINY, ITEM_ACTION[item.status])}
+                  onClick={() => apply(item.id, () => advanceOrderItem(staff, order.id, item.id, item.status))}
+                >
+                  {pending === item.id ? '…' : ITEM_ADVANCE_LABEL[item.status]}
+                </button>
+              </>
             )
           )}
         </span>

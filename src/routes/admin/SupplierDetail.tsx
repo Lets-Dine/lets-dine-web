@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { formatQty } from '../../api/inventory';
 import { fetchSupplier, fetchSupplierDeliveries, fetchSupplierPrices, logSupplierIssue, paySupplier, priceLabel, updateSupplier } from '../../api/suppliers';
 import type { IngredientPrice, IssueKind, SupplierDelivery, SupplierDetail as Detail } from '../../api/suppliers';
+import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, Field, Loading, MoneyInput, Segmented, TextInput, useCommand } from '../../components/admin/kit';
 import { PagedSheet } from '../../components/admin/PagedSheet';
 import { PurchaseSheet } from '../../components/admin/PurchaseSheet';
@@ -89,6 +90,7 @@ function Page({ item, reload }: { item: Detail; reload: () => void }) {
   const [phone, setPhone] = useState(item.phone);
   const [note, setNote] = useState(item.note);
   const dirty = phone.trim() !== item.phone || note.trim() !== item.note;
+  const guard = useUnsavedGuard(dirty);
 
   const [amount, setAmount] = useState<Minor | ''>('');
   const [method, setMethod] = useState<PaymentMethod>('CASH');
@@ -331,6 +333,7 @@ function Page({ item, reload }: { item: Detail; reload: () => void }) {
                   if (item.id && dirty) void run('save', () => updateSupplier(item.id as string, { phone: phone.trim(), note: note.trim() }), 'Saved').then((ok) => ok && reload());
                 }}
               >
+                {guard.dialog}
                 <Field label="Phone" error={phoneError(phone.trim())}>
                   <TextInput value={phone} onChange={setPhone} maxLength={30} type="tel" disabled={!canManage} />
                 </Field>

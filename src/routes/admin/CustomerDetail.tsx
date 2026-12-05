@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { completeOrderPayment } from '../../api/staff';
 import { listPayments } from '../../api/live-admin';
 import { fetchCustomer, fetchCustomerLoyalty, fetchCustomerProfile, fetchPendingOrder, updateCustomerProfile } from '../../api/customers';
@@ -15,6 +15,7 @@ import { useAuth, useStaff } from '../../state/AuthContext';
 import { useNow } from '../../state/useNow';
 import { useAsync } from '../../state/useAsync';
 import { useToast } from '../../state/ToastContext';
+import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Confirm, Empty, Loading, TextArea, TextInput, Toggle, Field, useCommand } from '../../components/admin/kit';
 import { SegmentPill, hueOf } from '../../components/admin/CustomerSheet';
 import { SaleActions, StatusChip, owedOn } from '../../components/admin/SaleSettle';
@@ -60,7 +61,6 @@ function Page({ item: base, profile, reloadProfile }: { item: CustomerListItem; 
   const { menu, orders, reloadOrders, applyOrder } = useDashboard();
   const staff = useStaff();
   const push = useToast();
-  const navigate = useNavigate();
   const currency = menu.restaurant.currency;
   const canEdit = allows('customers:edit');
   const stored = IS_LIVE_API ? undefined : getCustomer(base.id);
@@ -95,6 +95,7 @@ function Page({ item: base, profile, reloadProfile }: { item: CustomerListItem; 
   const [notes, setNotes] = useState(detail.notes);
   const [saved, setSaved] = useState(detail.notes);
   const dirty = notes !== saved;
+  const guard = useUnsavedGuard(dirty);
   const [, rerender] = useState(0);
   const owed = IS_LIVE_API ? (dues.data ?? []).reduce((sum, p) => sum + owedOn(p), 0) : tabBalance(detail);
 
@@ -265,6 +266,7 @@ function Page({ item: base, profile, reloadProfile }: { item: CustomerListItem; 
             {canEdit ? (
               <>
                 <TextArea aria-label="Notes" value={notes} onChange={setNotes} rows={5} maxLength={500} placeholder="Seat they like, allergies, anything a new waiter should hear." />
+                {guard.dialog}
                 {dirty && (
                   <button
                     type="button"
@@ -353,7 +355,7 @@ function Page({ item: base, profile, reloadProfile }: { item: CustomerListItem; 
                 onConfirm={() => {
                   removeCustomer(item.id);
                   push('Customer removed');
-                  navigate('/admin/customers', { replace: true });
+                  guard.leave('/admin/customers');
                 }}
               />
             </div>
