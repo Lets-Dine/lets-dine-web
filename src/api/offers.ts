@@ -5,7 +5,7 @@ import { authHeaders } from './live-admin';
 export interface DishOffer {
   id: string;
   name: string;
-  dishId: string | null;
+  dishIds: string[];
   categoryId: string | null;
   percentOff: number;
   /** 0 Sunday – 6 Saturday; empty = every day. */
@@ -21,7 +21,7 @@ export interface DishOffer {
 
 export interface OfferDraft {
   name: string;
-  dishId: string | null;
+  dishIds: string[];
   categoryId: string | null;
   percentOff: number;
   days: number[];
@@ -39,13 +39,13 @@ export const fetchOffers = () => apiRequest<DishOffer[]>(OFFERS, { headers: auth
 export const addOffer = (draft: OfferDraft) => apiRequest<DishOffer>(OFFERS, { method: 'POST', headers: authHeaders(), body: JSON.stringify(draft) });
 
 /** What an offer is for can't change once made: delete it and add another. */
-export const updateOffer = (id: string, patch: Partial<Omit<OfferDraft, 'dishId' | 'categoryId'>> & { isActive?: boolean }) =>
+export const updateOffer = (id: string, patch: Partial<Omit<OfferDraft, 'dishIds' | 'categoryId'>> & { isActive?: boolean }) =>
   apiRequest<DishOffer>(`${OFFERS}/${id}`, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify(patch) });
 
 export const deleteOffer = (id: string) => apiRequest<null>(`${OFFERS}/${id}`, { method: 'DELETE', headers: authHeaders() });
 
 /** The offers running right now, as bare rules, and when that next changes. For screens that keep their own copy of the menu. */
 export interface LiveOffers {
-  rules: { dishId: string | null; categoryId: string | null; percentOff: number }[];
+  rules: { dishIds: string[]; categoryId: string | null; percentOff: number }[];
   changeAt: string | null;
 }

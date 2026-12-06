@@ -9,8 +9,8 @@ import type { SlipContent } from './QrCard';
 
 /**
  * The restaurant's name in the dashboard frame, opening a small card with what a manager reaches
- * for when someone asks "what's your link?" — the public delivery URL and its code, ready to copy,
- * print or save. The code carries the same slug-only URL as the diner app's own delivery route.
+ * for when someone asks "what's your link?" — the public homepage URL and its code, ready to copy,
+ * print or save. The code carries the same slug-only URL as the restaurant's public homepage.
  */
 export function RestaurantCard({
   restaurant,
@@ -49,13 +49,13 @@ export function RestaurantCard({
   const name = restaurant?.name ?? fallbackName;
   if (!restaurant) return <div className={cx(className, nameClassName)}>{name}</div>;
 
-  const url = `${window.location.origin}/r/${restaurant.slug}/delivery`;
-  const slip: SlipContent = { title: 'Order online', hint: 'Delivery · scan to order', url, logoUrl: restaurant.logoUrl || undefined };
+  const url = `${window.location.origin}/r/${restaurant.slug}`;
+  const slip: SlipContent = { title: restaurant.name, hint: 'Scan to see our menu and order', url, logoUrl: restaurant.logoUrl || undefined };
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(url);
-      toast('Delivery link copied');
+      toast('Link copied');
     } catch {
       toast('Could not copy. Select the link and copy it by hand.', '⚠️');
     }
@@ -104,7 +104,7 @@ export function RestaurantCard({
             <QrImage value={url} logoUrl={restaurant.logoUrl || undefined} />
           </div>
 
-          <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-4">Delivery link</p>
+          <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-4">Restaurant link</p>
           <p className="mt-0.5 break-all text-[12.5px] text-ink-2 select-all">{url}</p>
 
           <div className="mt-4 grid grid-cols-2 gap-2">
@@ -117,7 +117,7 @@ export function RestaurantCard({
             </button>
             <button
               type="button"
-              onClick={() => printSlips([slip], restaurant.name, 'delivery QR') || toast('Allow pop-ups to print.', '⚠️')}
+              onClick={() => printSlips([slip], restaurant.name, 'restaurant QR') || toast('Allow pop-ups to print.', '⚠️')}
               className="h-10 rounded-xl bg-surface text-[13px] font-bold text-ink ring-1 ring-hairline ring-inset transition-transform active:translate-y-px"
             >
               Print QR

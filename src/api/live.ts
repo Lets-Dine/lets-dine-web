@@ -1,6 +1,6 @@
 import type { CreateOrderInput, DeliverySessionResult, StartDeliverySessionInput } from './client';
 import type { ReviewDraft } from './client';
-import type { AddOn, CartLine, Customer, DeliveryChannel, DietaryType, DiningSession, DiningTable, Dish, DishRail, DishStats, DishVariant, Floor, Menu, MenuCategory, Order, Payment, PaymentMethod, PublicBranch, PublicReview, Restaurant, Review, ServiceKind, WeeklyHours, PublicReservation, ReservationCreated, ReservationRequest } from '../domain/types';
+import type { AddOn, CartLine, Customer, DeliveryChannel, DietaryType, DiningSession, DiningTable, Dish, DishRail, DishStats, DishVariant, Floor, Menu, MenuCategory, Order, Payment, PaymentMethod, PublicBranch, PublicReview, Restaurant, Review, RunningOffer, ServiceKind, WeeklyHours, PublicReservation, ReservationCreated, ReservationRequest } from '../domain/types';
 import { apiRequest } from './http';
 import type { Paginated } from './http';
 import { getSocket, joinRoom } from './socket';
@@ -204,6 +204,7 @@ interface ApiMenu {
   categories: ApiCategory[];
   dishes: ApiDish[];
   addOns: ApiAddOn[];
+  offers?: RunningOffer[];
   offersChangeAt?: string | null;
 }
 
@@ -852,6 +853,7 @@ export async function getMenu(restaurantSlug: string, branchId?: string): Promis
     // "sold out" is information a diner wants.
     dishes: menu.dishes.map((dish) => toDish(dish, restaurant.currency)),
     addOns: menu.addOns.map((addOn) => toAddOn(addOn, restaurant.currency)),
+    offers: menu.offers ?? [],
     offersChangeAt: menu.offersChangeAt ?? null,
   };
 }

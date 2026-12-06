@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getBranches, getHighlights, getMenu, getRestaurantReviews } from '../api/diner';
 import { DishImage, Price } from '../components/Bits';
+import { OffersStrip, offersWithDishes } from '../components/OffersStrip';
 import { RatingPill } from '../components/Rating';
 import { RestaurantMark } from '../components/RestaurantMark';
 import { Facebook, Globe, Instagram, MapPin, Navigate, Phone, Share, TikTok, WhatsApp, Star, CalendarDays } from '../components/icons';
@@ -212,6 +213,7 @@ export function RestaurantPage() {
   const url = `${SITE}/r/${encodeURIComponent(slug)}`;
   const menuPath = `/r/${encodeURIComponent(slug)}/delivery`;
   const picks = pickDishes(highlights.data ?? []);
+  const running = offersWithDishes(menu?.offers, menu?.dishes ?? []);
   const quotes = reviews.data ?? [];
 
   return (
@@ -223,6 +225,15 @@ export function RestaurantPage() {
             <Hero r={r} menuPath={menuPath} />
             {r.reservationsEnabled && <YourBooking slug={slug} timezone={r.timezone} />}
             <QuickActions r={r} url={url} />
+            {running.length > 0 && (
+              <Band>
+                <div className={RAIL}>
+                  <h2 className={cx(DISPLAY_LG, 'max-w-[18ch] text-ink')}>Offers going on today.</h2>
+                  <p className={cx(LEAD, 'mt-4 max-w-[54ch]')}>These offers are running today. The prices shown already have the discount taken off, and go back to normal when an offer ends.</p>
+                  <OffersStrip className="mt-10" items={running} href={(d) => `/r/${encodeURIComponent(slug)}/delivery/d/${d.id}`} />
+                </div>
+              </Band>
+            )}
             {picks.length > 0 && <OrderOfTheHouse picks={picks} slug={slug} menuPath={menuPath} />}
             {quotes.length > 0 && <Quotes quotes={quotes} />}
             <Visit r={r} branches={branches.data ?? []} />

@@ -8,6 +8,7 @@ import { haptic } from '../platform/haptics';
 import { useCart } from '../state/CartContext';
 import { usePageTitle } from '../state/usePageTitle';
 import { DishRow, DishTile } from '../components/DishCard';
+import { OffersStrip, offersWithDishes } from '../components/OffersStrip';
 import { QuickAddSheet } from '../components/QuickAddSheet';
 import { Reveal } from '../components/Reveal';
 import { SessionCode } from '../components/Bits';
@@ -61,6 +62,7 @@ export function Menu() {
   const chipRailRef = useRef<HTMLDivElement>(null);
 
   const href = (dish: Dish) => `${base}/d/${dish.id}`;
+  const running = useMemo(() => offersWithDishes(menu.offers, menu.dishes), [menu.offers, menu.dishes]);
   const sections = useMemo(() => buildSections(menu.dishes, ctx), [menu.dishes, ctx]);
   const openQuickAdd = (dish: Dish, trigger: HTMLElement) => setQuickAdd({ dish, trigger });
   const closeQuickAdd = () => {
@@ -346,6 +348,14 @@ export function Menu() {
 
       {!results && (
         <>
+          {running.length > 0 && (
+            <section className={cx(WIDE, 'pt-7')} aria-labelledby="offers-now">
+              <h2 id="offers-now" className="mb-3 text-[19px] font-semibold tracking-tight">
+                Offers going on today
+              </h2>
+              <OffersStrip items={running} href={href} />
+            </section>
+          )}
           {/* ── Merchandising rails ─────────────────────────────── */}
           {sections.map((section, si) => {
             const isFlagship = section.key === 'loved';

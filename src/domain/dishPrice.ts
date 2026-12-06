@@ -36,11 +36,11 @@ export function withMenuPrices(detail: Dish, onMenu: Dish | undefined): Dish {
  * (by dish, or by its category) comes off its price and each variant's, `Math.round` of the same fraction, so a till never
  * shows a figure the order won't charge. The menu price stays in `listPrice`.
  */
-export function applyLiveOffers(dishes: Dish[], rules: { dishId: string | null; categoryId: string | null; percentOff: number }[]): Dish[] {
+export function applyLiveOffers(dishes: Dish[], rules: { dishIds: string[]; categoryId: string | null; percentOff: number }[]): Dish[] {
   if (rules.length === 0) return dishes;
   const cut = (price: number, percent: number) => price - Math.round(price * (percent / 100));
   return dishes.map((dish) => {
-    const percent = Math.max(0, ...rules.filter((r) => (r.dishId ? r.dishId === dish.id : r.categoryId === dish.categoryId)).map((r) => r.percentOff));
+    const percent = Math.max(0, ...rules.filter((r) => (r.dishIds.length > 0 ? r.dishIds.includes(dish.id) : r.categoryId === dish.categoryId)).map((r) => r.percentOff));
     if (percent === 0) return dish;
     return {
       ...dish,

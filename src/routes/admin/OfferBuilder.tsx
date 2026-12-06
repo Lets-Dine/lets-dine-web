@@ -112,9 +112,9 @@ function Builder({ existing }: { existing: DishOffer | null }) {
   const [target, setTarget] = useState<"dish" | "category">(
     existing?.categoryId ? "category" : "dish",
   );
-  // One id for a category; any number for dishes. A dish offer is saved as one offer per dish, so each can be paused or removed alone.
+  // One id for a category; any number for dishes, saved together as a single offer.
   const [targetIds, setTargetIds] = useState<string[]>(() =>
-    existing ? [existing.dishId ?? existing.categoryId ?? ""] : [],
+    existing ? (existing.categoryId ? [existing.categoryId] : existing.dishIds) : [],
   );
   const [query, setQuery] = useState("");
   const [percent, setPercent] = useState(
@@ -205,18 +205,15 @@ function Builder({ existing }: { existing: DishOffer | null }) {
           await updateOffer(existing.id, base);
           return;
         }
-        for (const id of targetIds)
-          await addOffer({
-            ...base,
-            dishId: target === "dish" ? id : null,
-            categoryId: target === "category" ? id : null,
-          });
+        await addOffer({
+          ...base,
+          dishIds: target === "dish" ? targetIds : [],
+          categoryId: target === "category" ? targetIds[0] : null,
+        });
       },
       existing
         ? "Offer saved"
-        : picked.length > 1
-          ? `${picked.length} offers added`
-          : "Offer added",
+        : "Offer added",
     ).then((ok) => {
       reloadMenu();
       if (ok) guard.leave("/admin/offers");

@@ -16,7 +16,7 @@ export function DishOffers({ dishId, canEdit }: { dishId: string; canEdit: boole
   const { run, pending } = useCommand();
   const [version, setVersion] = useState(0);
   // The endpoint lists the whole branch; this dish's are the ones that name it.
-  const list = useAsync(() => fetchOffers().then((all) => all.filter((o) => o.dishId === dishId)), [dishId, version]);
+  const list = useAsync(() => fetchOffers().then((all) => all.filter((o) => o.dishIds.includes(dishId))), [dishId, version]);
   const [adding, setAdding] = useState(false);
   const reload = () => setVersion((v) => v + 1);
   const rows = list.data ?? [];
@@ -112,7 +112,7 @@ export function OfferForm({
       () =>
         addOffer({
           name: name.trim(),
-          dishId: dishId ?? (target === 'dish' ? targetId : null),
+          dishIds: dishId ? [dishId] : target === 'dish' ? [targetId] : [],
           categoryId: dishId || target === 'dish' ? null : targetId,
           percentOff,
           days: schedule.days,

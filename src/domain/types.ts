@@ -563,11 +563,25 @@ export interface Order {
   floorName: string | null;
 }
 
+/** A named offer running right now. Covers `dishIds`, or every dish in `categoryId`; `endMinute` is today's closing minute (1440 = all day). */
+export interface RunningOffer {
+  id: string;
+  name: string;
+  dishIds: string[];
+  categoryId: string | null;
+  percentOff: number;
+  endMinute: number;
+  /** `YYYY-MM-DD`, the last day it runs; null = open-ended. */
+  endsOn: string | null;
+}
+
 export interface Menu {
   restaurant: Restaurant;
   categories: MenuCategory[];
   dishes: Dish[];
   addOns: AddOn[];
+  /** The named offers running now, for showing the diner what each one is. */
+  offers?: RunningOffer[];
   /** When the scheduled offers priced into `dishes` next start or stop (ISO), so the screen can refetch then. */
   offersChangeAt?: string | null;
 }

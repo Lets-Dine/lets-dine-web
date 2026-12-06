@@ -45,7 +45,7 @@ export function Offers() {
     return menu.categories
       .map((category) => ({
         category,
-        offers: visible.filter((o) => (o.dishId ? dishById.get(o.dishId)?.categoryId : o.categoryId) === category.id),
+        offers: visible.filter((o) => (o.dishIds.length > 0 ? dishById.get(o.dishIds[0])?.categoryId : o.categoryId) === category.id),
       }))
       .filter((group) => group.offers.length > 0);
   }, [all, scope, menu.dishes, menu.categories]);
@@ -115,12 +115,13 @@ export function Offers() {
               </div>
               <Perforation />
               {offers.map((o) => {
-                const dish = o.dishId ? menu.dishes.find((d) => d.id === o.dishId) : undefined;
+                const dishes = menu.dishes.filter((d) => o.dishIds.includes(d.id));
+                const dish = dishes.length === 1 ? dishes[0] : undefined;
                 return (
                   <OfferRow
                     key={o.id}
                     offer={o}
-                    target={o.dishId ? (dish?.name ?? 'A removed dish') : `Everything in ${category.name}`}
+                    target={o.dishIds.length > 0 ? (dishes.map((d) => d.name).join(', ') || 'A removed dish') : `Everything in ${category.name}`}
                     menuPrice={dish ? formatMoney(dish.listPrice ?? dish.price, currency) : null}
                     dish={dish}
                     canManage={canManage}
