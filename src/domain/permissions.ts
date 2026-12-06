@@ -22,6 +22,7 @@ export type Permission =
   | 'settings:edit'
   | 'audit:view'
   | 'payments:view'
+  | 'finance:view'
   | 'payments:discount'
   | 'payments:split'
   | 'customers:view'
@@ -34,14 +35,13 @@ export type Permission =
   | 'billing:view'
   | 'billing:manage';
 
-const STAFF: Permission[] = ['orders:view', 'orders:advance', 'menu:view', 'payments:view', 'customers:view'];
+const STAFF: Permission[] = ['orders:view', 'orders:advance', 'menu:view', 'tables:view', 'payments:view', 'customers:view'];
 
 const MANAGER: Permission[] = [
   ...STAFF,
   'orders:cancel',
   'menu:edit',
   'menu:price',
-  'tables:view',
   'tables:edit',
   'reviews:view',
   'analytics:view',
@@ -50,6 +50,8 @@ const MANAGER: Permission[] = [
   'payments:discount',
   'payments:split',
   'customers:edit',
+  // The Finance menu: sales, receivables, the books. Owner and manager only — staff take payment on an order, nothing more.
+  'finance:view',
   // Expenses and the cash-up: a manager keeps the books.
   'ledger:view',
   'ledger:manage',
@@ -80,5 +82,5 @@ export const ROLE_LABEL: Record<StaffRole, string> = {
 export const ROLE_SCOPE: Record<StaffRole, string> = {
   OWNER: 'Everything, including settings, fees and the plan',
   MANAGER: 'Menu, tables, orders, reviews, analytics and the plan status',
-  STAFF: 'The order queue only',
+  STAFF: 'The order queue and the tables',
 };
