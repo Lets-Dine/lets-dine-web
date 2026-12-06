@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { type ComboChoice, choiceKey, choiceSlots, hasChoices, resolvedParts } from '../../domain/combo';
 import type { ReactNode } from 'react';
 import type { Dish, Menu } from '../../domain/types';
 import { formatMoney } from '../../domain/money';
@@ -18,6 +19,7 @@ export interface TicketLine {
 export interface DraftLine extends TicketLine {
   variantId: string | null;
   addOnIds: string[];
+  comboChoices: ComboChoice[];
 }
 
 /**
@@ -31,16 +33,17 @@ export function useTicketDraft(menu: Menu) {
   const add = (dish: Dish, sel: Partial<DishSelection> = {}) => {
     const variantId = sel.variantId ?? null;
     const addOnIds = [...(sel.addOnIds ?? [])].sort();
-    const key = [dish.id, variantId, addOnIds.join(',')].join('|');
+    const comboChoices = sel.comboChoices ?? [];
+    const key = [dish.id, variantId, addOnIds.join(','), choiceKey(comboChoices)].join('|');
     const qty = sel.quantity ?? 1;
     setDraft((d) =>
-      d.some((l) => l.key === key) ? d.map((l) => (l.key === key ? { ...l, qty: l.qty + qty } : l)) : [...d, { key, dish, variantId, addOnIds, qty }],
+      d.some((l) => l.key === key) ? d.map((l) => (l.key === key ? { ...l, qty: l.qty + qty } : l)) : [...d, { key, dish, variantId, addOnIds, comboChoices, qty }],
     );
     haptic.select();
   };
   const pick = (dish: Dish) => {
     const { variants, addOns } = orderableOptions(dish, menu);
-    if (variants.length > 0 || addOns.length > 0) setConfiguring(dish);
+    if (variants.length > 0 || addOns.length > 0 || hasChoices(dish)) setConfiguring(dish);
     else add(dish);
   };
   const changeQty = (key: string, by: number) =>
@@ -51,6 +54,7 @@ export function useTicketDraft(menu: Menu) {
     const parts: string[] = [];
     const variant = line.dish.variants.find((v) => v.id === line.variantId);
     if (variant) parts.push(variant.name);
+    for (const part of resolvedParts(line.dish.components, line.comboChoices).filter((p) => choiceSlots(line.dish.components).some((slot) => slot[0].slot === p.slot))) parts.push(part.name);
     for (const id of new Set(line.addOnIds)) {
       const n = line.addOnIds.filter((a) => a === id).length;
       const name = menu.addOns.find((a) => a.id === id)?.name ?? 'Extra';

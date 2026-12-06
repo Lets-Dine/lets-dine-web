@@ -28,6 +28,7 @@ import { OrderDock } from '../components/OrderDock';
 import { BTN_FLAME, CARD, DISPLAY, INPUT, SHELL, cx } from '../components/ui';
 import { Check } from '../components/icons';
 import { BootScreen, ErrorScreen } from './Shell';
+import { useRefreshAt } from '../state/useRefreshAt';
 
 const TABLE_OCCUPIED_KEY = 'DINING_SESSION_TABLE_OCCUPIED';
 
@@ -189,6 +190,9 @@ export function RestaurantLayout({ kind }: { kind: RestaurantEntryKind }) {
     () => (IS_LIVE_API && !sessionReady ? Promise.resolve(null) : getMenu(slug, sessionBranchId)),
     [slug, sessionBranchId, sessionReady],
   );
+
+  // A scheduled offer starting or stopping changes what the menu charges; the cart prices from this menu, so refetch right then.
+  useRefreshAt(menu.data?.offersChangeAt, menu.reload);
 
   const value = useMemo<RestaurantValue | null>(() => {
     if (!resolved || !menu.data) return null;

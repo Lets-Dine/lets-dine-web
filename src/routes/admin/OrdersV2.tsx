@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react';
 import { byUrgencyThenAge, focusMap } from '../../domain/orderStatus';
 import type { Order, OrderStatus } from '../../domain/types';
 import { useNow } from '../../state/useNow';
-import { Loading } from '../../components/admin/kit';
+import { Loading, Segmented } from '../../components/admin/kit';
 import { PassCardV2 } from '../../components/admin/PassCardV2';
-import { CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
+import { DISPLAY, cx } from '../../components/ui';
 import { useOrderSheet } from '../../components/admin/OrderSheet';
 import { PayOrderHost } from '../../components/admin/PayOrderHost';
 import { NewOrderButton } from '../../components/admin/NewOrder';
@@ -131,19 +131,8 @@ export function OrdersV2() {
         </button>
       )}
 
-      <div className="mb-6 flex animate-rise flex-wrap items-center gap-2 [animation-delay:60ms]" role="group" aria-label="Order stage">
-        {LANES.map((l) => (
-          <button
-            key={l.value}
-            type="button"
-            aria-pressed={lane === l.value}
-            className={cx(CHIP, lane === l.value ? CHIP_ON : CHIP_OFF)}
-            onClick={() => setLane(l.value)}
-          >
-            {l.label}
-            {counts[l.value] > 0 && <span className="tnum"> · {counts[l.value]}</span>}
-          </button>
-        ))}
+      <div className="mb-6 animate-rise [animation-delay:60ms]">
+        <Segmented label="Order stage" value={lane} onChange={setLane} options={LANES.map((l) => ({ value: l.value, label: `${l.label}${counts[l.value] > 0 ? ` · ${counts[l.value]}` : ''}` }))} />
       </div>
 
       {shown.length === 0 && loading ? (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { splitTicketNames } from '../domain/combo';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { IS_LIVE_API } from '../api/http';
 import { acknowledgeTicket, advanceTicket, listTickets, subscribeToStation } from '../api/kitchen';
@@ -252,7 +253,8 @@ function TicketCard({
               </span>{' '}
               <span className={cx('font-semibold', stop && 'line-through')}>{line.dishNameSnapshot}</span>
               {line.variantNameSnapshot && <span className="text-ink-2"> · {line.variantNameSnapshot}</span>}
-              {line.addOnNames.length > 0 && <p className="text-xl text-ink-2">+ {line.addOnNames.join(', ')}</p>}
+              {splitTicketNames(line.addOnNames).parts.length > 0 && <p className="text-xl text-ink-2">{splitTicketNames(line.addOnNames).parts.join(' · ')}</p>}
+              {splitTicketNames(line.addOnNames).extras.length > 0 && <p className="text-xl text-ink-2">+ {splitTicketNames(line.addOnNames).extras.join(', ')}</p>}
               {line.notes && <p className="text-xl font-semibold text-gold-ink">“{line.notes}”</p>}
             </li>
           );

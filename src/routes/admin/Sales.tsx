@@ -5,12 +5,12 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { listCustomers } from '../../api/customers';
 import { fetchPaymentsSummary } from '../../api/finance';
 import { getPayment, listPayments, listTables } from '../../api/staff';
-import { ADMIN_GHOST, Empty, Loading, Select } from '../../components/admin/kit';
+import { ADMIN_GHOST, Empty, Loading, Select, Segmented } from '../../components/admin/kit';
 import { Block, Num, Result, Step, reduced, useCountUp } from '../../components/admin/profile';
 import { printCreditNote, printReceipt } from '../../components/admin/receipt';
 import { Collections, METHOD_LABEL, SaleActions, StatusChip, owedOn } from '../../components/admin/SaleSettle';
 import { ChevronRight } from '../../components/icons';
-import { CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
+import { DISPLAY, cx } from '../../components/ui';
 import { formatMoney } from '../../domain/money';
 import type { Payment, PaymentMethod, PaymentRefund, PaymentStatus } from '../../domain/types';
 import { useStaff } from '../../state/AuthContext';
@@ -164,13 +164,7 @@ export function Sales() {
       )}
 
       <div className="mt-6 flex animate-rise flex-wrap items-center gap-2 [animation-delay:140ms]">
-        <div role="group" aria-label="Payment status" className="flex flex-wrap gap-2">
-          {STATUS_OPTIONS.map((o) => (
-            <button key={o.value} type="button" aria-pressed={status === o.value} className={cx(CHIP, status === o.value ? CHIP_ON : CHIP_OFF)} onClick={() => setStatus(o.value)}>
-              {o.label}
-            </button>
-          ))}
-        </div>
+        <Segmented label="Payment status" value={status} onChange={setStatus} options={STATUS_OPTIONS} />
         <Select<MethodFilter>
           className="w-40"
           aria-label="Filter by payment method"

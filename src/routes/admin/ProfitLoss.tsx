@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchProfitLoss } from '../../api/finance';
 import type { ProfitLoss } from '../../api/finance';
-import { Empty, Loading } from '../../components/admin/kit';
+import { Empty, Loading, Segmented } from '../../components/admin/kit';
 import { Block, Num, Result, Step, useCountUp } from '../../components/admin/profile';
 import { Alert } from '../../components/icons';
-import { CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
+import { DISPLAY, cx } from '../../components/ui';
 import { formatMoney } from '../../domain/money';
 import { useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
@@ -71,12 +71,8 @@ export function ProfitLossPage() {
     <div className="w-full">
       <h1 className={cx(DISPLAY, 'animate-rise text-[clamp(40px,7vw,76px)] leading-[0.98] tracking-[-0.03em]')}>Profit &amp; loss</h1>
 
-      <div className="mt-5 flex animate-rise flex-wrap items-center gap-2 [animation-delay:80ms]" role="group" aria-label="Period">
-        {PRESETS.map((p) => (
-          <button key={p.value} type="button" aria-pressed={preset === p.value} className={cx(CHIP, preset === p.value ? CHIP_ON : CHIP_OFF)} onClick={() => setPreset(p.value)}>
-            {p.label}
-          </button>
-        ))}
+      <div className="mt-5 flex animate-rise flex-wrap items-center gap-2 [animation-delay:80ms]">
+        <Segmented label="Period" value={preset} onChange={setPreset} options={PRESETS} />
         {preset === 'custom' && (
           <DateRangePicker className="w-64" aria-label="Custom dates" from={custom.from} to={custom.to} clearable={false} onChange={(from, to) => setCustom({ from, to })} />
         )}

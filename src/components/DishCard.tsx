@@ -1,4 +1,6 @@
 import { Link } from 'react-router-dom';
+import { hasChoices } from '../domain/combo';
+import { ComboIncludes } from './ComboIncludes';
 import { useRestaurant } from '../routes/RestaurantLayout';
 import { useCart } from '../state/CartContext';
 import { badgesFor } from '../domain/metrics';
@@ -28,7 +30,7 @@ function AddControl({
   const quantity = cart.lines.filter((l) => l.dishId === dish.id).reduce((sum, l) => sum + l.quantity, 0);
   // A varianted dish must never get an instant single-tap add, even with zero add-ons —
   // the diner still has to pick a variant.
-  const needsSheet = dish.addOnIds.length > 0 || dish.variants.length > 0;
+  const needsSheet = dish.addOnIds.length > 0 || dish.variants.length > 0 || hasChoices(dish);
 
   if (browseOnly) return null;
 
@@ -148,10 +150,11 @@ export function DishRow({ dish, href, ctx, onQuickAdd }: Props) {
           )}
         </div>
         <p className="text-[13px] leading-relaxed text-ink-3 line-clamp-2-safe">{dish.description}</p>
+        <ComboIncludes dish={dish} />
         {varianted ? (
           <PriceRange {...dishPriceRange(dish)} currency={dish.currency} className="mt-0.5 text-[15px]" />
         ) : (
-          <Price value={dish.price} currency={dish.currency} className="mt-0.5 text-[15px]" />
+          <Price value={dish.price} was={dish.listPrice} currency={dish.currency} className="mt-0.5 text-[15px]" />
         )}
       </Link>
 
@@ -210,7 +213,7 @@ export function DishTile({ dish, href, ctx, onQuickAdd, rank, dealt }: Props & {
           {varianted ? (
             <PriceRange {...dishPriceRange(dish)} currency={dish.currency} className="text-[13.5px] text-ink-2" />
           ) : (
-            <Price value={dish.price} currency={dish.currency} className="text-[13.5px] text-ink-2" />
+            <Price value={dish.price} was={dish.listPrice} currency={dish.currency} className="text-[13.5px] text-ink-2" />
           )}
         </Link>
         <AddControl dish={dish} onQuickAdd={onQuickAdd} tone="inset" />

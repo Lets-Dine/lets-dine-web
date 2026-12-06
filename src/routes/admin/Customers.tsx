@@ -8,11 +8,11 @@ import type { CustomerListItem, CustomerSegment } from '../../domain/types';
 import { formatMoney } from '../../domain/money';
 import { useAuth } from '../../state/AuthContext';
 import { useToast } from '../../state/ToastContext';
-import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, Loading, Select } from '../../components/admin/kit';
+import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, Loading, Select, Segmented } from '../../components/admin/kit';
 import { Block } from '../../components/admin/profile';
 import { Avatar, CustomerSheet, SegmentPill, Tally } from '../../components/admin/CustomerSheet';
 import { Plus, Search } from '../../components/icons';
-import { CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
+import { DISPLAY, cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
 
 type Filter = 'all' | Exclude<CustomerSegment, 'occasional'>;
@@ -122,16 +122,10 @@ export function Customers() {
     <div className="mx-auto w-full">
       <h1 className={cx(DISPLAY, 'animate-rise text-[clamp(40px,7vw,76px)] leading-[0.98] tracking-[-0.03em]')}>Customers</h1>
 
-      <div className="mt-5 flex animate-rise flex-wrap items-center gap-2 [animation-delay:80ms]">
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="group" aria-label="Filter customers">
-          {FILTERS.map((f) => (
-            <button key={f.value} type="button" aria-pressed={filter === f.value} onClick={() => setFilter(f.value)} className={cx(CHIP, filter === f.value ? CHIP_ON : CHIP_OFF)}>
-              {f.label}
-            </button>
-          ))}
-        </div>
-        <div className="flex min-w-0 flex-1 gap-2 lg:ml-auto lg:flex-none">
-          <label className="relative block min-w-0 flex-1 lg:w-64 lg:flex-none">
+      <div className="mt-5 flex animate-rise flex-wrap items-center justify-between gap-2 [animation-delay:80ms]">
+        <Segmented label="Filter customers" value={filter} onChange={setFilter} options={FILTERS} />
+        <div className="flex w-full min-w-0 flex-wrap gap-2 lg:w-auto lg:flex-nowrap">
+          <label className="relative block min-w-40 flex-1 lg:w-64 lg:flex-none">
             <span className="sr-only">Search customers</span>
             <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-4" />
             <input
@@ -142,11 +136,11 @@ export function Customers() {
               className="w-full rounded-xl bg-surface-2 py-2.5 pl-10 pr-3.5 text-[14.5px] text-ink outline-none ring-1 ring-hairline ring-inset placeholder:text-ink-4 focus:ring-[1.5px] focus:ring-flame-2/40"
             />
           </label>
-          <div className="w-44 shrink-0">
+          <div className="w-44 max-w-full shrink-0">
             <Select value={sort} onChange={setSort} options={SORTS} />
           </div>
           {canAdd && (
-            <button type="button" className={ADMIN_PRIMARY} onClick={() => setAdding(true)}>
+            <button type="button" className={cx(ADMIN_PRIMARY, 'whitespace-nowrap')} onClick={() => setAdding(true)}>
               <Plus size={16} /> Add customer
             </button>
           )}
@@ -208,7 +202,7 @@ export function Customers() {
                   <button
                     type="button"
                     onClick={() => navigate(`/admin/customers/${c.id}`)}
-                    className="grid w-full grid-cols-[1fr_auto] items-center gap-x-3.5 gap-y-2 py-3.5 text-left transition-colors duration-150 hover:bg-surface-2/50 focus-visible:bg-surface-2/50 focus-visible:outline-none lg:grid-cols-[minmax(0,2.2fr)_1.2fr_.7fr_1fr_1fr] lg:gap-4"
+                    className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 gap-y-2 py-3.5 text-left transition-colors duration-150 hover:bg-surface-2/50 focus-visible:bg-surface-2/50 focus-visible:outline-none lg:grid-cols-[minmax(0,2.2fr)_1.2fr_.7fr_1fr_1fr] lg:gap-4"
                   >
                     <span className="flex min-w-0 items-center gap-3.5">
                       <Avatar name={c.name} />

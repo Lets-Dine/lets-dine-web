@@ -5,8 +5,13 @@ import type { BadgeKind, Dish, Minor } from '../domain/types';
 import { cx } from './ui';
 import { Chilli, Leaf, Minus, Plus } from './icons';
 
-export function Price({ value, currency, className }: { value: Minor; currency: string; className?: string }) {
-  return <span className={cx('font-bold tracking-tight tnum', className)}>{formatMoney(value, currency)}</span>;
+export function Price({ value, was, currency, className }: { value: Minor; was?: Minor; currency: string; className?: string }) {
+  return (
+    <span className={cx('font-bold tracking-tight tnum', className)}>
+      {formatMoney(value, currency)}
+      {was !== undefined && was > value && <s className="ml-1.5 text-[0.8em] font-medium text-ink-4">{formatMoney(was, currency)}</s>}
+    </span>
+  );
 }
 
 /** A varianted dish's price, lowest to highest (e.g. "Rs. 120–220") — one price if every variant happens to cost the same. */

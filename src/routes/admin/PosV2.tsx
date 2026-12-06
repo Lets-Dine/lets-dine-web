@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { hasChoices } from '../../domain/combo';
 import type { ReactNode, RefObject } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import type { StaffOrderInput } from '../../api/live-admin';
@@ -21,7 +22,7 @@ import type { HeldTicket } from '../../state/useHeldTickets';
 import { Avatar } from '../../components/admin/Avatar';
 import { DishOptionsDialog, orderableOptions } from '../../components/admin/DishOptionsDialog';
 import { useTicketDraft } from '../../components/admin/DishTilePicker';
-import { Empty, Loading, Select, TextInput, useCommand } from '../../components/admin/kit';
+import { Empty, Loading, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { useOrderSheet } from '../../components/admin/OrderSheet';
 import { PassCardV2 } from '../../components/admin/PassCardV2';
 import { PaymentSheet } from '../../components/admin/PaymentSheet';
@@ -34,7 +35,7 @@ import type { Guest } from '../../components/admin/PosCustomer';
 import { QuantityStepper } from '../../components/Bits';
 import { Bell, Bike, Check, ChevronLeft, Clock, Eye, Maximize, Minimize, Receipt, Ticket, Volume, VolumeOff } from '../../components/icons';
 import { BrandName } from '../../components/BrandName';
-import { BTN_FLAME, BTN_GHOST, CHIP_ON, DISPLAY, cx } from '../../components/ui';
+import { BTN_FLAME, BTN_GHOST, DISPLAY, cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
 import { usePayingOrder } from '../../components/admin/usePayingOrder';
 
@@ -387,34 +388,16 @@ function PosV2Screen() {
 }
 
 function ModeSwitch({ mode, openCount, onNew, onOrders }: { mode: 'new' | 'orders'; openCount: number; onNew: () => void; onOrders: () => void }) {
-  const newRef = useRef<HTMLButtonElement>(null);
-  const ordersRef = useRef<HTMLButtonElement>(null);
-  const [box, setBox] = useState<{ left: number; width: number } | null>(null);
-  const [slide, setSlide] = useState(false);
-  useLayoutEffect(() => {
-    const el = mode === 'new' ? newRef.current : ordersRef.current;
-    if (!el) return;
-    setBox({ left: el.offsetLeft, width: el.offsetWidth });
-  }, [mode, openCount]);
-  useEffect(() => {
-    if (box) setSlide(true);
-  }, [box]);
-  const label = 'relative z-10 inline-flex h-10 items-center whitespace-nowrap rounded-lg px-4 text-[15px] font-semibold transition-colors duration-300 ease-out-quart active:scale-95';
   return (
-    <div className="relative flex items-center gap-2">
-      <span
-        aria-hidden
-        className={cx('pointer-events-none absolute top-0 h-10 rounded-lg', CHIP_ON, slide && 'motion-safe:transition-[left,width] motion-safe:duration-300 motion-safe:ease-out-quart')}
-        style={{ left: box?.left ?? 0, width: box?.width ?? 0, opacity: box ? 1 : 0 }}
-      />
-      <button ref={newRef} type="button" aria-pressed={mode === 'new'} onClick={onNew} className={cx(label, mode === 'new' ? 'text-white' : 'text-ink-2')}>
-        New
-      </button>
-      <button ref={ordersRef} type="button" aria-pressed={mode === 'orders'} onClick={onOrders} className={cx(label, mode === 'orders' ? 'text-white' : 'text-ink-2')}>
-        Orders
-        {openCount > 0 && <span className="tnum"> · {openCount}</span>}
-      </button>
-    </div>
+    <Segmented
+      label="POS mode"
+      value={mode}
+      onChange={(next) => (next === 'new' ? onNew() : onOrders())}
+      options={[
+        { value: 'new', label: 'New' },
+        { value: 'orders', label: openCount > 0 ? `Orders · ${openCount}` : 'Orders' },
+      ]}
+    />
   );
 }
 
@@ -910,7 +893,7 @@ function Terminal({
       targetId: target.kind === 'TABLE' ? target.table.id : target.kind === 'FLOOR' ? target.floor.id : '',
       label: target.kind === 'TABLE' ? target.table.name : target.kind === 'FLOOR' ? target.floor.name : '',
       spot: spot.trim(),
-      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, variantId: l.variantId, addOnIds: l.addOnIds, qty: l.qty })),
+      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, variantId: l.variantId, addOnIds: l.addOnIds, comboChoices: l.comboChoices, qty: l.qty })),
     });
     idempotency.current = { payload: '', key: '' };
     ticket.setDraft([]);
@@ -959,7 +942,7 @@ function Terminal({
       floorId: target.kind === 'FLOOR' ? target.floor.id : undefined,
       customer: guest && guestShown ? { phone: guest.phone, name: guest.name } : undefined,
       deliveryAddress: isDelivery ? address.trim() : undefined,
-      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, quantity: l.qty, variantId: l.variantId ?? undefined, addOnIds: l.addOnIds })),
+      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, quantity: l.qty, variantId: l.variantId ?? undefined, addOnIds: l.addOnIds, comboChoices: l.comboChoices })),
       floorVisitorName: target.kind === 'FLOOR' && spot.trim() ? spot.trim() : undefined,
     };
     const payload = JSON.stringify(input);
@@ -1006,7 +989,7 @@ function Terminal({
         options &&
         (line.variantId === null || options.variants.some((v) => v.id === line.variantId)) &&
         line.addOnIds.every((id) => options.addOns.some((a) => a.id === id));
-      if (fits) ticket.add(dish, { variantId: line.variantId, addOnIds: line.addOnIds, quantity: line.qty });
+      if (fits) ticket.add(dish, { variantId: line.variantId, addOnIds: line.addOnIds, comboChoices: line.comboChoices, quantity: line.qty });
       else left.push(line);
     }
     if (recall.spot) setSpot(recall.spot);
@@ -1025,7 +1008,7 @@ function Terminal({
     const { variants, addOns } = orderableOptions(dish, menu);
     // A dish with sizes or extras has a question to answer first. The typed quantity is not thrown away for it: the
     // options form opens already set to it, so "3, large chips" reads the same whether or not chips have sizes.
-    if (variants.length > 0 || addOns.length > 0) {
+    if (variants.length > 0 || addOns.length > 0 || hasChoices(dish)) {
       pendingQty.current = multiplier ?? 1;
       ticket.setConfiguring(dish);
     } else {

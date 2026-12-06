@@ -12,7 +12,7 @@ export function RestaurantMark({ name, logoUrl, className }: { name: string; log
       src={logoUrl}
       alt={`${name} logo`}
       onError={() => setFailed(true)}
-      className={cx('shrink-0 rounded-full bg-surface-2 object-cover ring-1 ring-hairline ring-inset', className)}
+      className={cx('shrink-0 rounded-full bg-surface-2 object-cover ring ring-gray-600', className)}
     />
   );
 }

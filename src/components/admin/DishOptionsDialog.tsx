@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { DishAddForm } from '../DishAddForm';
 import { DishImage } from '../Bits';
 import { X } from '../icons';
+import { type ComboChoice } from '../../domain/combo';
 import type { Dish, Menu } from '../../domain/types';
 import { ADMIN_TINY } from './kit';
 
@@ -9,6 +10,8 @@ import { ADMIN_TINY } from './kit';
 export interface DishSelection {
   variantId: string | null;
   addOnIds: string[];
+  /** For a combo with "pick one" parts: the option chosen in each. */
+  comboChoices: ComboChoice[];
   quantity: number;
 }
 
@@ -42,6 +45,7 @@ export function DishOptionsDialog({
   const [quantity, setQuantity] = useState(startQuantity);
   const [variantId, setVariantId] = useState<string | null>(null);
   const [addOnIds, setAddOnIds] = useState<string[]>([]);
+  const [comboChoices, setComboChoices] = useState<ComboChoice[]>([]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -78,7 +82,9 @@ export function DishOptionsDialog({
           variants={variants}
           selectedVariantId={variantId}
           onSelectVariant={setVariantId}
-          onAdd={() => onAdd({ variantId, addOnIds, quantity })}
+          comboChoices={comboChoices}
+          onSetComboChoices={setComboChoices}
+          onAdd={() => onAdd({ variantId, addOnIds, comboChoices, quantity })}
           actionLabel="Add to ticket"
         />
       </div>

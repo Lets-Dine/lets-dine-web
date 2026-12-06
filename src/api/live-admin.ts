@@ -1,6 +1,6 @@
 import { takeApproval } from './approval';
 import { currentBuyer } from './buyer';
-import type { BilledItem, BillLine, DeliveryChannel, PaymentRefund, PaymentStatus, PaymentTender, ServiceKind, ServiceRequest, SplitLine } from '../domain/types';
+import type { BilledItem, BillLine, DeliveryChannel, PaymentRefund, PaymentStatus, PaymentTender, Reservation, ReservationStatus, ServiceKind, ServiceRequest, SplitLine, WeeklyHours } from '../domain/types';
 import type { AddOnDraft, DishDraft, ItemOptions, DishVariantDraft, SettingsPatch, StaffDraft, UploadSignature, UploadTarget } from './admin';
 import type { AnalyticsReport, DateRange } from '../domain/analyticsReport';
 import type { BranchPerformance, OrderComparison, Period, RevenueComparison, RevenueTrend, TopSellingDish, TrendPeriod } from '../domain/adminMetrics';
@@ -31,6 +31,8 @@ import type {
   StaffRole,
 } from '../domain/types';
 import { ApiError, randomId } from './store';
+import { applyLiveOffers } from '../domain/dishPrice';
+import type { LiveOffers } from './offers';
 import { apiRequest } from './http';
 import type { Paginated } from './http';
 import { getSocket, joinRoom } from './socket';
@@ -146,6 +148,13 @@ interface ApiRestaurant {
   latitude?: number | null;
   longitude?: number | null;
   autoConsumeStock?: boolean;
+  phone?: string | null;
+  instagramUrl?: string | null;
+  facebookUrl?: string | null;
+  tiktokUrl?: string | null;
+  websiteUrl?: string | null;
+  openingHours?: WeeklyHours | null;
+  reservationsEnabled?: boolean;
 }
 
 interface ApiCategory {
@@ -180,6 +189,8 @@ interface ApiDish {
   autoConsumeStock?: boolean | null;
   isArchived: boolean;
   isFeatured: boolean;
+  kind?: 'SINGLE' | 'COMBO';
+  components?: { slot?: number; dishId?: string; isAvailable?: boolean; name: string; quantity: number; variantName?: string | null; addOnNames?: string[] }[];
   sortOrder: number;
   spiceLevel: number;
   dietaryType: DietaryType;
@@ -216,6 +227,7 @@ interface ApiOrderItem {
   status: ItemStatus;
   statusUpdatedAt: string;
   addOns?: ApiOrderItemAddOn[];
+  comboSnapshot?: { name: string; quantity: number; variantName?: string | null; addOnNames?: string[] }[] | null;
   variantId?: string | null;
   variantNameSnapshot?: string | null;
   variantPriceSnapshot?: number | null;
@@ -378,6 +390,13 @@ function toRestaurant(api: ApiRestaurant): Restaurant {
     latitude: api.latitude ?? null,
     longitude: api.longitude ?? null,
     autoConsumeStock: api.autoConsumeStock ?? true,
+    phone: api.phone ?? null,
+    instagramUrl: api.instagramUrl ?? null,
+    facebookUrl: api.facebookUrl ?? null,
+    tiktokUrl: api.tiktokUrl ?? null,
+    websiteUrl: api.websiteUrl ?? null,
+    openingHours: api.openingHours ?? null,
+    reservationsEnabled: api.reservationsEnabled ?? false,
   };
 }
 
@@ -420,6 +439,8 @@ function toDish(api: ApiDish, currency: string): Dish {
     autoConsumeStock: api.autoConsumeStock ?? null,
     isArchived: api.isArchived,
     isFeatured: api.isFeatured,
+    kind: api.kind,
+    components: api.components?.map((c) => ({ slot: c.slot, dishId: c.dishId, isAvailable: c.isAvailable, name: c.name, quantity: c.quantity, variantName: c.variantName, addOnNames: c.addOnNames })),
     sortOrder: api.sortOrder,
     spiceLevel: api.spiceLevel as Dish['spiceLevel'],
     dietaryType: api.dietaryType,
@@ -510,6 +531,7 @@ function toOrder(api: ApiOrder): Order {
       status: item.status,
       statusUpdatedAt: item.statusUpdatedAt,
       addOns: (item.addOns ?? []).map((a) => ({ addOnId: a.addOnId, nameSnapshot: a.nameSnapshot, price: a.price })),
+      comboSnapshot: item.comboSnapshot?.map((c) => ({ name: c.name, quantity: c.quantity, variantName: c.variantName, addOnNames: c.addOnNames })),
       variantId: item.variantId ?? null,
       variantNameSnapshot: item.variantNameSnapshot ?? null,
       variantPriceSnapshot: item.variantPriceSnapshot ?? null,
@@ -856,18 +878,26 @@ export async function adminRestaurant(): Promise<Restaurant> {
 }
 
 export async function adminMenu(): Promise<Menu> {
-  const [restaurant, categories, dishes, addOns] = await Promise.all([
+  const [restaurant, categories, dishes, addOns, offers] = await Promise.all([
     apiRequest<ApiRestaurant>('/restaurant/profile', { headers: authHeaders() }),
     fetchCategories(),
     fetchDishes(),
     fetchAddOns(),
+    // What the till charges is the offer price, so the menu is read with the running offers applied. A failed read (a lapsed
+    // plan refuses it) just means list prices, never a dashboard that won't open.
+    apiRequest<LiveOffers>('/restaurant/offers/live', { headers: authHeaders() }).catch((): LiveOffers => ({ rules: [], changeAt: null })),
   ]);
   const mapped = toRestaurant(restaurant);
   return {
     restaurant: mapped,
     categories,
-    dishes: dishes.map((dish) => toDish(dish, mapped.currency)).sort((a, b) => a.sortOrder - b.sortOrder),
+    // The dish editor works from `listPrice` (see `atListPrice`), so an offer's price is never saved as the dish's price.
+    dishes: applyLiveOffers(
+      dishes.map((dish) => toDish(dish, mapped.currency)),
+      offers.rules,
+    ).sort((a, b) => a.sortOrder - b.sortOrder),
     addOns: addOns.map((addOn) => toAddOn(addOn, mapped.currency)).sort((a, b) => a.sortOrder - b.sortOrder),
+    offersChangeAt: offers.changeAt,
   };
 }
 
@@ -878,6 +908,42 @@ export async function updateSettings(patch: SettingsPatch): Promise<Restaurant> 
     body: JSON.stringify(patch),
   });
   return toRestaurant(restaurant);
+}
+
+/* ── Reservations ──────────────────────────────────────────────── */
+
+interface ApiReservation {
+  id: string;
+  name: string;
+  phone: string;
+  partySize: number;
+  startsAt: string;
+  note?: string | null;
+  status: ReservationStatus;
+  createdAt: string;
+}
+
+function toReservation(api: ApiReservation): Reservation {
+  return { ...api, note: api.note ?? null };
+}
+
+/** Upcoming requests in the window, every status unless one is named. Times are ISO. */
+export async function listReservations(filter: { status?: ReservationStatus; from?: string; to?: string } = {}): Promise<Reservation[]> {
+  const query = new URLSearchParams({ limit: '200' });
+  if (filter.status) query.set('status', filter.status);
+  if (filter.from) query.set('from', filter.from);
+  if (filter.to) query.set('to', filter.to);
+  const page = await apiRequest<Paginated<ApiReservation>>(`/reservations?${query}`, { headers: authHeaders() });
+  return page.rows.map(toReservation);
+}
+
+export async function setReservationStatus(id: string, status: Exclude<ReservationStatus, 'PENDING'>): Promise<Reservation> {
+  const row = await apiRequest<ApiReservation>(`/reservations/${encodeURIComponent(id)}/status`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify({ status }),
+  });
+  return toReservation(row);
 }
 
 /** A signed, time-boxed permission slip for the UI to upload straight to Cloudinary — no file ever touches our server. */
@@ -1278,7 +1344,7 @@ export interface StaffOrderInput {
   type: 'TABLE' | 'FLOOR' | 'DELIVERY' | 'PICKUP' | 'QUICK';
   tableId?: string;
   floorId?: string;
-  lines: { dishId: string; quantity: number; variantId?: string; addOnIds: string[] }[];
+  lines: { dishId: string; quantity: number; variantId?: string; addOnIds: string[]; comboChoices?: { slot: number; dishId: string }[] }[];
   customer?: { phone: string; name: string };
   /** Floor only — the cabin/room/spot to bring it to. */
   floorVisitorName?: string;
@@ -1301,7 +1367,7 @@ export async function addOrderItem(tableId: string, dishId: string, options: Ite
   const order = await apiRequest<ApiOrder>(`/restaurant/orders/table/${encodeURIComponent(tableId)}/items`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ dishId, variantId: options.variantId ?? undefined, addOnIds: options.addOnIds ?? [], customerId: options.customerId }),
+    body: JSON.stringify({ dishId, variantId: options.variantId ?? undefined, addOnIds: options.addOnIds ?? [], comboChoices: options.comboChoices, customerId: options.customerId }),
   });
   return toOrder(order);
 }

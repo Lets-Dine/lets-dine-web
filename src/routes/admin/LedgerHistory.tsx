@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { fetchCashBook } from '../../api/finance';
 import type { LedgerEntry } from '../../api/ledger';
-import { Empty, Loading, Perforation, DOCKET_CARD, ADMIN_GHOST } from '../../components/admin/kit';
+import { Empty, Loading, Perforation, DOCKET_CARD, ADMIN_GHOST, Segmented } from '../../components/admin/kit';
 import { Block, Num } from '../../components/admin/profile';
 import { ChevronLeft } from '../../components/icons';
-import { CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
+import { DISPLAY, cx } from '../../components/ui';
 import { formatMoney } from '../../domain/money';
 import type { Minor } from '../../domain/types';
 import type { CashBook } from '../../api/finance';
@@ -107,11 +107,12 @@ export function LedgerHistory() {
         </p>
 
         <div className="mt-5 flex animate-rise flex-wrap items-center gap-2 [animation-delay:160ms]">
-          {PRESETS.map((p) => (
-            <button key={p.key} type="button" aria-pressed={preset?.key === p.key} className={cx(CHIP, preset?.key === p.key ? CHIP_ON : CHIP_OFF)} onClick={() => (setParams({ days: p.key }), setFirst(''), setLast(''), setOver(false))}>
-              {p.label}
-            </button>
-          ))}
+          <Segmented
+            label="Period"
+            value={preset?.key ?? ''}
+            onChange={(key) => (setParams({ days: key }), setFirst(''), setLast(''), setOver(false))}
+            options={PRESETS.map((p) => ({ value: p.key, label: p.label }))}
+          />
           <span className="mx-1 hidden h-5 w-px bg-hairline sm:block" aria-hidden />
           <DateRangePicker compact className="w-60" aria-label="Pick dates" from={first} to={last} max={toInput(today)} onChange={(f, t) => (setFirst(f), setLast(t), pickDays(f, t))} />
           <span className={cx('text-[12.5px]', over ? 'font-semibold text-berry' : 'text-ink-3')} role={over ? 'alert' : undefined}>

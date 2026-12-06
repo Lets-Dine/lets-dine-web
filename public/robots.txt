@@ -9,6 +9,8 @@ Allow: /
 Disallow: /r/*/t/
 Disallow: /r/*/f/
 Disallow: /r/*/delivery/
+# Booking status pages carry a private token in the URL.
+Disallow: /r/*/reservation/
 Disallow: /admin
 Disallow: /platform
 

@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { choiceKey } from '../domain/combo';
+import { ComboIncludes } from '../components/ComboIncludes';
 import type { FormEvent } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { createOrder, getBranches, startDeliverySession } from '../api/diner';
@@ -484,7 +486,7 @@ export function Checkout() {
                 return (
                   <li
                     className="flex items-start gap-3 text-[14px]"
-                    key={`${line.dishId}:${line.variantId ?? ''}:${line.addOnIds.join(',')}`}
+                    key={`${line.dishId}:${line.variantId ?? ''}:${line.addOnIds.join(',')}:${choiceKey(line.comboChoices)}`}
                   >
                     <span className="min-w-6 font-bold text-flame-1 tnum">{line.quantity}×</span>
                     <span className="min-w-0 flex-1">
@@ -492,6 +494,7 @@ export function Checkout() {
                         {dish.name}
                         {variantName && ` — ${variantName}`}
                       </b>
+                      <ComboIncludes dish={dish} choices={line.comboChoices ?? []} className="mt-0.5 text-[12px] text-ink-3" />
                       {addOnNames.length > 0 && (
                         <span className="mt-0.5 block text-[12px] text-ink-3">+ {addOnNames.join(', ')}</span>
                       )}

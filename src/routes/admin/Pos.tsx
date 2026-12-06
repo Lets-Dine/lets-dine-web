@@ -684,7 +684,7 @@ function Terminal({
       floorId: target.kind === 'FLOOR' ? target.floor.id : undefined,
       customer: guest && guestShown ? { phone: guest.phone, name: guest.name } : undefined,
       deliveryAddress: isDelivery ? address.trim() : undefined,
-      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, quantity: l.qty, variantId: l.variantId ?? undefined, addOnIds: l.addOnIds })),
+      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, quantity: l.qty, variantId: l.variantId ?? undefined, addOnIds: l.addOnIds, comboChoices: l.comboChoices })),
       floorVisitorName: target.kind === 'FLOOR' && spot.trim() ? spot.trim() : undefined,
     };
     const payload = JSON.stringify(input);
@@ -721,7 +721,7 @@ function Terminal({
       targetId: target.kind === 'TABLE' ? target.table.id : target.floor.id,
       label: target.kind === 'TABLE' ? target.table.name : target.floor.name,
       spot: spot.trim(),
-      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, variantId: l.variantId, addOnIds: l.addOnIds, qty: l.qty })),
+      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, variantId: l.variantId, addOnIds: l.addOnIds, comboChoices: l.comboChoices, qty: l.qty })),
     });
     idempotency.current = { payload: '', key: '' };
     ticket.setDraft([]);
@@ -748,7 +748,7 @@ function Terminal({
         options &&
         (line.variantId === null || options.variants.some((v) => v.id === line.variantId)) &&
         line.addOnIds.every((id) => options.addOns.some((a) => a.id === id));
-      if (fits) ticket.add(dish, { variantId: line.variantId, addOnIds: line.addOnIds, quantity: line.qty });
+      if (fits) ticket.add(dish, { variantId: line.variantId, addOnIds: line.addOnIds, comboChoices: line.comboChoices, quantity: line.qty });
       else left.push(line);
     }
     if (recall.spot) setSpot(recall.spot);

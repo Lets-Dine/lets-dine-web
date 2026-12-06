@@ -4,10 +4,10 @@ import { fetchConsumption, fetchIngredients, formatQty, wasteLabel } from '../..
 import type { ConsumptionEntry, ConsumptionSource } from '../../api/inventory';
 import { formatMoney } from '../../domain/money';
 import { useAsync } from '../../state/useAsync';
-import { ADMIN_GHOST, DOCKET_CARD, DocketDaySection, DocketEmpty, Loading, PageTitle, Select } from '../../components/admin/kit';
+import { ADMIN_GHOST, DOCKET_CARD, DocketDaySection, DocketEmpty, Loading, PageTitle, Select, Segmented } from '../../components/admin/kit';
 import { DateRangePicker } from '../../components/admin/DateRangePicker';
 import { ChevronLeft, ChevronRight, History } from '../../components/icons';
-import { CHIP, CHIP_OFF, CHIP_ON, cx } from '../../components/ui';
+import { cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
 
 const PERIODS = [
@@ -117,28 +117,24 @@ export function Consumption() {
         <PageTitle title="Consumption" subtitle="Everything that left stock at this branch: dishes the kitchen started, uses someone recorded, and waste." />
       </div>
 
-      <div className="animate-rise grid max-w-5xl gap-3 [animation-delay:80ms]">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Period">
-          {PERIODS.map((p) => (
-            <button key={p.value} type="button" aria-pressed={period === p.value} onClick={() => set({ period: p.value === DEFAULT_PERIOD ? null : p.value })} className={cx(CHIP, period === p.value ? CHIP_ON : CHIP_OFF)}>
-              {p.label}
-            </button>
-          ))}
+      <div className="animate-rise grid max-w-5xl grid-cols-[minmax(0,1fr)] gap-3 [animation-delay:80ms]">
+        <div className="flex flex-wrap items-center gap-2">
+          <Segmented label="Period" value={period} onChange={(v) => set({ period: v === DEFAULT_PERIOD ? null : v })} options={PERIODS} />
           {period === 'custom' && (
             <DateRangePicker className="w-60" from={customFrom} to={customTo} onChange={(f, t) => set({ from: f || null, to: t || null })} compact aria-label="Custom dates" />
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Source">
-          {SOURCES.map((s) => {
-            const n = data ? (s.value === 'all' ? everything : data.counts[s.value]) : null;
-            return (
-              <button key={s.value} type="button" aria-pressed={source === s.value} onClick={() => set({ source: s.value === 'all' ? null : s.value })} className={cx(CHIP, source === s.value ? CHIP_ON : CHIP_OFF)}>
-                {s.label}
-                {n !== null && <span className="tnum opacity-70">{n}</span>}
-              </button>
-            );
-          })}
+        <div>
+          <Segmented
+            label="Source"
+            value={source}
+            onChange={(v) => set({ source: v === 'all' ? null : v })}
+            options={SOURCES.map((s) => {
+              const n = data ? (s.value === 'all' ? everything : data.counts[s.value]) : null;
+              return { value: s.value, label: n === null ? s.label : `${s.label} · ${n}` };
+            })}
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-3">

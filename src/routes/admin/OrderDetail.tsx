@@ -57,6 +57,8 @@ export function OrderDetail() {
         applyOrder(o);
       }}
       onResync={() => {
+        // The copy kept from an earlier move predates this (a payment, say); drop it so the fresh fetch is what shows.
+        setLocal(null);
         reloadOrders();
         fetched.reload();
       }}

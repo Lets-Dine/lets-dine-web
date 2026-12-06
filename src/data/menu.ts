@@ -21,6 +21,21 @@ export const RESTAURANT: Restaurant = {
   deliveryFeeAmount: rs(50),
   vatPanNumber: null,
   vatRegistered: false,
+  phone: '+977 01 4000000',
+  instagramUrl: 'https://instagram.com/sekuwaghar',
+  facebookUrl: 'https://facebook.com/sekuwaghar',
+  tiktokUrl: null,
+  websiteUrl: null,
+  openingHours: {
+    mon: [{ open: '11:00', close: '22:30' }],
+    tue: [{ open: '11:00', close: '22:30' }],
+    wed: [{ open: '11:00', close: '22:30' }],
+    thu: [{ open: '11:00', close: '22:30' }],
+    fri: [{ open: '11:00', close: '23:00' }],
+    sat: [{ open: '11:00', close: '23:00' }],
+    sun: [{ open: '11:00', close: '22:00' }],
+  },
+  reservationsEnabled: true,
 };
 
 /** The floor plan. Tokens are opaque and stable — they get printed on tables. */

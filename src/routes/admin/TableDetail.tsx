@@ -1,4 +1,5 @@
 import { SeatCustomer, readSeatedCustomer, rememberSeatedCustomer } from '../../components/admin/SeatCustomer';
+import { type ComboChoice, choiceKey, choiceSlots, hasChoices, resolvedParts } from '../../domain/combo';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { isTableOpen } from '../../api/admin';
@@ -100,21 +101,22 @@ export function TableDetail() {
   const [pickingDish, setPickingDish] = useState(false);
   // Dishes staff are still lining up for the diner — nothing exists server-side until "Place order".
   // A line is a dish *and* its variant and extras: a large and a small of the same dish are two lines.
-  const [draft, setDraft] = useState<{ key: string; dish: Dish; variantId: string | null; addOnIds: string[]; qty: number }[]>([]);
+  const [draft, setDraft] = useState<{ key: string; dish: Dish; variantId: string | null; addOnIds: string[]; comboChoices: ComboChoice[]; qty: number }[]>([]);
   // A dish with sizes or extras opens the options dialog first; a plain one goes straight on the ticket.
   const [configuring, setConfiguring] = useState<Dish | null>(null);
   const addToDraft = (dish: Dish, sel: Partial<DishSelection> = {}) => {
     const variantId = sel.variantId ?? null;
     const addOnIds = [...(sel.addOnIds ?? [])].sort();
-    const key = [dish.id, variantId, addOnIds.join(',')].join('|');
+    const comboChoices = sel.comboChoices ?? [];
+    const key = [dish.id, variantId, addOnIds.join(','), choiceKey(comboChoices)].join('|');
     const qty = sel.quantity ?? 1;
     setDraft((d) =>
-      d.some((l) => l.key === key) ? d.map((l) => (l.key === key ? { ...l, qty: l.qty + qty } : l)) : [...d, { key, dish, variantId, addOnIds, qty }],
+      d.some((l) => l.key === key) ? d.map((l) => (l.key === key ? { ...l, qty: l.qty + qty } : l)) : [...d, { key, dish, variantId, addOnIds, comboChoices, qty }],
     );
   };
   const pickDish = (dish: Dish) => {
     const { variants, addOns } = orderableOptions(dish, menu);
-    if (variants.length > 0 || addOns.length > 0) setConfiguring(dish);
+    if (variants.length > 0 || addOns.length > 0 || hasChoices(dish)) setConfiguring(dish);
     else addToDraft(dish);
   };
   const changeQty = (key: string, by: number) =>
@@ -124,6 +126,7 @@ export function TableDetail() {
     const parts: string[] = [];
     const variant = l.dish.variants.find((v) => v.id === l.variantId);
     if (variant) parts.push(variant.name);
+    for (const part of resolvedParts(l.dish.components, l.comboChoices).filter((p) => choiceSlots(l.dish.components).some((slot) => slot[0].slot === p.slot))) parts.push(part.name);
     for (const id of new Set(l.addOnIds)) {
       const n = l.addOnIds.filter((a) => a === id).length;
       const name = menu.addOns.find((a) => a.id === id)?.name ?? 'Extra';
@@ -136,8 +139,8 @@ export function TableDetail() {
     act(
       'place',
       async () => {
-        for (const { dish, qty, variantId, addOnIds } of draft)
-          for (let i = 0; i < qty; i++) await addOrderItem(staff, table!.id, dish.id, { variantId, addOnIds, customerId: seatedFor?.id });
+        for (const { dish, qty, variantId, addOnIds, comboChoices } of draft)
+          for (let i = 0; i < qty; i++) await addOrderItem(staff, table!.id, dish.id, { variantId, addOnIds, comboChoices, customerId: seatedFor?.id });
       },
       'Order placed for the table',
     );
@@ -351,10 +354,7 @@ export function TableDetail() {
                         <Progress order={order} className="mt-2 rounded-full" />
                         <ul className="mt-2 divide-y divide-hairline">
                           {order.items.map((item) => (
-                            <ItemRow
-                              key={item.id}
-                              order={order}
-                              item={item}
+                            <ItemRow key={item.id} order={order} item={item}
                               now={now}
                               canEdit={isTableOpen(order.status) && canOrder}
                               onApply={() => {

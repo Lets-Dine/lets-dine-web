@@ -763,44 +763,73 @@ export function Toggle({
   );
 }
 
+/** A row of choices with one pill that glides to the selected one. Each choice is as wide as its label; the pill is measured, not computed. */
 export function Segmented<T extends string>({
   value,
   onChange,
   options,
   label,
+  fill = false,
 }: {
   value: T;
   onChange: (next: T) => void;
-  options: { value: T; label: string }[];
+  options: readonly { value: T; label: string }[];
   label: string;
+  /** Stretch to the container instead of sizing to the labels. */
+  fill?: boolean;
 }) {
+  const track = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState<{ left: number; width: number } | null>(null);
+  const selected = options.findIndex((o) => o.value === value);
+  // Callers pass fresh arrays each render; only a change in the labels themselves should re-measure.
+  const labels = options.map((o) => o.label).join('\u0000');
+
+  useLayoutEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const measure = () => {
+      const on = el.children[selected + 1] as HTMLElement | undefined; // child 0 is the pill
+      setBox((prev) => {
+        const next = on ? { left: on.offsetLeft, width: on.offsetWidth } : null;
+        return prev && next && prev.left === next.left && prev.width === next.width ? prev : next;
+      });
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    [...el.children].forEach((c) => ro.observe(c));
+    return () => ro.disconnect();
+  }, [selected, labels]);
+
+  // The scroller wraps a track as wide as its labels, so the pill is placed against the track, not the visible window.
   return (
-    <div
-      role="tablist"
-      aria-label={label}
-      className="inline-flex gap-1 rounded-xl bg-surface-2 p-1 ring-1 ring-hairline ring-inset"
-    >
-      {options.map((o) => {
-        const on = o.value === value;
-        return (
-          <button
-            key={o.value}
-            type="button"
-            role="tab"
-            aria-selected={on}
-            onClick={() => {
-              haptic.tick();
-              onChange(o.value);
-            }}
-            className={cx(
-              'h-8 whitespace-nowrap rounded-lg px-3 text-[13px] font-semibold transition-move',
-              on ? 'bg-surface-3 text-ink shadow-lift' : 'text-ink-3 hover:text-ink-2',
-            )}
-          >
-            {o.label}
-          </button>
-        );
-      })}
+    <div className={cx('no-scrollbar min-w-0 max-w-full overflow-x-auto rounded-full bg-surface-2 ring-1 ring-hairline ring-inset', fill ? 'block w-full' : 'inline-block align-middle')}>
+      <div ref={track} role="tablist" aria-label={label} className="relative flex w-max min-w-full p-1">
+        <span
+          aria-hidden
+          className={cx('absolute inset-y-1 left-0 rounded-full bg-flame shadow-flame transition-[transform,width] duration-400 ease-spring', !box && 'opacity-0')}
+          style={box ? { width: box.width, transform: `translateX(${box.left}px)` } : undefined}
+        />
+        {options.map((o) => {
+          const on = o.value === value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => {
+                haptic.tick();
+                onChange(o.value);
+              }}
+              className={cx('relative h-9 whitespace-nowrap px-3.5 text-[13px] font-semibold transition-colors duration-200', fill && 'flex-auto', on ? 'text-white' : 'text-ink-3 hover:text-ink')}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

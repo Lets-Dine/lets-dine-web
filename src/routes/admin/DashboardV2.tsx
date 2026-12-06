@@ -23,7 +23,7 @@ import { useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
 import { useRefreshOnOrderChange } from '../../state/useRefreshOnOrderChange';
 import { useNow } from '../../state/useNow';
-import { Change, Loading, useCommand } from '../../components/admin/kit';
+import { Change, Loading, useCommand, Segmented } from '../../components/admin/kit';
 import { useCountUp } from '../../components/admin/profile';
 import { LowStockPanel } from '../../components/admin/LowStockPanel';
 import { useOrderSheet } from '../../components/admin/OrderSheet';
@@ -31,7 +31,7 @@ import { PassCardV2 } from '../../components/admin/PassCardV2';
 import { RevenueTrendChart } from '../../components/admin/RevenueTrendChart';
 import { PaymentSheet } from '../../components/admin/PaymentSheet';
 import { TablePaySheet } from '../../components/admin/TablePaySheet';
-import { CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
+import { DISPLAY, cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
 import { NewOrderButton } from '../../components/admin/NewOrder';
 import { usePayingOrder } from '../../components/admin/usePayingOrder';
@@ -206,19 +206,8 @@ export function DashboardV2() {
           </Link>
         </div>
 
-        <div className="mb-5 flex flex-wrap items-center gap-2" role="group" aria-label="Lane">
-          {LANES.map((l) => (
-            <button
-              key={l.value}
-              type="button"
-              aria-pressed={lane === l.value}
-              className={cx(CHIP, lane === l.value ? CHIP_ON : CHIP_OFF)}
-              onClick={() => setLane(l.value)}
-            >
-              {l.label}
-              {laneCounts[l.value] > 0 && <span className="tnum"> · {laneCounts[l.value]}</span>}
-            </button>
-          ))}
+        <div className="mb-5">
+          <Segmented label="Lane" value={lane} onChange={setLane} options={LANES.map((l) => ({ value: l.value, label: `${l.label}${laneCounts[l.value] > 0 ? ` · ${laneCounts[l.value]}` : ''}` }))} />
         </div>
 
         {working.length === 0 ? (

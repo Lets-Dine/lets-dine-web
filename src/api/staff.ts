@@ -1,4 +1,4 @@
-import type { BilledItem, BillLine, PaymentStatus, ServiceKind, ServiceRequest, SplitLine } from '../domain/types';
+import type { BilledItem, BillLine, PaymentStatus, Reservation, ReservationStatus, ServiceKind, ServiceRequest, SplitLine } from '../domain/types';
 import type { AnalyticsReport, DateRange } from '../domain/analyticsReport';
 import type { BranchPerformance, OrderComparison, Period, RevenueComparison, RevenueTrend, TopSellingDish, TrendPeriod } from '../domain/adminMetrics';
 import type {
@@ -399,6 +399,16 @@ export function subscribeToServiceRequests(onChange: (request: ServiceRequest) =
 export function subscribeToTables(onUpdated: (table: DiningTable) => void, onResync: () => void): () => void {
   if (!IS_LIVE_API) return () => {};
   return live.subscribeToTables(onUpdated, onResync);
+}
+
+/** Upcoming reservation requests for the Reservations page. Every staff role can see them. */
+export function listReservations(actor: StaffMember, filter: { status?: ReservationStatus; from?: string; to?: string } = {}): Promise<Reservation[]> {
+  return IS_LIVE_API ? live.listReservations(filter) : mock.listReservations(actor, filter);
+}
+
+/** Confirm, decline or cancel a request. The server re-checks the move from the status it holds. */
+export function setReservationStatus(actor: StaffMember, id: string, status: Exclude<ReservationStatus, 'PENDING'>): Promise<Reservation> {
+  return IS_LIVE_API ? live.setReservationStatus(id, status) : mock.setReservationStatus(actor, id, status);
 }
 
 /** §51 — every management action, most recent first. */

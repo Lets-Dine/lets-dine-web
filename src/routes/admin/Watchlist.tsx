@@ -4,10 +4,10 @@ import { Link } from 'react-router-dom';
 import { fetchMargins, fetchQuality, loadMarginTarget, saveMarginTarget } from '../../api/inventory';
 import { fetchSuppliers } from '../../api/suppliers';
 import type { DishMargin, LotQuality } from '../../api/inventory';
-import { ADMIN_GHOST, INPUT_BOX, Loading, PANEL } from '../../components/admin/kit';
+import { ADMIN_GHOST, INPUT_BOX, Loading, PANEL, Segmented } from '../../components/admin/kit';
 import { Block } from '../../components/admin/profile';
 import { Bike, Check, Contact, Plate, Receipt, Search, Send, TrendUp } from '../../components/icons';
-import { CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
+import { DISPLAY, cx } from '../../components/ui';
 import { formatMoney } from '../../domain/money';
 import { useAuth } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
@@ -196,7 +196,7 @@ export function Watchlist() {
           />
           % left over
         </label>
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-2">
           Delivery reviews from
           <Chips label="Delivery review period" value={days} onChange={setDays} options={PERIODS} />
         </span>
@@ -237,11 +237,13 @@ export function Watchlist() {
 
             <Block title="Flagged" hint={quality.loading ? 'Updating deliveries…' : undefined} delay={260}>
               {issues.length > 0 && (
-                <div role="group" aria-label="Filter by kind" className="mb-4 flex flex-wrap gap-2">
-                  <FilterChip on={active === 'all'} onClick={() => setFilter('all')} label="All" count={issues.length} />
-                  {KIND_ORDER.map((k) => (
-                    <FilterChip key={k} on={active === k} onClick={() => setFilter(k)} label={KINDS[k].filter} count={counts(k)} tone={counts(k) > 0 ? KINDS[k].tone : undefined} />
-                  ))}
+                <div className="mb-4">
+                  <Segmented
+                    label="Filter by kind"
+                    value={active}
+                    onChange={setFilter}
+                    options={[{ value: 'all', label: `All · ${issues.length}` }, ...KIND_ORDER.map((k) => ({ value: k, label: `${KINDS[k].filter} · ${counts(k)}` }))]}
+                  />
                 </div>
               )}
 
@@ -285,27 +287,8 @@ function Cell({ title, sub, bad, children }: { title: string; sub: string; bad?:
   );
 }
 
-function FilterChip({ on, onClick, label, count, tone }: { on: boolean; onClick: () => void; label: string; count: number; tone?: 'bad' | 'warn' }) {
-  return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={cx(CHIP, 'gap-2', on ? CHIP_ON : CHIP_OFF)}>
-      {label}
-      <span className={cx('tnum text-[12px]', !on && (tone === 'bad' ? 'text-berry-ink' : tone === 'warn' ? 'text-gold-ink' : 'text-ink-4'))}>{count}</span>
-    </button>
-  );
-}
-
-/** Same chips as the other pages, for the choices that used to be a segmented control. */
-function Chips<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { value: T; label: string }[] }) {
-  return (
-    <span className="flex flex-wrap gap-2" role="group" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)} className={cx(CHIP, value === o.value ? CHIP_ON : CHIP_OFF)}>
-          {o.label}
-        </button>
-      ))}
-    </span>
-  );
-}
+/** Single-choice row: the shared gliding selector. */
+const Chips = Segmented;
 
 /** The supplier behind a flagged delivery: their page, and a call or message when a number is saved. */
 function SupplierLinks({ name, phone }: { name: string; phone: string }) {

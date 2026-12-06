@@ -62,12 +62,18 @@ import { Receivables } from './routes/admin/Receivables';
 import { DishMargins } from './routes/admin/DishMargins';
 import { DishPerformance } from './routes/admin/DishPerformance';
 import { Waste } from './routes/admin/Waste';
+import { ComboEditor } from './routes/admin/ComboEditor';
+import { Combos } from './routes/admin/Combos';
+import { OfferBuilder } from './routes/admin/OfferBuilder';
+import { Offers } from './routes/admin/Offers';
 import { Recurring } from './routes/admin/Recurring';
 import { ProfitLossPage } from './routes/admin/ProfitLoss';
 import { Transactions } from './routes/admin/Transactions';
 import { Plan } from './routes/admin/Plan';
 import { PlanCheckout } from './routes/admin/PlanCheckout';
 import { Referrals } from './routes/admin/Referrals';
+import { Reservations } from './routes/admin/Reservations';
+import { ReservationPage } from './routes/restaurant/ReservationStatus';
 import { Reviews } from './routes/admin/Reviews';
 import { Settings } from './routes/admin/Settings';
 import { Profile } from './routes/admin/Profile';
@@ -224,6 +230,7 @@ function AppRoutes() {
               ))}
               {/* The restaurant's public page: identity and menu summary. Indexed only once the restaurant is claimed. */}
               <Route path="/r/:slug" element={<RestaurantPage />} />
+              <Route path="/r/:slug/reservation/:token" element={<ReservationPage />} />
               {/* Stands in for the physical QR code on the table — the live product starts at /r/:slug/t/:token. */}
               {/* <Route path="/demo" element={<Entry />} /> */}
               {/* The QR encodes only the restaurant slug and an opaque table token. */}
@@ -270,6 +277,7 @@ function AppRoutes() {
                 <Route index element={<DashboardPage />} />
                 <Route path="orders" element={<OrdersPage />} />
                 <Route path="orders/:orderId" element={<OrderDetail />} />
+                <Route path="reservations" element={<Reservations />} />
                 <Route path="menu" element={<MenuBoard />} />
                 <Route path="menu/:dishId" element={<DishEditorPage />} />
                 <Route path="add-ons" element={<AddOns />} />
@@ -306,6 +314,10 @@ function AppRoutes() {
                 <Route path="reviews" element={<Reviews />} />
                 <Route path="analytics" element={<Analytics />} />
                 <Route path="profit-loss" element={<ProfitLossPage />} />
+                <Route path="combos" element={<Combos />} />
+                <Route path="combos/:comboId" element={<ComboEditor />} />
+                <Route path="offers" element={<Offers />} />
+                <Route path="offers/:offerId" element={<OfferBuilder />} />
                 <Route path="recurring" element={<Recurring />} />
                 <Route path="branches" element={<Branches />} />
                 <Route path="branches/:branchId" element={<BranchDetail />} />

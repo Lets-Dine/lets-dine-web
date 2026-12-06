@@ -22,7 +22,8 @@ export const stamp = (iso: string) =>
 /** The stages this kind of ticket actually passes through — a table never goes out for delivery, a delivery never sits unpaid. */
 export function stagesFor(order: Order): OrderStatus[] {
   const skip: OrderStatus[] = order.orderType === 'DELIVERY' ? ['UNPAID'] : order.floorVisitorName || order.floorName || order.tableId === null ? ['OUT_FOR_DELIVERY', 'SETTLE'] : ['OUT_FOR_DELIVERY', 'SETTLE', 'UNPAID'];
-  return STATUS_ORDER.filter((s) => !skip.includes(s));
+  // Whatever stage the order is actually at stays on the bar: a served table order waits at UNPAID, and dropping that step reset the bar to the first one.
+  return STATUS_ORDER.filter((s) => s === order.status || !skip.includes(s));
 }
 
 /**

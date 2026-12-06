@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { type ComboChoice, choiceSlots, choicesComplete, withChoice } from '../domain/combo';
 import type { AddOn, Dish, DishVariant } from '../domain/types';
 import { formatMoney } from '../domain/money';
 import { haptic } from '../platform/haptics';
 import { DietMarks, QuantityStepper } from './Bits';
+import { ComboChoices } from './ComboChoices';
 import { Check } from './icons';
 import { BTN, BTN_GHOST, BTN_SIZE, INPUT, cx } from './ui';
 
@@ -23,6 +25,8 @@ export function DishAddForm({
   variants,
   selectedVariantId,
   onSelectVariant,
+  comboChoices = [],
+  onSetComboChoices,
   onAdd,
   actionLabel = 'Add',
   allowNote = true,
@@ -38,6 +42,9 @@ export function DishAddForm({
   variants: DishVariant[];
   selectedVariantId: string | null;
   onSelectVariant: (id: string) => void;
+  /** For a combo with "pick one" parts. */
+  comboChoices?: ComboChoice[];
+  onSetComboChoices?: (next: ComboChoice[]) => void;
   onAdd: () => void;
   actionLabel?: string;
   /** Staff adding on a diner's behalf can't attach a kitchen note, so they hide it. */
@@ -56,10 +63,15 @@ export function DishAddForm({
   const selectedVariant = variants.find((v) => v.id === selectedVariantId) ?? null;
   // A varianted dish prices off the chosen variant, never the dish's own base price.
   const needsVariant = variants.length > 0 && !selectedVariant;
+  const needsChoice = choiceSlots(dish.components).length > 0 && !choicesComplete(dish.components, comboChoices);
   const basePrice = variants.length > 0 ? (selectedVariant?.price ?? 0) : dish.price;
   const total = (basePrice + addOns.reduce((sum, a) => sum + a.price * qtyOf(a.id), 0)) * quantity;
   return (
     <div className="flex flex-col gap-2.5">
+      {onSetComboChoices && (
+        <ComboChoices parts={dish.components} value={comboChoices} onPick={(slot, dishId) => onSetComboChoices(withChoice(comboChoices, slot, dishId))} />
+      )}
+
       {variants.length > 0 && (
         <div className="flex flex-col gap-1.5">
           <span className="text-[12.5px] font-semibold text-ink-3">Choose an option</span>
@@ -97,6 +109,7 @@ export function DishAddForm({
                   </span>
                   <span className="text-[13.5px] font-semibold tnum text-ink-3">
                     {formatMoney(variant.price, dish.currency)}
+                    {variant.listPrice !== undefined && <s className="ml-1.5 text-[12px] font-medium text-ink-4">{formatMoney(variant.listPrice, dish.currency)}</s>}
                   </span>
                 </button>
               );
@@ -167,9 +180,9 @@ export function DishAddForm({
           type="button"
           className={cx(BTN, BTN_SIZE, 'flex-1 bg-flame text-white shadow-flame')}
           onClick={onAdd}
-          disabled={needsVariant}
+          disabled={needsVariant || needsChoice}
         >
-          {needsVariant ? 'Choose an option to continue' : `${actionLabel} · ${formatMoney(total, dish.currency)}`}
+          {needsVariant || needsChoice ? 'Choose an option to continue' : `${actionLabel} · ${formatMoney(total, dish.currency)}`}
         </button>
       </div>
     </div>

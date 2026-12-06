@@ -5,9 +5,9 @@ import type { DishMargin, Group, MarginSort } from '../../api/dishMargins';
 import { formatMoney } from '../../domain/money';
 import { useAsync } from '../../state/useAsync';
 import { MarginScatter } from '../../components/admin/MarginScatter';
-import { ADMIN_GHOST, Empty, Loading, Select } from '../../components/admin/kit';
+import { ADMIN_GHOST, Empty, Loading, Select, Segmented } from '../../components/admin/kit';
 import { Block } from '../../components/admin/profile';
-import { CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
+import { DISPLAY, cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
 
 const DAY = 86_400_000;
@@ -67,21 +67,9 @@ export function DishMargins() {
       </p>
 
       <div className="mt-5 flex animate-rise flex-wrap items-center gap-2 [animation-delay:120ms]">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Period">
-          {RANGES.map((r) => (
-            <button key={r.value} type="button" aria-pressed={range === r.value} onClick={() => setRange(r.value)} className={cx(CHIP, range === r.value ? CHIP_ON : CHIP_OFF)}>
-              {r.label}
-            </button>
-          ))}
-        </div>
+        <Segmented label="Period" value={range} onChange={setRange} options={RANGES} />
         <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-          <div className="flex gap-2" role="group" aria-label="View">
-            {(['list', 'chart'] as const).map((v) => (
-              <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={cx(CHIP, view === v ? CHIP_ON : CHIP_OFF)}>
-                {v === 'list' ? 'List' : 'Chart'}
-              </button>
-            ))}
-          </div>
+          <Segmented label="View" value={view} onChange={setView} options={[{ value: 'list', label: 'List' }, { value: 'chart', label: 'Chart' }]} />
           {view === 'list' && <Select value={sortBy} onChange={(v) => setSortBy(v as MarginSort)} options={SORTS} aria-label="Sort dishes" />}
         </div>
       </div>

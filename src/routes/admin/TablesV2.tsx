@@ -10,10 +10,10 @@ import { useToast } from '../../state/ToastContext';
 import { useNow } from '../../state/useNow';
 import { QrDialog, printQrSheet, tableUrl } from '../../components/admin/QrCard';
 import { PaymentSheet } from '../../components/admin/PaymentSheet';
-import { ADMIN_GHOST, ADMIN_PRIMARY, INPUT_BOX, Loading, useCommand } from '../../components/admin/kit';
+import { ADMIN_GHOST, ADMIN_PRIMARY, INPUT_BOX, Loading, useCommand, Segmented } from '../../components/admin/kit';
 import { Plus, Qr, Receipt } from '../../components/icons';
 import { QuantityStepper } from '../../components/Bits';
-import { CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
+import { DISPLAY, cx } from '../../components/ui';
 import { haptic } from '../../platform/haptics';
 import { isOccupied } from './Tables';
 import { useDashboard } from './AdminLayout';
@@ -43,12 +43,8 @@ function FloorFilter({
   options: { value: Floor; label: string; count: number }[];
 }) {
   return (
-    <div className="mb-6 flex animate-rise flex-wrap items-center gap-2 [animation-delay:80ms]" role="group" aria-label="Filter tables">
-      {options.map((o) => (
-        <button key={o.value} type="button" aria-pressed={value === o.value} className={cx(CHIP, value === o.value ? CHIP_ON : CHIP_OFF)} onClick={() => onChange(o.value)}>
-          {o.label} · {o.count}
-        </button>
-      ))}
+    <div className="mb-6 animate-rise [animation-delay:80ms]">
+      <Segmented label="Filter tables" value={value} onChange={onChange} options={options.map((o) => ({ value: o.value, label: `${o.label} · ${o.count}` }))} />
     </div>
   );
 }

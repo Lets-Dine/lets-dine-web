@@ -7,7 +7,7 @@ import { listAudit, updateSettings } from '../../api/staff';
 import { BranchAddressMap } from '../../components/admin/BranchAddressMap';
 import type { LatLng } from '../../domain/location';
 import { ROLE_LABEL, ROLE_SCOPE } from '../../domain/permissions';
-import type { AuditEntry, DeliveryChannel, Restaurant } from '../../domain/types';
+import type { AuditEntry, DayKey, DeliveryChannel, OpeningRange, Restaurant, WeeklyHours } from '../../domain/types';
 import { planAllowsAutoStock } from '../../domain/subscription';
 import { AutoConsumeLockedNote } from '../../components/admin/AutoConsumeChoice';
 import { useSubscription } from '../../state/SubscriptionContext';
@@ -15,14 +15,14 @@ import { useAuth, useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
 import { relativeTime } from '../../components/time';
 import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
-import { ADMIN_GHOST, ADMIN_PRIMARY, Field, LABEL, MoneyInput, PercentInput, TextArea, TextInput, Toggle, useCommand } from '../../components/admin/kit';
+import { ADMIN_GHOST, ADMIN_PRIMARY, Field, INPUT_BOX, LABEL, MoneyInput, PercentInput, TextArea, TextInput, Toggle, useCommand } from '../../components/admin/kit';
 import { Block } from '../../components/admin/profile';
 import { CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
 import { ImageUpload } from '../../components/admin/ImageUpload';
 import { LoyaltySettings } from '../../components/admin/Loyalty';
 import { PrinterSettings } from '../../components/admin/PrinterSettings';
 import { RestaurantMark } from '../../components/RestaurantMark';
-import { Bag, Bike, Box, Building, Check, History, Photo, Printer, Receipt, Star, WhatsApp } from '../../components/icons';
+import { Bag, Bike, Box, Building, Check, Globe, History, Photo, Printer, Receipt, Star, WhatsApp } from '../../components/icons';
 import type { ComponentType } from 'react';
 import { useDashboard } from './AdminLayout';
 
@@ -34,9 +34,10 @@ import { useDashboard } from './AdminLayout';
  * hold a hardcoded copy of it. Changing one is logged, along with every other
  * management action, with the person who made it attached.
  */
-type TabKey = 'restaurant' | 'branding' | 'charges' | 'delivery' | 'loyalty' | 'stock' | 'printing' | 'activity';
+type TabKey = 'restaurant' | 'public' | 'branding' | 'charges' | 'delivery' | 'loyalty' | 'stock' | 'printing' | 'activity';
 const TABS: { key: TabKey; label: string; Icon: ComponentType<{ size?: number; className?: string }> }[] = [
   { key: 'restaurant', label: 'Restaurant', Icon: Building },
+  { key: 'public', label: 'Public page', Icon: Globe },
   { key: 'branding', label: 'Logo & cover', Icon: Photo },
   { key: 'charges', label: 'Tax & charges', Icon: Receipt },
   { key: 'delivery', label: 'Delivery', Icon: Bike },
@@ -45,6 +46,88 @@ const TABS: { key: TabKey; label: string; Icon: ComponentType<{ size?: number; c
   { key: 'printing', label: 'Printing', Icon: Printer },
   { key: 'activity', label: 'Activity', Icon: History },
 ];
+
+const HOUR_DAYS: DayKey[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const HOUR_LABEL: Record<DayKey, string> = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+const MAX_RANGES = 3;
+type HoursDraft = Record<DayKey, OpeningRange[]>;
+
+const draftFrom = (hours: WeeklyHours | null): HoursDraft =>
+  hours ? { ...hours } : { mon: [], tue: [], wed: [], thu: [], fri: [], sat: [], sun: [] };
+
+/** "HH:mm" strings sort in time order, so a plain comparison is enough. */
+/** Ranges must each open before they close, and sit in order without overlapping, as the server requires. One message per row. */
+const dayProblems = (ranges: OpeningRange[]): (string | null)[] =>
+  ranges.map((r, i) => {
+    if (!r.open || !r.close || r.open >= r.close) return 'Closing must be after opening.';
+    if (i > 0 && r.open < ranges[i - 1].close) return 'Overlaps the range above. Keep them in order without overlap.';
+    return null;
+  });
+/** Native time inputs cannot hold "24:00", so midnight is shown as 23:59 and entered as 00:00 on a close. */
+const toInputTime = (t: string) => (t === '24:00' ? '23:59' : t);
+const fromInputClose = (t: string) => (t === '00:00' ? '24:00' : t);
+
+/** Every day closed means no hours published, so the open/closed badge stays hidden. */
+const hoursPayload = (draft: HoursDraft): WeeklyHours | null => (HOUR_DAYS.some((d) => draft[d].length > 0) ? draft : null);
+
+/** Native time inputs, up to three ranges a day, and a copy to every other day. */
+function OpeningHoursEditor({ value, onChange }: { value: HoursDraft; onChange: (next: HoursDraft) => void }) {
+  return (
+    <div className="grid gap-4">
+      {HOUR_DAYS.map((day) => {
+        const ranges = value[day];
+        const closed = ranges.length === 0;
+        const set = (next: OpeningRange[]) => onChange({ ...value, [day]: next });
+        const update = (i: number, patch: Partial<OpeningRange>) => set(ranges.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+        return (
+          <div key={day} className="grid gap-2.5 border-b border-hairline pb-4 last:border-0 sm:grid-cols-[8rem_1fr] sm:items-start">
+            <div className="flex items-center justify-between gap-3 sm:block sm:pt-2">
+              <span className="text-[14.5px] font-semibold">{HOUR_LABEL[day]}</span>
+              <label className="flex items-center gap-2 text-[13px] text-ink-3">
+                <input type="checkbox" checked={closed} onChange={(e) => set(e.target.checked ? [] : [{ open: '11:00', close: '22:00' }])} />
+                Closed
+              </label>
+            </div>
+            {!closed && (
+              <div className="grid gap-2.5">
+                {ranges.map((r, i) => {
+                  const problem = dayProblems(ranges)[i];
+                  return (
+                    <div key={i} className="flex flex-wrap items-center gap-2">
+                      <input type="time" aria-label={`${HOUR_LABEL[day]} opens`} className={cx(INPUT_BOX, 'h-10 w-32')} value={toInputTime(r.open)} onChange={(e) => update(i, { open: e.target.value })} />
+                      <span className="text-ink-4" aria-hidden>–</span>
+                      <input type="time" aria-label={`${HOUR_LABEL[day]} closes`} className={cx(INPUT_BOX, 'h-10 w-32')} value={toInputTime(r.close)} onChange={(e) => update(i, { close: fromInputClose(e.target.value) })} />
+                      {ranges.length > 1 && (
+                        <button type="button" className="px-2 text-[13px] font-semibold text-ink-3 hover:text-ink" onClick={() => set(ranges.filter((_, j) => j !== i))}>
+                          Remove
+                        </button>
+                      )}
+                      {problem && <span className="text-[12.5px] text-berry">{problem}</span>}
+                    </div>
+                  );
+                })}
+                <div className="flex flex-wrap gap-4 text-[13px] font-semibold">
+                  {ranges.length < MAX_RANGES && (
+                    <button type="button" className="text-flame-1 hover:text-flame-2" onClick={() => set([...ranges, { open: '17:00', close: '22:00' }])}>
+                      Add hours
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="text-ink-3 hover:text-ink"
+                    onClick={() => onChange(Object.fromEntries(HOUR_DAYS.map((d) => [d, ranges.map((r) => ({ ...r }))])) as HoursDraft)}
+                  >
+                    Copy to all days
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 const CHANNELS = [
   {
@@ -111,6 +194,18 @@ function SettingsForm({ onDiscard }: { onDiscard: () => void }) {
   const whatsappFull = whatsapp ? `${COUNTRY_CODE}${whatsapp}` : '';
   const needsWhatsapp = deliveryOn && channel === 'WHATSAPP' && !whatsapp;
   const [autoConsume, setAutoConsume] = useState(restaurant.autoConsumeStock ?? true);
+  const [phone, setPhone] = useState(restaurant.phone ?? '');
+  const [instagramUrl, setInstagramUrl] = useState(restaurant.instagramUrl ?? '');
+  const [facebookUrl, setFacebookUrl] = useState(restaurant.facebookUrl ?? '');
+  const [tiktokUrl, setTiktokUrl] = useState(restaurant.tiktokUrl ?? '');
+  const [websiteUrl, setWebsiteUrl] = useState(restaurant.websiteUrl ?? '');
+  const [reservationsOn, setReservationsOn] = useState(restaurant.reservationsEnabled ?? false);
+  const [hoursDraft, setHoursDraft] = useState<HoursDraft>(() => draftFrom(restaurant.openingHours));
+  const hoursError = HOUR_DAYS.some((d) => dayProblems(hoursDraft[d]).some(Boolean));
+  const hoursNext = hoursPayload(hoursDraft);
+  // Compared day by day in a fixed order, so a copy that changes nothing does not mark the form unsaved.
+  const canonHours = (h: WeeklyHours | null) => JSON.stringify(HOUR_DAYS.map((d) => h?.[d] ?? []));
+  const hoursChanged = canonHours(hoursNext) !== canonHours(restaurant.openingHours);
   const planAllowsStockUse = planAllowsAutoStock(useSubscription().subscription);
   const [justSaved, setJustSaved] = useState(false);
   const saveRef = useRef<() => void>(() => {});
@@ -136,6 +231,14 @@ function SettingsForm({ onDiscard }: { onDiscard: () => void }) {
       channel !== (restaurant.deliveryChannel ?? 'APP') ||
       whatsappFull !== (restaurant.whatsappNumber ?? ''),
     stock: autoConsume !== (restaurant.autoConsumeStock ?? true),
+    public:
+      phone.trim() !== (restaurant.phone ?? '') ||
+      instagramUrl.trim() !== (restaurant.instagramUrl ?? '') ||
+      facebookUrl.trim() !== (restaurant.facebookUrl ?? '') ||
+      tiktokUrl.trim() !== (restaurant.tiktokUrl ?? '') ||
+      websiteUrl.trim() !== (restaurant.websiteUrl ?? '') ||
+      reservationsOn !== (restaurant.reservationsEnabled ?? false) ||
+      hoursChanged,
   };
   const dirty = Object.values(unsaved).some(Boolean);
   const guard = useUnsavedGuard(dirty);
@@ -153,7 +256,7 @@ function SettingsForm({ onDiscard }: { onDiscard: () => void }) {
   }, [tab]);
   const savesHere = tab !== 'loyalty' && tab !== 'activity' && tab !== 'printing';
   const legalNameError = legalName.trim() ? undefined : 'Enter the legal business name.';
-  const canSave = canEdit && dirty && !busy && !whatsappError && !needsWhatsapp && !legalNameError;
+  const canSave = canEdit && dirty && !busy && !whatsappError && !needsWhatsapp && !legalNameError && !hoursError;
 
   // ⌘S / Ctrl+S saves, as on a dish.
   useEffect(() => {
@@ -202,6 +305,13 @@ function SettingsForm({ onDiscard }: { onDiscard: () => void }) {
           pickupEnabled: pickupOn,
           deliveryChannel: channel,
           whatsappNumber: whatsappFull || null,
+          phone: phone.trim() || null,
+          instagramUrl: instagramUrl.trim() || null,
+          facebookUrl: facebookUrl.trim() || null,
+          tiktokUrl: tiktokUrl.trim() || null,
+          websiteUrl: websiteUrl.trim() || null,
+          openingHours: hoursNext,
+          reservationsEnabled: reservationsOn,
           ...(INVENTORY_ENABLED && planAllowsStockUse && { autoConsumeStock: autoConsume }),
         });
       },
@@ -302,6 +412,50 @@ function SettingsForm({ onDiscard }: { onDiscard: () => void }) {
               </div>
             </fieldset>
           </Block>
+        )}
+
+        {tab === 'public' && (
+          <>
+            <Block title="Contact & links" hint={locked ?? 'Shown on your public page'} delay={0}>
+              <fieldset disabled={!canEdit} className="grid gap-4 disabled:opacity-60">
+                <Field label="Phone" hint="Gets a Call button on the page.">
+                  <TextInput type="tel" value={phone} onChange={setPhone} maxLength={30} placeholder="+977 01 4000000" />
+                </Field>
+                <Field label="Instagram" hint="Full link to your profile.">
+                  <TextInput value={instagramUrl} onChange={setInstagramUrl} maxLength={300} placeholder="https://instagram.com/…" />
+                </Field>
+                <Field label="Facebook">
+                  <TextInput value={facebookUrl} onChange={setFacebookUrl} maxLength={300} placeholder="https://facebook.com/…" />
+                </Field>
+                <Field label="TikTok">
+                  <TextInput value={tiktokUrl} onChange={setTiktokUrl} maxLength={300} placeholder="https://tiktok.com/@…" />
+                </Field>
+                <Field label="Website">
+                  <TextInput value={websiteUrl} onChange={setWebsiteUrl} maxLength={300} placeholder="https://…" />
+                </Field>
+              </fieldset>
+            </Block>
+
+            <Block title="Reservations" hint={locked} delay={60}>
+              <fieldset disabled={!canEdit} className="disabled:opacity-60">
+                <Toggle
+                  checked={reservationsOn}
+                  onChange={setReservationsOn}
+                  label="Take reservation requests"
+                  hint="Guests send a request from your page. Nothing is booked until you confirm it on Reservations."
+                />
+              </fieldset>
+            </Block>
+
+            <Block title="Opening hours" hint={locked ?? 'Leave every day closed to hide the open or closed badge'} delay={120}>
+              <fieldset disabled={!canEdit} className="disabled:opacity-60">
+                <OpeningHoursEditor value={hoursDraft} onChange={setHoursDraft} />
+              </fieldset>
+              <p className="mt-4 text-[12.5px] leading-relaxed text-ink-4">
+                Ranges cannot run past midnight. For a close at midnight, pick 00:00 as the closing time. Times are the restaurant’s local time.
+              </p>
+            </Block>
+          </>
         )}
 
         {tab === 'branding' && (

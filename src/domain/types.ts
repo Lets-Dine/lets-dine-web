@@ -1,3 +1,4 @@
+import type { ComboChoice, ComboLinePart } from './combo';
 /** Money is always an integer count of minor units (paisa). Never a float. */
 export type Minor = number;
 
@@ -66,6 +67,76 @@ export interface Restaurant {
   googleUrl?: string | null;
   /** Whether starting a dish takes its recipe off stock. A branch or a dish can override it. Live backend only. */
   autoConsumeStock?: boolean;
+  /** Public contact and social links shown on the restaurant page. Null = not given. */
+  phone: string | null;
+  instagramUrl: string | null;
+  facebookUrl: string | null;
+  tiktokUrl: string | null;
+  websiteUrl: string | null;
+  /** Null = hours not published, so no open/closed badge. */
+  openingHours: WeeklyHours | null;
+  /** On = the public page takes reservation requests. */
+  reservationsEnabled: boolean;
+}
+
+export type DayKey = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+/** One opening range, `HH:mm` local to the restaurant's timezone. "24:00" closes at midnight; overnight ranges are not supported. */
+export interface OpeningRange {
+  open: string;
+  close: string;
+}
+
+/** A day with no ranges is closed. */
+export type WeeklyHours = Record<DayKey, OpeningRange[]>;
+
+export type ReservationStatus = 'PENDING' | 'CONFIRMED' | 'DECLINED' | 'CANCELLED';
+
+export interface Reservation {
+  id: string;
+  name: string;
+  phone: string;
+  partySize: number;
+  /** ISO timestamp of the requested time. */
+  startsAt: string;
+  note: string | null;
+  status: ReservationStatus;
+  createdAt: string;
+}
+
+/** What a diner submits on the public page. `startsAt` is an ISO timestamp. */
+export interface ReservationRequest {
+  name: string;
+  phone: string;
+  partySize: number;
+  startsAt: string;
+  note?: string;
+}
+
+/** What a guest gets back for a request. The token is their only key to its status page, so it never comes back on the staff side. */
+export interface ReservationCreated {
+  id: string;
+  status: ReservationStatus;
+  token: string;
+}
+
+/** A request as its guest sees it: no id, no other guests, just their booking and the restaurant to call. */
+export interface PublicReservation {
+  name: string;
+  partySize: number;
+  startsAt: string;
+  note: string | null;
+  status: ReservationStatus;
+  restaurant: { name: string; slug: string; phone: string | null; timezone: string };
+}
+
+/** A merchandising rail for the public page: a claim and the dishes that earned it. */
+export interface DishRail {
+  key: string;
+  title: string;
+  subtitle: string;
+  emoji: string;
+  dishes: Dish[];
 }
 
 export interface DiningTable {
@@ -215,7 +286,10 @@ export interface Dish {
   slug: string;
   description: string;
   imageUrl: string | null;
+  /** What it costs right now: already the discounted price while a scheduled offer applies. */
   price: Minor;
+  /** The menu price before a scheduled offer; set only while one applies. */
+  listPrice?: Minor;
   currency: string;
   isAvailable: boolean;
   /** `null` = follow the branch. */
@@ -223,6 +297,10 @@ export interface Dish {
   /** §28: dishes with order history are archived, never hard-deleted. */
   isArchived: boolean;
   isFeatured: boolean;
+  /** COMBO dishes are bundles managed on the Combo offers screen; absent = a plain dish. */
+  kind?: 'SINGLE' | 'COMBO';
+  /** A combo's parts, per one combo. */
+  components?: ComboLinePart[];
   sortOrder: number;
   spiceLevel: 0 | 1 | 2 | 3;
   dietaryType: DietaryType;
@@ -244,7 +322,10 @@ export interface Dish {
 export interface DishVariant {
   id: string;
   name: string;
+  /** What it costs right now: already the discounted price while a scheduled offer applies. */
   price: Minor;
+  /** The price before a scheduled offer; set only while one applies. */
+  listPrice?: Minor;
   currency: string;
   isAvailable: boolean;
   isArchived: boolean;
@@ -282,6 +363,18 @@ export interface Review {
   verified: true;
 }
 
+/** A diner's review as shown on a restaurant's public page: the dish it is about, and no order or session ids. */
+export interface PublicReview {
+  id: string;
+  dishId: string;
+  dishName: string;
+  overall: number;
+  wouldOrderAgain: boolean;
+  comment: string;
+  tags: string[];
+  createdAt: string;
+}
+
 export interface CartLine {
   dishId: string;
   quantity: number;
@@ -290,6 +383,8 @@ export interface CartLine {
   variantId: string | null;
   /** Add-on ids selected for this line — part of the line's identity, so a differently-customized order of the same dish is a separate line. */
   addOnIds: string[];
+  /** For a combo with "pick one" parts: the option chosen in each — part of the line's identity, like `addOnIds`. */
+  comboChoices?: ComboChoice[];
 }
 
 /** A snapshot of one add-on as it was when the order was placed — never re-read from the live catalog. */
@@ -314,6 +409,8 @@ export interface OrderItem {
   variantId: string | null;
   variantNameSnapshot: string | null;
   variantPriceSnapshot: Minor | null;
+  /** A combo line's parts as ordered, per one combo — absent for a plain dish. */
+  comboSnapshot?: ComboLinePart[];
 }
 
 /** One line of a bill: the dish, and the size and extras it was ordered with. Priced on the server, never sent with a price. */
@@ -471,6 +568,8 @@ export interface Menu {
   categories: MenuCategory[];
   dishes: Dish[];
   addOns: AddOn[];
+  /** When the scheduled offers priced into `dishes` next start or stop (ISO), so the screen can refetch then. */
+  offersChangeAt?: string | null;
 }
 
 export type BadgeKind = 'popular' | 'loved' | 'trending' | 'gem' | 'value' | 'pick';

@@ -1,5 +1,5 @@
 import type { CreateOrderInput, DeliverySessionResult, FloorSessionResult, ReviewDraft, StartDeliverySessionInput } from './client';
-import type { DiningSession, Dish, ServiceKind, Menu, Order, Payment, PublicBranch, Restaurant, Review } from '../domain/types';
+import type { DiningSession, Dish, DishRail, PublicReservation, ReservationCreated, ReservationRequest, ServiceKind, Menu, Order, Payment, PublicBranch, PublicReview, Restaurant, Review } from '../domain/types';
 import * as mock from './client';
 import { IS_LIVE_API } from './http';
 import * as live from './live';
@@ -87,6 +87,26 @@ export function getBranches(restaurantSlug: string): Promise<PublicBranch[]> {
   return IS_LIVE_API ? live.getBranches(restaurantSlug) : Promise.resolve([]);
 }
 
+/** The public page's "What to order here" rails. `currency` is only needed live, as for `getDish`. */
+export function getHighlights(restaurantSlug: string, currency: string): Promise<DishRail[]> {
+  return IS_LIVE_API ? live.getHighlights(restaurantSlug, currency) : mock.getHighlights(restaurantSlug);
+}
+
+/** A reservation request from the public page. It stays pending until the restaurant confirms it. */
+export function createReservation(restaurantSlug: string, input: ReservationRequest): Promise<ReservationCreated> {
+  return IS_LIVE_API ? live.createReservation(restaurantSlug, input) : mock.createReservation(restaurantSlug, input);
+}
+
+/** The guest's status page, read by the token they were given when they asked. */
+export function getReservationByToken(token: string): Promise<PublicReservation> {
+  return IS_LIVE_API ? live.getReservationByToken(token) : mock.getReservationByToken(token);
+}
+
+/** The guest cancelling their own request, by the same token. */
+export function cancelReservationByToken(token: string): Promise<PublicReservation> {
+  return IS_LIVE_API ? live.cancelReservationByToken(token) : mock.cancelReservationByToken(token);
+}
+
 /** Nothing to store in the offline demo — the WhatsApp message is the request. */
 export function requestClaim(restaurantSlug: string, name: string, phone: string): Promise<void> {
   return IS_LIVE_API ? live.requestClaim(restaurantSlug, name, phone) : Promise.resolve();
@@ -131,6 +151,10 @@ export function getSessionPayment(session: DiningSession): Promise<Payment | nul
 }
 
 /** `sessionToken` is only used live — the mock reads its own local store instead. */
+export function getRestaurantReviews(restaurantSlug: string, limit = 6): Promise<PublicReview[]> {
+  return IS_LIVE_API ? live.getRestaurantReviews(restaurantSlug, limit) : mock.getRestaurantReviews(restaurantSlug, limit);
+}
+
 export function submitReviews(orderId: string, drafts: ReviewDraft[], sessionToken: string) {
   return IS_LIVE_API ? live.submitReviews(orderId, sessionToken, drafts) : mock.submitReviews(orderId, drafts);
 }

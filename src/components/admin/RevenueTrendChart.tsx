@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import type { RevenueTrend, RevenueTrendPoint, TrendPeriod } from '../../domain/adminMetrics';
 import type { Minor } from '../../domain/types';
 import { formatMoney } from '../../domain/money';
-import { CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../ui';
+import { DISPLAY, cx } from '../ui';
 import { Lock } from '../icons';
 import { Change, Loading, Panel, Segmented } from './kit';
 
@@ -163,15 +163,7 @@ export function RevenueTrendChart({ trend, period, onPeriodChange, loading, fail
             <h2 className={cx(DISPLAY, 'text-[24px]')}>{copy.title}</h2>
             <p className="mt-1 text-[13px] text-ink-3">Settled payments, against the period before</p>
           </div>
-          {!locked && (
-            <div className="flex gap-2" role="group" aria-label="Period">
-              {PERIODS.map((p) => (
-                <button key={p.value} type="button" aria-pressed={period === p.value} className={cx(CHIP, period === p.value ? CHIP_ON : CHIP_OFF)} onClick={() => onPeriodChange(p.value)}>
-                  {p.label}
-                </button>
-              ))}
-            </div>
-          )}
+          {!locked && <Segmented label="Period" value={period} onChange={onPeriodChange} options={PERIODS} />}
         </div>
         {body}
       </section>

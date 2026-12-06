@@ -7,13 +7,13 @@ import { useAuth, useStaff } from '../../state/AuthContext';
 import { DishImage } from '../../components/Bits';
 import {
   ADMIN_PRIMARY,
+  Segmented,
   ADMIN_TINY,
   Confirm,
   INPUT_BOX,
   Select,
   PageTitle,
   Perforation,
-  Segmented,
   useCommand,
 } from '../../components/admin/kit';
 import { ChevronLeft, Plate, Search, Sparkle } from '../../components/icons';
@@ -46,9 +46,12 @@ export function MenuBoard() {
 
   const editable = allows('menu:edit');
 
+  // Combos are managed on their own screen.
+  const singles = useMemo(() => menu.dishes.filter((d) => d.kind !== 'COMBO'), [menu.dishes]);
+
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return menu.dishes.filter((dish) => {
+    return singles.filter((dish) => {
       if (scope === 'archived' ? !dish.isArchived : dish.isArchived) return false;
       if (scope === 'unavailable' && dish.isAvailable) return false;
       if (categoryId !== 'all' && dish.categoryId !== categoryId) return false;
@@ -56,7 +59,7 @@ export function MenuBoard() {
         return false;
       return true;
     });
-  }, [menu.dishes, scope, query, categoryId]);
+  }, [singles, scope, query, categoryId]);
 
   const grouped = useMemo(() => {
     const byCategory = new Map<string, Dish[]>();
@@ -72,9 +75,9 @@ export function MenuBoard() {
   }, [visible, menu.categories]);
 
   const counts = {
-    live: menu.dishes.filter((d) => !d.isArchived).length,
-    unavailable: menu.dishes.filter((d) => !d.isArchived && !d.isAvailable).length,
-    archived: menu.dishes.filter((d) => d.isArchived).length,
+    live: singles.filter((d) => !d.isArchived).length,
+    unavailable: singles.filter((d) => !d.isArchived && !d.isAvailable).length,
+    archived: singles.filter((d) => d.isArchived).length,
   };
 
   const act = (key: string, action: () => Promise<unknown>, message: string) =>
@@ -99,16 +102,19 @@ export function MenuBoard() {
       />
 
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <Segmented
-          label="Which dishes"
-          value={scope}
-          onChange={setScope}
-          options={[
-            { value: 'live', label: `On the menu (${counts.live})` },
-            { value: 'unavailable', label: `Unavailable (${counts.unavailable})` },
-            { value: 'archived', label: `Archived (${counts.archived})` },
-          ]}
-        />
+        <div className="w-full sm:w-auto sm:min-w-[28rem]">
+          <Segmented
+            fill
+            label="Which dishes"
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: 'live', label: `On the menu (${counts.live})` },
+              { value: 'unavailable', label: `Unavailable (${counts.unavailable})` },
+              { value: 'archived', label: `Archived (${counts.archived})` },
+            ]}
+          />
+        </div>
 
         <label className="relative min-w-[180px] flex-1">
           <span className="sr-only">Search dishes</span>

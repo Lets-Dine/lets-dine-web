@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { track } from '../domain/analytics';
+import type { ComboChoice } from '../domain/combo';
 import type { Dish } from '../domain/types';
 import { haptic } from '../platform/haptics';
 import { useCart } from '../state/CartContext';
@@ -17,6 +18,7 @@ export interface DishAddSnapshot {
   note: string;
   variantId: string | null;
   addOnIds: string[];
+  comboChoices?: ComboChoice[];
 }
 
 /**
@@ -48,6 +50,7 @@ export function QuickAddSheet({
   const [note, setNote] = useState(initial?.note ?? '');
   const [selectedAddOnIds, setSelectedAddOnIds] = useState<string[]>(initial?.addOnIds ?? []);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(initial?.variantId ?? null);
+  const [comboChoices, setComboChoices] = useState<ComboChoice[]>(initial?.comboChoices ?? []);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   const availableAddOns = menu.addOns.filter((a) => dish.addOnIds.includes(a.id) && a.isAvailable && !a.isArchived);
@@ -76,22 +79,22 @@ export function QuickAddSheet({
       // Editing swaps the whole line — merges into another line that now happens
       // to match (e.g. quantity/add-ons edited down to an existing combo) exactly
       // the way adding one normally merges, since it's the same `cart.add` underneath.
-      cart.remove(dish.id, initial.variantId, initial.addOnIds);
-      cart.add(dish.id, quantity, note, selectedVariantId, selectedAddOnIds);
+      cart.remove(dish.id, initial.variantId, initial.addOnIds, initial.comboChoices);
+      cart.add(dish.id, quantity, note, selectedVariantId, selectedAddOnIds, comboChoices);
       toast(`${dish.name} updated`, '✓', {
         label: 'Undo',
         onAction: () => {
-          cart.remove(dish.id, selectedVariantId, selectedAddOnIds);
-          cart.add(dish.id, initial.quantity, initial.note, initial.variantId, initial.addOnIds);
+          cart.remove(dish.id, selectedVariantId, selectedAddOnIds, comboChoices);
+          cart.add(dish.id, initial.quantity, initial.note, initial.variantId, initial.addOnIds, initial.comboChoices);
         },
       });
     } else {
-      const before = cart.quantityOf(dish.id, selectedVariantId, selectedAddOnIds);
-      cart.add(dish.id, quantity, note, selectedVariantId, selectedAddOnIds);
+      const before = cart.quantityOf(dish.id, selectedVariantId, selectedAddOnIds, comboChoices);
+      cart.add(dish.id, quantity, note, selectedVariantId, selectedAddOnIds, comboChoices);
       track('dish_added_to_cart', { dishId: dish.id, quantity });
       toast(`${quantity} × ${dish.name} added`, '🛒', {
         label: 'Undo',
-        onAction: () => cart.setQuantity(dish.id, before, selectedVariantId, selectedAddOnIds),
+        onAction: () => cart.setQuantity(dish.id, before, selectedVariantId, selectedAddOnIds, comboChoices),
       });
     }
     onClose();
@@ -144,6 +147,8 @@ export function QuickAddSheet({
           variants={availableVariants}
           selectedVariantId={selectedVariantId}
           onSelectVariant={setSelectedVariantId}
+          comboChoices={comboChoices}
+          onSetComboChoices={setComboChoices}
           onAdd={confirm}
           actionLabel={editing ? 'Save' : 'Add'}
         />

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { atListPrice } from '../../domain/dishPrice';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -200,7 +201,9 @@ export function DishEditor() {
   const planAllowsStockUse = planAllowsAutoStock(useSubscription().subscription);
   const act = (key: string, action: () => Promise<unknown>, message: string) => void run(key, action, message).then(reloadMenu);
 
-  const existing = dishId === 'new' ? null : menu.dishes.find((d) => d.id === dishId);
+  const found = dishId === 'new' ? null : menu.dishes.find((d) => d.id === dishId);
+  // Prices as set on the menu, not as discounted by a running offer, so saving never turns an offer price into the price.
+  const existing = useMemo(() => (found ? atListPrice(found) : found), [found]);
   // What the recipe costs at today's purchase prices — only the owner's view of costs, so a role without it just gets no hint.
   const recipeCost = useAsync(() => (IS_LIVE_API && existing && allows('inventory:view') ? fetchDishMargins().then((m) => m.rows.find((r) => r.dishId === existing.id)?.recipeCost ?? null) : Promise.resolve(null)), [existing?.id]).data;
   const isNew = dishId === 'new';

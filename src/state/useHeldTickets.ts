@@ -6,6 +6,7 @@ export interface HeldLine {
   dishId: string;
   variantId: string | null;
   addOnIds: string[];
+  comboChoices?: { slot: number; dishId: string }[];
   qty: number;
 }
 

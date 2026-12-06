@@ -146,11 +146,12 @@ export function TableDetailV2() {
     act(
       'place',
       async () => {
-        for (const { dish, qty, variantId, addOnIds } of draft)
+        for (const { dish, qty, variantId, addOnIds, comboChoices } of draft)
           for (let i = 0; i < qty; i++)
             await addOrderItem(staff, table!.id, dish.id, {
               variantId,
               addOnIds,
+              comboChoices,
               customerId: seatedFor?.id,
             });
       },
@@ -425,10 +426,7 @@ export function TableDetailV2() {
                         <Progress order={order} className="mt-3 rounded-full" />
                         <ul className="mt-2 divide-y divide-hairline">
                           {order.items.map((item) => (
-                            <ItemRow
-                              key={item.id}
-                              order={order}
-                              item={item}
+                            <ItemRow key={item.id} order={order} item={item}
                               now={now}
                               canEdit={isTableOpen(order.status) && canOrder}
                               onApply={() => {

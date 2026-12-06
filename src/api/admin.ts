@@ -1,4 +1,5 @@
-import type { BillLine, DeliveryChannel } from '../domain/types';
+import type { BillLine, DeliveryChannel, ReservationStatus, WeeklyHours } from '../domain/types';
+import { listReservationRows, moveReservation } from './mockReservations';
 import { HISTORY_REF_CEILING, orderHistory } from '../data/history';
 import { SEED_REVIEWS } from '../data/reviews';
 import { DEMO_PIN } from '../data/staff';
@@ -2077,6 +2078,8 @@ export async function listReviews(actor: StaffMember, filter: ReviewFilter = {})
 export interface ItemOptions {
   variantId?: string | null;
   addOnIds?: string[];
+  /** For a combo with "pick one" parts: the option chosen in each. */
+  comboChoices?: { slot: number; dishId: string }[];
   /** The regular a seated table is for; the live backend puts the visit's first order on them. */
   customerId?: string;
 }
@@ -2109,6 +2112,27 @@ export interface SettingsPatch {
   longitude?: number | null;
   /** Whether starting a dish takes its recipe off stock. */
   autoConsumeStock?: boolean;
+  /** Public page: phone and social links; `null`/'' clears one. */
+  phone?: string | null;
+  instagramUrl?: string | null;
+  facebookUrl?: string | null;
+  tiktokUrl?: string | null;
+  websiteUrl?: string | null;
+  openingHours?: WeeklyHours | null;
+  reservationsEnabled?: boolean;
+}
+
+/** The staff list of reservation requests, the same filter the live endpoint takes. */
+export async function listReservations(actor: StaffMember, filter: { status?: ReservationStatus; from?: string; to?: string } = {}) {
+  authorize(actor, 'orders:view');
+  await latency();
+  return listReservationRows(filter);
+}
+
+export async function setReservationStatus(actor: StaffMember, id: string, status: Exclude<ReservationStatus, 'PENDING'>) {
+  authorize(actor, 'orders:advance');
+  await latency();
+  return moveReservation(id, status);
 }
 
 export async function updateSettings(actor: StaffMember, patch: SettingsPatch): Promise<Restaurant> {
@@ -2149,6 +2173,13 @@ export async function updateSettings(actor: StaffMember, patch: SettingsPatch): 
     addressName: patch.addressName !== undefined ? patch.addressName?.trim() || null : before.addressName,
     latitude: patch.latitude !== undefined ? patch.latitude : before.latitude,
     longitude: patch.longitude !== undefined ? patch.longitude : before.longitude,
+    phone: patch.phone !== undefined ? patch.phone?.trim() || null : before.phone,
+    instagramUrl: patch.instagramUrl !== undefined ? patch.instagramUrl?.trim() || null : before.instagramUrl,
+    facebookUrl: patch.facebookUrl !== undefined ? patch.facebookUrl?.trim() || null : before.facebookUrl,
+    tiktokUrl: patch.tiktokUrl !== undefined ? patch.tiktokUrl?.trim() || null : before.tiktokUrl,
+    websiteUrl: patch.websiteUrl !== undefined ? patch.websiteUrl?.trim() || null : before.websiteUrl,
+    openingHours: patch.openingHours !== undefined ? patch.openingHours : before.openingHours,
+    reservationsEnabled: patch.reservationsEnabled ?? before.reservationsEnabled,
   };
 
   const changes: string[] = [];
@@ -2194,6 +2225,13 @@ export async function updateSettings(actor: StaffMember, patch: SettingsPatch): 
       addressName: after.addressName,
       latitude: after.latitude,
       longitude: after.longitude,
+      phone: after.phone,
+      instagramUrl: after.instagramUrl,
+      facebookUrl: after.facebookUrl,
+      tiktokUrl: after.tiktokUrl,
+      websiteUrl: after.websiteUrl,
+      openingHours: after.openingHours,
+      reservationsEnabled: after.reservationsEnabled,
     },
   };
   if (changes.length > 0) next = record(next, actor, 'settings_updated', before.name, changes.join(' · '));

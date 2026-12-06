@@ -1,4 +1,5 @@
 import type { KitchenTicket } from '../../api/kitchen';
+import { comboPartLabel, isComboPart } from '../../domain/combo';
 import type { Order } from '../../domain/types';
 import { buildSlip } from '../../printing/escpos';
 import { printRaw, targetOf } from '../../printing/qz';
@@ -19,7 +20,7 @@ function ticketOf(order: Order): KitchenTicket {
         qtyDelta: i.quantity,
         dishNameSnapshot: i.dishNameSnapshot,
         variantNameSnapshot: i.variantNameSnapshot,
-        addOnNames: i.addOns.map((a) => a.nameSnapshot),
+        addOnNames: i.comboSnapshot?.length ? i.comboSnapshot.map(comboPartLabel) : i.addOns.map((a) => a.nameSnapshot),
         notes: i.notes,
       })),
     order: {
@@ -39,7 +40,7 @@ function printInBrowser(order: Order, sheet: Window) {
   const rows = ticketOf(order)
     .lines.map(
       (l) =>
-        `<li><b>${l.qtyDelta}× ${esc(l.dishNameSnapshot)}</b>${l.variantNameSnapshot ? ` · ${esc(l.variantNameSnapshot)}` : ''}${l.addOnNames.map((n) => `<br>+ ${esc(n)}`).join('')}${l.notes ? `<br><i>${esc(l.notes)}</i>` : ''}</li>`,
+        `<li><b>${l.qtyDelta}× ${esc(l.dishNameSnapshot)}</b>${l.variantNameSnapshot ? ` · ${esc(l.variantNameSnapshot)}` : ''}${l.addOnNames.map((n) => `<br>${isComboPart(n) ? '' : '+ '}${esc(n)}`).join('')}${l.notes ? `<br><i>${esc(l.notes)}</i>` : ''}</li>`,
     )
     .join('');
   sheet.document.write(

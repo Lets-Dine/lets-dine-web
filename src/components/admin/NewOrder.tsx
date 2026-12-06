@@ -251,7 +251,7 @@ function NewOrderComposer({ onClose }: { onClose: () => void }) {
       type: kind,
       tableId: kind === 'TABLE' ? table?.id : undefined,
       floorId: kind === 'FLOOR' ? floor?.id : undefined,
-      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, quantity: l.qty, variantId: l.variantId ?? undefined, addOnIds: l.addOnIds })),
+      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, quantity: l.qty, variantId: l.variantId ?? undefined, addOnIds: l.addOnIds, comboChoices: l.comboChoices })),
       customer: guest && !lockedTo ? { phone: guest.phone.trim(), name: guest.name.trim() } : undefined,
       floorVisitorName: kind === 'FLOOR' && spot.trim() ? spot.trim() : undefined,
       deliveryAddress: kind === 'DELIVERY' ? address.trim() : undefined,

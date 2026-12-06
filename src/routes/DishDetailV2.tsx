@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { type ComboChoice, choiceSlots, choicesComplete, withChoice } from '../domain/combo';
+import { ComboChoices } from '../components/ComboChoices';
+import { ComboIncludes } from '../components/ComboIncludes';
+import { withMenuPrices } from '../domain/dishPrice';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getDish, getDishReviews } from '../api/diner';
 import { track } from '../domain/analytics';
@@ -124,6 +128,7 @@ export function DishDetailV2() {
   const [noteOpen, setNoteOpen] = useState(false);
   const [selectedAddOnIds, setSelectedAddOnIds] = useState<string[]>([]);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [comboChoices, setComboChoices] = useState<ComboChoice[]>([]);
   const [showBreakdown, setShowBreakdown] = useState(false);
   const [added, setAdded] = useState(false);
 
@@ -133,7 +138,7 @@ export function DishDetailV2() {
   const currency = menu.restaurant.currency;
   const dishQuery = useAsync(() => getDish(dishId, currency), [dishId, currency]);
   const reviewsQuery = useAsync(() => getDishReviews(dishId), [dishId]);
-  const dish = dishQuery.data;
+  const dish = dishQuery.data ? withMenuPrices(dishQuery.data, menu.dishes.find((d) => d.id === dishId)) : undefined;
   usePageTitle(dish ? `${dish.name} · ${menu.restaurant.name}` : menu.restaurant.name, dish?.description);
 
   useEffect(() => {
@@ -193,21 +198,22 @@ export function DishDetailV2() {
   const hasRatings = stats.ratingCount > 0 && stats.avgRating !== null;
   const showRecommend = stats.recommendRate !== null && stats.ratingCount >= MERCH.minRatingsForRecommendRate;
   const withComments = (reviewsQuery.data ?? []).filter((r) => r.comment.length > 0);
-  const needsVariant = variantPriced && !selectedVariant;
-  const hasChoices = availableVariants.length > 0 || availableAddOns.length > 0;
+  // A combo's "pick one" parts have to be settled before it can be added, like a variant.
+  const needsVariant = (variantPriced && !selectedVariant) || (choiceSlots(dish.components).length > 0 && !choicesComplete(dish.components, comboChoices));
+  const hasChoices = availableVariants.length > 0 || availableAddOns.length > 0 || choiceSlots(dish.components).length > 0;
 
   const setAddOnQty = (id: string, qty: number) =>
     setSelectedAddOnIds((prev) => [...prev.filter((a) => a !== id), ...Array(Math.max(qty, 0)).fill(id)]);
 
   const addToCart = () => {
     if (added) return;
-    const before = cart.quantityOf(dish.id, selectedVariantId, selectedAddOnIds);
+    const before = cart.quantityOf(dish.id, selectedVariantId, selectedAddOnIds, comboChoices);
     haptic.commit();
-    cart.add(dish.id, quantity, note, selectedVariantId, selectedAddOnIds);
+    cart.add(dish.id, quantity, note, selectedVariantId, selectedAddOnIds, comboChoices);
     track('dish_added_to_cart', { dishId: dish.id, quantity });
     toast(`${quantity} × ${dish.name} added`, '🛒', {
       label: 'Undo',
-      onAction: () => cart.setQuantity(dish.id, before, selectedVariantId, selectedAddOnIds),
+      onAction: () => cart.setQuantity(dish.id, before, selectedVariantId, selectedAddOnIds, comboChoices),
     });
     // Let the button finish its fill so the add reads as done before the page leaves.
     setAdded(true);
@@ -274,13 +280,17 @@ export function DishDetailV2() {
                   {!variantPriced && <DietMarks dish={dish} />}
                 </h1>
                 <p className="mt-3 max-w-[60ch] text-[15px] leading-relaxed text-ink-2">{dish.description}</p>
+                <ComboIncludes dish={dish} className="mt-2 text-[14px] font-medium text-ink-2" />
                 <div className="mt-5 flex items-center justify-between gap-3">
                   {variantPriced ? (
                     <span className="text-[14px] font-semibold text-ink-3">
                       {selectedVariant ? formatMoney(selectedVariant.price, dish.currency) : 'Price by option'}
                     </span>
                   ) : (
-                    <span className="text-[28px] font-bold tracking-tighter tnum">{formatMoney(dish.price, dish.currency)}</span>
+                    <span className="text-[28px] font-bold tracking-tighter tnum">
+                      {formatMoney(dish.price, dish.currency)}
+                      {dish.listPrice !== undefined && <s className="ml-2 text-[16px] font-medium text-ink-4">{formatMoney(dish.listPrice, dish.currency)}</s>}
+                    </span>
                   )}
                   <RatingPill rating={stats.avgRating} count={stats.ratingCount} size="md" />
                 </div>
@@ -290,6 +300,7 @@ export function DishDetailV2() {
               {!browseOnly && dish.isAvailable && hasChoices && (
                 <Section title="Make it yours">
                   <div className="flex flex-col gap-7">
+                    <ComboChoices parts={dish.components} value={comboChoices} onPick={(slot, dishId) => setComboChoices((prev) => withChoice(prev, slot, dishId))} />
                     {availableVariants.length > 0 && (
                       <div role="radiogroup" aria-label="Option" className="flex flex-col">
                         {availableVariants.map((v) => {
@@ -324,7 +335,10 @@ export function DishDetailV2() {
                                 {v.name}
                                 <DietMarks dish={v} />
                               </span>
-                              <span className="text-[14px] font-semibold tnum text-ink-3">{formatMoney(v.price, dish.currency)}</span>
+                              <span className="text-[14px] font-semibold tnum text-ink-3">
+                                {formatMoney(v.price, dish.currency)}
+                                {v.listPrice !== undefined && <s className="ml-1.5 text-[12px] font-medium text-ink-4">{formatMoney(v.listPrice, dish.currency)}</s>}
+                              </span>
                             </button>
                           );
                         })}

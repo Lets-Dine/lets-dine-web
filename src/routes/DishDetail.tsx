@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import type { ComboChoice } from '../domain/combo';
+import { ComboIncludes } from '../components/ComboIncludes';
+import { withMenuPrices } from '../domain/dishPrice';
 import { useNavigate, useParams } from 'react-router-dom';
 import { getDish, getDishReviews } from '../api/diner';
 import { track } from '../domain/analytics';
@@ -33,12 +36,13 @@ export function DishDetail() {
   const [note, setNote] = useState('');
   const [selectedAddOnIds, setSelectedAddOnIds] = useState<string[]>([]);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [comboChoices, setComboChoices] = useState<ComboChoice[]>([]);
   const [showAllReviews, setShowAllReviews] = useState(false);
 
   const currency = menu.restaurant.currency;
   const dishQuery = useAsync(() => getDish(dishId, currency), [dishId, currency]);
   const reviewsQuery = useAsync(() => getDishReviews(dishId), [dishId]);
-  const dish = dishQuery.data;
+  const dish = dishQuery.data ? withMenuPrices(dishQuery.data, menu.dishes.find((d) => d.id === dishId)) : undefined;
   usePageTitle(dish ? `${dish.name} · ${menu.restaurant.name}` : menu.restaurant.name, dish?.description);
 
   useEffect(() => {
@@ -82,13 +86,13 @@ export function DishDetail() {
     setSelectedAddOnIds((prev) => [...prev.filter((a) => a !== id), ...Array(Math.max(qty, 0)).fill(id)]);
 
   const addToCart = () => {
-    const before = cart.quantityOf(dish.id, selectedVariantId, selectedAddOnIds);
+    const before = cart.quantityOf(dish.id, selectedVariantId, selectedAddOnIds, comboChoices);
     haptic.commit();
-    cart.add(dish.id, quantity, note, selectedVariantId, selectedAddOnIds);
+    cart.add(dish.id, quantity, note, selectedVariantId, selectedAddOnIds, comboChoices);
     track('dish_added_to_cart', { dishId: dish.id, quantity });
     toast(`${quantity} × ${dish.name} added`, '🛒', {
       label: 'Undo',
-      onAction: () => cart.setQuantity(dish.id, before, selectedVariantId, selectedAddOnIds),
+      onAction: () => cart.setQuantity(dish.id, before, selectedVariantId, selectedAddOnIds, comboChoices),
     });
     goBack();
   };
@@ -142,11 +146,17 @@ export function DishDetail() {
                 {!variantPriced && <DietMarks dish={dish} />}
               </h1>
               <p className="text-[14.5px] leading-relaxed text-ink-2 lg:text-[15.5px]">{dish.description}</p>
+              <ComboIncludes dish={dish} className="text-[14px] font-medium text-ink-2" />
 
               <div className="mt-4 flex items-baseline justify-between gap-3 pb-1">
                 {(selectedVariant || !variantPriced) && (
                   <span className="text-[26px] font-bold tracking-tighter tnum lg:text-3xl">
                     {formatMoney(selectedVariant ? selectedVariant.price : dish.price, dish.currency)}
+                    {(selectedVariant ? selectedVariant.listPrice : dish.listPrice) !== undefined && (
+                      <s className="ml-2 text-[0.6em] font-medium text-ink-4">
+                        {formatMoney((selectedVariant ? selectedVariant.listPrice : dish.listPrice) ?? 0, dish.currency)}
+                      </s>
+                    )}
                   </span>
                 )}
                 <RatingPill rating={stats.avgRating} count={stats.ratingCount} size="md" />
@@ -166,6 +176,8 @@ export function DishDetail() {
                   variants={availableVariants}
                   selectedVariantId={selectedVariantId}
                   onSelectVariant={setSelectedVariantId}
+                  comboChoices={comboChoices}
+                  onSetComboChoices={setComboChoices}
                   onAdd={addToCart}
                 />
               </div>}
@@ -279,6 +291,8 @@ export function DishDetail() {
             variants={availableVariants}
             selectedVariantId={selectedVariantId}
             onSelectVariant={setSelectedVariantId}
+            comboChoices={comboChoices}
+            onSetComboChoices={setComboChoices}
             onAdd={addToCart}
           />
         </div>

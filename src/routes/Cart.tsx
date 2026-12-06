@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { choiceKey, hasChoices } from '../domain/combo';
+import { ComboIncludes } from '../components/ComboIncludes';
 import { Link, useNavigate } from 'react-router-dom';
 import { track } from '../domain/analytics';
 import { directionsUrl, placeName } from '../domain/location';
@@ -286,7 +288,7 @@ export function Cart() {
             {cart.lines.map((line) => {
               const dish = byId.get(line.dishId);
               if (!dish) return null;
-              const lineKey = `${line.dishId}:${line.variantId ?? ''}:${line.addOnIds.join(',')}`;
+              const lineKey = `${line.dishId}:${line.variantId ?? ''}:${line.addOnIds.join(',')}:${choiceKey(line.comboChoices)}`;
               const noteOpen = openNote === lineKey || line.note.length > 0;
               const addOnNames = addOnLabels(line.addOnIds, menu.addOns);
               const variantName = variantLabel(dish, line.variantId);
@@ -314,11 +316,12 @@ export function Cart() {
                       </span>
                     </div>
 
+                    <ComboIncludes dish={dish} choices={line.comboChoices ?? []} className="mt-0.5 text-[12px] text-ink-3" />
                     {addOnNames.length > 0 && (
                       <span className="mt-0.5 block text-[12px] text-ink-3">+ {addOnNames.join(', ')}</span>
                     )}
 
-                    {(dish.addOnIds.length > 0 || dish.variants.length > 0) && dish.isAvailable && (
+                    {(dish.addOnIds.length > 0 || dish.variants.length > 0 || hasChoices(dish)) && dish.isAvailable && (
                       <button
                         type="button"
                         onClick={(e) => {
@@ -327,7 +330,7 @@ export function Cart() {
                         }}
                         className="mt-0.5 block text-[12px] font-semibold text-flame-1"
                       >
-                        {addOnNames.length > 0 || variantName ? 'Edit extras' : '+ Add extras'}
+                        {addOnNames.length > 0 || variantName || hasChoices(dish) ? 'Edit extras' : '+ Add extras'}
                       </button>
                     )}
 
@@ -341,7 +344,7 @@ export function Cart() {
                         value={line.note}
                         maxLength={140}
                         placeholder="Note for the kitchen"
-                        onChange={(e) => cart.setNote(line.dishId, e.target.value, line.variantId, line.addOnIds)}
+                        onChange={(e) => cart.setNote(line.dishId, e.target.value, line.variantId, line.addOnIds, line.comboChoices)}
                         className="mt-2 h-8.5 w-full rounded-xl bg-surface-2 px-3 text-[13px] outline-none ring-1 ring-hairline ring-inset placeholder:text-ink-4 focus:ring-[1.5px] focus:ring-flame-2/35"
                       />
                     ) : (
@@ -357,7 +360,7 @@ export function Cart() {
                     <div className="mt-2.5 flex items-center justify-between">
                       <QuantityStepper
                         value={line.quantity}
-                        onChange={(n) => cart.setQuantity(line.dishId, n, line.variantId, line.addOnIds)}
+                        onChange={(n) => cart.setQuantity(line.dishId, n, line.variantId, line.addOnIds, line.comboChoices)}
                         size="sm"
                       />
                       <button
@@ -368,7 +371,7 @@ export function Cart() {
                           const index = cart.lines.findIndex((l) => l === line);
                           const removed = { ...line };
                           haptic.warn();
-                          cart.remove(line.dishId, line.variantId, line.addOnIds);
+                          cart.remove(line.dishId, line.variantId, line.addOnIds, line.comboChoices);
                           toast(`${dish.name} removed`, '🗑️', {
                             label: 'Undo',
                             onAction: () => cart.restore(removed, index),
@@ -500,6 +503,7 @@ export function Cart() {
             note: editing.line.note,
             variantId: editing.line.variantId,
             addOnIds: editing.line.addOnIds,
+            comboChoices: editing.line.comboChoices,
           }}
           onClose={closeEdit}
         />

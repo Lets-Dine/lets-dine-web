@@ -4,9 +4,9 @@ import { fetchWaste, formatQty, wasteLabel } from '../../api/inventory';
 import type { WasteTotals } from '../../api/inventory';
 import { formatMoney } from '../../domain/money';
 import { useAsync } from '../../state/useAsync';
-import { ADMIN_GHOST, Empty, Loading } from '../../components/admin/kit';
+import { ADMIN_GHOST, Empty, Loading, Segmented } from '../../components/admin/kit';
 import { Block, Step } from '../../components/admin/profile';
-import { CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
+import { DISPLAY, cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
 
 const DAY = 86_400_000;
@@ -43,12 +43,8 @@ export function Waste() {
         What was thrown away, priced from the delivery it came from. Log waste from an ingredient on the Stock page.
       </p>
 
-      <div className="mt-5 flex animate-rise flex-wrap items-center gap-2 [animation-delay:120ms]" role="group" aria-label="Period">
-        {RANGES.map((x) => (
-          <button key={x.value} type="button" aria-pressed={range === x.value} onClick={() => setRange(x.value)} className={cx(CHIP, range === x.value ? CHIP_ON : CHIP_OFF)}>
-            {x.label}
-          </button>
-        ))}
+      <div className="mt-5 animate-rise [animation-delay:120ms]">
+        <Segmented label="Period" value={range} onChange={setRange} options={RANGES} />
       </div>
 
       {report.error ? (

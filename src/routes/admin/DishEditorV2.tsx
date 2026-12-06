@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { atListPrice } from '../../domain/dishPrice';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
@@ -17,6 +18,7 @@ import { fetchDishMargins } from '../../api/dishMargins';
 import { IS_LIVE_API } from '../../api/http';
 import { INVENTORY_ENABLED } from '../../api/inventory';
 import { AutoConsumeChoice, AutoConsumeLockedNote } from '../../components/admin/AutoConsumeChoice';
+import { DishOffers } from '../../components/admin/DishOffers';
 import { RecipePanel } from '../../components/admin/RecipePanel';
 import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { planAllowsAutoStock } from '../../domain/subscription';
@@ -34,6 +36,7 @@ import {
   Confirm,
   Field,
   MoneyInput,
+  Segmented,
   TextArea,
   Toggle,
   useCommand,
@@ -68,53 +71,6 @@ const DIET: { value: DietaryType; label: string }[] = [
   { value: 'VEGAN', label: 'Vegan' },
   { value: 'HALAL', label: 'Halal' },
 ];
-
-/** A row of choices with one pill that glides to the selected one. */
-function Segmented<T extends string>({
-  value,
-  onChange,
-  options,
-  label,
-}: {
-  value: T;
-  onChange: (v: T) => void;
-  options: { value: T; label: string }[];
-  label: string;
-}) {
-  const i = Math.max(0, options.findIndex((o) => o.value === value));
-  return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className="relative grid rounded-full bg-surface-2 p-1 ring-1 ring-hairline ring-inset"
-      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
-    >
-      <span
-        aria-hidden
-        className="absolute inset-y-1 left-1 rounded-full bg-flame shadow-flame transition-transform duration-400 ease-spring"
-        style={{ width: `calc((100% - 8px) / ${options.length})`, transform: `translateX(${i * 100}%)` }}
-      />
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          role="radio"
-          aria-checked={o.value === value}
-          onClick={() => {
-            haptic.select();
-            onChange(o.value);
-          }}
-          className={cx(
-            'relative h-9 truncate px-1 text-[12.5px] font-semibold sm:px-2 sm:text-[13px] transition-colors duration-200',
-            o.value === value ? 'text-white' : 'text-ink-3 hover:text-ink',
-          )}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /** Tap the third chilli and the first two light with it; tap the lit one again to cool down a step. */
 function SpiceMeter({ value, onChange }: { value: Spice; onChange: (v: Spice) => void }) {
@@ -243,7 +199,9 @@ export function DishEditorV2() {
   const act = (key: string, action: () => Promise<unknown>, message: string) => void run(key, action, message).then(reloadMenu);
 
   const isNew = dishId === 'new';
-  const existing: Dish | null | undefined = isNew ? null : menu.dishes.find((d) => d.id === dishId);
+  const found: Dish | null | undefined = isNew ? null : menu.dishes.find((d) => d.id === dishId);
+  // Prices as set on the menu, not as discounted by a running offer, so saving never turns an offer price into the price.
+  const existing = useMemo(() => (found ? atListPrice(found) : found), [found]);
   const currency = menu.restaurant.currency;
   const recipeCost = useAsync(
     () =>
@@ -301,10 +259,13 @@ export function DishEditorV2() {
 
   const canEdit = allows('menu:edit');
   const showKitchen = !!existing && INVENTORY_ENABLED && allows('inventory:view');
+  // Offers are live-only and belong to a saved dish, so a new one has none to show yet.
+  const showOffers = !!existing && IS_LIVE_API && allows('menu:view');
   const sections = [
     { id: 'basics', label: 'Basics' },
     { id: 'photo', label: 'Photo' },
     { id: 'options', label: 'Options' },
+    ...(showOffers ? [{ id: 'offers', label: 'Offers' }] : []),
     { id: 'menu', label: 'On the menu' },
     ...(showKitchen ? [{ id: 'kitchen', label: 'Kitchen' }] : []),
     ...(existing ? [{ id: 'feedback', label: 'Feedback' }] : []),
@@ -602,10 +563,10 @@ export function DishEditorV2() {
                       <SpiceMeter value={draft.spiceLevel as Spice} onChange={(v) => patch('spiceLevel', v)} />
                     </Field>
                     <Field label="Dietary type">
-                      <Segmented label="Dietary type" value={draft.dietaryType} onChange={(v) => patch('dietaryType', v)} options={DIET} />
+                      <Segmented fill label="Dietary type" value={draft.dietaryType} onChange={(v) => patch('dietaryType', v)} options={DIET} />
                     </Field>
                     <Field label="Prepared at">
-                      <Segmented label="Prepared at" value={draft.station ?? 'KITCHEN'} onChange={(v) => patch('station', v)} options={STATIONS} />
+                      <Segmented fill label="Prepared at" value={draft.station ?? 'KITCHEN'} onChange={(v) => patch('station', v)} options={STATIONS} />
                     </Field>
                   </div>
                 )}
@@ -824,6 +785,13 @@ export function DishEditorV2() {
                 )}
               </div>
             </Section>
+
+            {/* ── Offers ── */}
+            {showOffers && existing && (
+              <Section id="offers" title="Offers" hint="A percentage off this dish on the days and hours you choose. Diners see the lower price on the menu while it runs.">
+                <DishOffers dishId={existing.id} canEdit={canEdit} />
+              </Section>
+            )}
 
             {/* ── On the menu ── */}
             <Section id="menu" title="On the menu" hint="How this dish shows up for diners right now.">

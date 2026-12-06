@@ -1,6 +1,8 @@
 import { TABLE } from '../data/menu';
 import { SEED_REVIEWS } from '../data/reviews';
 import { ACCEPT_DELAY_SECONDS, ITEM_TIMELINE_SECONDS } from '../domain/config';
+import { buildRankContext, buildSections } from '../domain/metrics';
+import { addReservation, cancelByToken, findByToken } from './mockReservations';
 import type { LatLng } from '../domain/location';
 import { percentOf, recomputeTotals, sumLines } from '../domain/money';
 import { canCancelItem, deriveOrderStatusForType, reviewEligibility, statusIndex } from '../domain/orderStatus';
@@ -10,6 +12,7 @@ import type {
   DiningSession,
   DiningTable,
   Dish,
+  DishRail,
   DishStats,
   DishVariant,
   Floor,
@@ -18,8 +21,13 @@ import type {
   Order,
   OrderItem,
   Payment,
+  PublicReview,
   Restaurant,
   Review,
+  PublicReservation,
+  Reservation,
+  ReservationCreated,
+  ReservationRequest,
 } from '../domain/types';
 import type { Store } from './store';
 import {
@@ -406,6 +414,44 @@ export async function getMenu(restaurantSlug: string): Promise<Menu> {
   };
 }
 
+/** The rails the live backend builds from the same rules: the menu's own sections, minus the empty ones. */
+export async function getHighlights(restaurantSlug: string): Promise<DishRail[]> {
+  const menu = await getMenu(restaurantSlug);
+  return buildSections(menu.dishes, buildRankContext(menu.dishes)).filter((rail) => rail.dishes.length > 0);
+}
+
+export async function createReservation(restaurantSlug: string, input: ReservationRequest): Promise<ReservationCreated> {
+  await latency();
+  if (restaurantSlug !== restaurantOf(readStore()).slug) throw new ApiError(404, "That restaurant does not exist.");
+  if (!input.name.trim()) throw new ApiError(400, "Enter the name the table is under.");
+  if (!Number.isInteger(input.partySize) || input.partySize < 1 || input.partySize > 20) throw new ApiError(400, "Party size must be between 1 and 20.");
+  const { row, token } = addReservation({ ...input, name: input.name.trim() });
+  return { id: row.id, status: row.status, token };
+}
+
+/** What the guest's status page shows. Keyed by the token alone, like the live endpoint. */
+function publicView(row: Reservation): PublicReservation {
+  const r = restaurantOf(readStore());
+  return {
+    name: row.name,
+    partySize: row.partySize,
+    startsAt: row.startsAt,
+    note: row.note,
+    status: row.status,
+    restaurant: { name: r.name, slug: r.slug, phone: r.phone, timezone: r.timezone },
+  };
+}
+
+export async function getReservationByToken(token: string): Promise<PublicReservation> {
+  await latency();
+  return publicView(findByToken(token));
+}
+
+export async function cancelReservationByToken(token: string): Promise<PublicReservation> {
+  await latency();
+  return publicView(cancelByToken(token));
+}
+
 export async function getDish(dishId: string): Promise<Dish> {
   await latency();
   const store = readStore();
@@ -420,6 +466,17 @@ export async function getDishReviews(dishId: string): Promise<Review[]> {
   return [...store.reviews, ...SEED_REVIEWS]
     .filter((r) => r.dishId === dishId)
     .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+}
+
+export async function getRestaurantReviews(restaurantSlug: string, limit: number): Promise<PublicReview[]> {
+  const menu = await getMenu(restaurantSlug);
+  const names = new Map(menu.dishes.map((d) => [d.id, d.name]));
+  const store = readStore();
+  return [...store.reviews, ...SEED_REVIEWS]
+    .filter((r) => r.comment.trim() && names.has(r.dishId))
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .slice(0, limit)
+    .map((r) => ({ id: r.id, dishId: r.dishId, dishName: names.get(r.dishId) ?? '', overall: r.overall, wouldOrderAgain: r.wouldOrderAgain, comment: r.comment, tags: r.tags, createdAt: r.createdAt }));
 }
 
 /* ── Orders ────────────────────────────────────────────────────────── */

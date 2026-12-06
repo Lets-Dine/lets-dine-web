@@ -7,7 +7,7 @@ import { RIDER_KIND_LABEL, partnerTerms, riderStatus } from '../../domain/delive
 import type { Balance, DeliveryOverview, DeliveryPartner, PartnerListing, RiderListing } from '../../domain/delivery';
 import { useAuth, useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
-import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, INPUT_BOX, PANEL, useCommand } from '../../components/admin/kit';
+import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, INPUT_BOX, PANEL, useCommand, Segmented } from '../../components/admin/kit';
 import { Block } from '../../components/admin/profile';
 import { FOOT_PRIMARY, SHEET_FOOT, Sheet } from '../../components/admin/Sheet';
 import {
@@ -23,7 +23,7 @@ import {
   emptyRiderDraft,
 } from '../../components/admin/delivery';
 import { Bike, ChevronRight, Handshake, Plus, Search } from '../../components/icons';
-import { CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
+import { DISPLAY, cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
 
 type RiderFilter = 'all' | 'road' | 'cash';
@@ -178,13 +178,16 @@ export function Delivery() {
               ) : (
                 <>
                   <div className="mb-4 flex flex-wrap items-center gap-2">
-                    <div role="group" aria-label="Filter riders" className="flex flex-wrap gap-2">
-                      {([['all', 'All'], ['road', 'On the road'], ['cash', 'Holding cash']] as const).map(([value, label]) => (
-                        <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)} className={cx(CHIP, filter === value ? CHIP_ON : CHIP_OFF)}>
-                          {label}
-                        </button>
-                      ))}
-                    </div>
+                    <Segmented
+                      label="Filter riders"
+                      value={filter}
+                      onChange={setFilter}
+                      options={[
+                        { value: 'all', label: 'All' },
+                        { value: 'road', label: 'On the road' },
+                        { value: 'cash', label: 'Holding cash' },
+                      ]}
+                    />
                     <span className="relative min-w-40 flex-1 sm:ml-auto sm:max-w-72 sm:flex-none">
                       <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-4" />
                       <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name or phone" aria-label="Search riders" className={cx(INPUT_BOX, 'h-10 py-0 pl-9')} />

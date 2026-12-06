@@ -1,6 +1,6 @@
 import type { CreateOrderInput, DeliverySessionResult, StartDeliverySessionInput } from './client';
 import type { ReviewDraft } from './client';
-import type { AddOn, CartLine, Customer, DeliveryChannel, DietaryType, DiningSession, DiningTable, Dish, DishStats, DishVariant, Floor, Menu, MenuCategory, Order, Payment, PaymentMethod, PublicBranch, Restaurant, Review, ServiceKind } from '../domain/types';
+import type { AddOn, CartLine, Customer, DeliveryChannel, DietaryType, DiningSession, DiningTable, Dish, DishRail, DishStats, DishVariant, Floor, Menu, MenuCategory, Order, Payment, PaymentMethod, PublicBranch, PublicReview, Restaurant, Review, ServiceKind, WeeklyHours, PublicReservation, ReservationCreated, ReservationRequest } from '../domain/types';
 import { apiRequest } from './http';
 import type { Paginated } from './http';
 import { getSocket, joinRoom } from './socket';
@@ -44,12 +44,20 @@ interface ApiRestaurant {
   whatsappNumber?: string | null;
   vatPanNumber?: string | null;
   vatRegistered?: boolean;
+  addressName?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   googleUrl?: string | null;
   claimedAt?: string | null;
   avgRating?: number | null;
   ratingCount?: number;
+  phone?: string | null;
+  instagramUrl?: string | null;
+  facebookUrl?: string | null;
+  tiktokUrl?: string | null;
+  websiteUrl?: string | null;
+  openingHours?: WeeklyHours | null;
+  reservationsEnabled?: boolean;
 }
 
 interface ApiTable {
@@ -148,6 +156,8 @@ interface ApiDishVariant {
   id: string;
   name: string;
   price: number;
+  /** Present while a scheduled offer applies: what the variant costs right now. */
+  offerPrice?: number;
   isAvailable: boolean;
   isArchived: boolean;
   sortOrder: number;
@@ -173,6 +183,10 @@ interface ApiDish {
   stats: DishStats;
   addOnIds: string[];
   variants: ApiDishVariant[];
+  kind?: 'SINGLE' | 'COMBO';
+  components?: { slot?: number; dishId?: string; isAvailable?: boolean; name: string; quantity: number; variantName?: string | null; addOnNames?: string[] }[];
+  /** Present while a scheduled offer applies. */
+  offer?: { percentOff: number; price: number } | null;
 }
 
 interface ApiAddOn {
@@ -190,12 +204,14 @@ interface ApiMenu {
   categories: ApiCategory[];
   dishes: ApiDish[];
   addOns: ApiAddOn[];
+  offersChangeAt?: string | null;
 }
 
 interface ApiReview {
   id: string;
   dishId: string;
-  orderId: string;
+  /** The public reviews endpoint no longer sends it; nothing on the diner side reads it. */
+  orderId?: string;
   overall: number;
   taste: number;
   portion: number;
@@ -223,6 +239,7 @@ interface ApiOrderItem {
   status: Order['items'][number]['status'];
   statusUpdatedAt: string;
   addOns?: ApiOrderItemAddOn[];
+  comboSnapshot?: { name: string; quantity: number; variantName?: string | null; addOnNames?: string[] }[] | null;
   variantId?: string | null;
   variantNameSnapshot?: string | null;
   variantPriceSnapshot?: number | null;
@@ -291,9 +308,17 @@ function toRestaurant(api: ApiRestaurant): Restaurant {
     whatsappNumber: api.whatsappNumber ?? null,
     vatPanNumber: api.vatPanNumber ?? null,
     vatRegistered: api.vatRegistered ?? false,
+    addressName: api.addressName ?? null,
     latitude: api.latitude ?? null,
     longitude: api.longitude ?? null,
     googleUrl: api.googleUrl ?? null,
+    phone: api.phone ?? null,
+    instagramUrl: api.instagramUrl ?? null,
+    facebookUrl: api.facebookUrl ?? null,
+    tiktokUrl: api.tiktokUrl ?? null,
+    websiteUrl: api.websiteUrl ?? null,
+    openingHours: api.openingHours ?? null,
+    reservationsEnabled: api.reservationsEnabled ?? false,
     // `claimedAt` is absent from older payloads, which were all claimed.
     claimed: api.claimedAt !== null,
   };
@@ -344,7 +369,9 @@ function toDishVariant(api: ApiDishVariant, currency: string): DishVariant {
   return {
     id: api.id,
     name: api.name,
-    price: api.price,
+    // Everything downstream (cart, forms, totals) reads `price`, so it carries what the order will charge.
+    price: api.offerPrice ?? api.price,
+    listPrice: api.offerPrice === undefined ? undefined : api.price,
     currency,
     isAvailable: api.isAvailable,
     isArchived: api.isArchived,
@@ -363,11 +390,14 @@ function toDish(api: ApiDish, currency: string): Dish {
     slug: api.slug,
     description: api.description,
     imageUrl: api.imageUrl,
-    price: api.price,
+    price: api.offer?.price ?? api.price,
+    listPrice: api.offer ? api.price : undefined,
     currency,
     isAvailable: api.isAvailable,
     isArchived: api.isArchived,
     isFeatured: api.isFeatured,
+    kind: api.kind,
+    components: api.components?.map((c) => ({ slot: c.slot, dishId: c.dishId, isAvailable: c.isAvailable, name: c.name, quantity: c.quantity, variantName: c.variantName, addOnNames: c.addOnNames })),
     sortOrder: api.sortOrder,
     spiceLevel: api.spiceLevel as Dish['spiceLevel'],
     dietaryType: api.dietaryType,
@@ -394,7 +424,7 @@ function toReview(api: ApiReview): Review {
   return {
     id: api.id,
     dishId: api.dishId,
-    orderId: api.orderId,
+    orderId: api.orderId ?? '',
     overall: api.overall,
     taste: api.taste,
     portion: api.portion,
@@ -432,6 +462,7 @@ function toOrder(api: ApiOrder): Order {
       status: item.status,
       statusUpdatedAt: item.statusUpdatedAt,
       addOns: (item.addOns ?? []).map((a) => ({ addOnId: a.addOnId, nameSnapshot: a.nameSnapshot, price: a.price })),
+      comboSnapshot: item.comboSnapshot?.map((c) => ({ name: c.name, quantity: c.quantity, variantName: c.variantName, addOnNames: c.addOnNames })),
       variantId: item.variantId ?? null,
       variantNameSnapshot: item.variantNameSnapshot ?? null,
       variantPriceSnapshot: item.variantPriceSnapshot ?? null,
@@ -773,6 +804,38 @@ export async function getBranches(restaurantSlug: string): Promise<PublicBranch[
   return apiRequest<PublicBranch[]>(`/public/restaurants/${encodeURIComponent(restaurantSlug)}/branches`);
 }
 
+/** The public page's "What to order here" rails. Same dish shape as the menu, so it maps the same way. */
+export async function getHighlights(restaurantSlug: string, currency: string): Promise<DishRail[]> {
+  const rails = await apiRequest<{ key: string; title: string; subtitle: string; emoji: string; dishes: ApiDish[] }[]>(
+    `/public/restaurants/${encodeURIComponent(restaurantSlug)}/highlights`,
+  );
+  return rails.map((rail) => ({ ...rail, dishes: rail.dishes.map((d) => toDish(d, currency)) }));
+}
+
+/** A reservation request. It waits for the restaurant to confirm it; nothing is booked yet. */
+export async function createReservation(restaurantSlug: string, input: ReservationRequest): Promise<ReservationCreated> {
+  return apiRequest(`/public/restaurants/${encodeURIComponent(restaurantSlug)}/reservations`, { method: 'POST', body: JSON.stringify(input) });
+}
+
+interface ApiPublicReservation extends Omit<PublicReservation, 'note' | 'restaurant'> {
+  note?: string | null;
+  restaurant: Omit<PublicReservation['restaurant'], 'phone'> & { phone?: string | null };
+}
+
+/** The guest's status page. The token is the only key; an unknown one is a 404. */
+function toPublicReservation(api: ApiPublicReservation): PublicReservation {
+  return { ...api, note: api.note || null, restaurant: { ...api.restaurant, phone: api.restaurant.phone || null } };
+}
+
+export async function getReservationByToken(token: string): Promise<PublicReservation> {
+  return toPublicReservation(await apiRequest<ApiPublicReservation>(`/public/reservations/${encodeURIComponent(token)}`));
+}
+
+/** The guest cancelling their own request. The server answers 409 once it can no longer be cancelled. */
+export async function cancelReservationByToken(token: string): Promise<PublicReservation> {
+  return toPublicReservation(await apiRequest<ApiPublicReservation>(`/public/reservations/${encodeURIComponent(token)}/cancel`, { method: 'POST' }));
+}
+
 /**
  * `branchId` is the session's own branch: the menu then shows that branch's prices and sold-out
  * dishes instead of the shared ones. Without it the shared menu is returned, as before.
@@ -789,6 +852,7 @@ export async function getMenu(restaurantSlug: string, branchId?: string): Promis
     // "sold out" is information a diner wants.
     dishes: menu.dishes.map((dish) => toDish(dish, restaurant.currency)),
     addOns: menu.addOns.map((addOn) => toAddOn(addOn, restaurant.currency)),
+    offersChangeAt: menu.offersChangeAt ?? null,
   };
 }
 
@@ -805,6 +869,11 @@ export async function getDishReviews(dishId: string): Promise<Review[]> {
     `/public/dishes/${encodeURIComponent(dishId)}/reviews?limit=${REVIEW_PAGE_SIZE}&sortBy=createdAt&sortOrder=desc`,
   );
   return page.rows.map(toReview);
+}
+
+export async function getRestaurantReviews(restaurantSlug: string, limit: number): Promise<PublicReview[]> {
+  const page = await apiRequest<Paginated<PublicReview>>(`/public/restaurants/${encodeURIComponent(restaurantSlug)}/reviews?limit=${limit}`);
+  return page.rows.map(({ id, dishId, dishName, overall, wouldOrderAgain, comment, tags, createdAt }) => ({ id, dishId, dishName, overall, wouldOrderAgain, comment, tags, createdAt }));
 }
 
 export async function submitReviews(orderId: string, sessionToken: string, drafts: ReviewDraft[]): Promise<Order> {
@@ -854,6 +923,7 @@ export async function createOrder({
         note: line.note,
         variantId: line.variantId ?? undefined,
         addOnIds: line.addOnIds,
+        comboChoices: line.comboChoices,
       })),
       deliveryAddress: deliveryAddress || undefined,
       deliveryLatitude: deliveryLocation?.lat,

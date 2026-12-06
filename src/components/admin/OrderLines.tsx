@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { comboSummary } from '../../domain/combo';
 import { advanceOrderItem, fetchBilledItems, removeOrderItem, undoOrderItemStart } from '../../api/staff';
 import {
   ITEM_ADVANCE_LABEL,
@@ -185,6 +186,9 @@ export function ItemRow({
           <span className={cx('block text-[14.5px] font-semibold leading-snug', cancelled && 'line-through')}>
             {item.dishNameSnapshot}
           </span>
+          {item.comboSnapshot?.length ? (
+            <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-3">{comboSummary(item.comboSnapshot)}</span>
+          ) : null}
           {item.variantNameSnapshot && (
             <span className="mt-0.5 block text-[12.5px] leading-snug text-ink-2">{item.variantNameSnapshot}</span>
           )}

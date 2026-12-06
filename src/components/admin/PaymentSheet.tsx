@@ -1,4 +1,5 @@
 import { AnimatedMoney } from './AnimatedMoney';
+import { comboSuffix } from '../../domain/combo';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { isTableOpen } from '../../api/admin';
@@ -387,6 +388,7 @@ export function PaymentSheet({
           item.dishNameSnapshot,
           item.variantNameSnapshot ? ` · ${item.variantNameSnapshot}` : '',
           item.addOns.length ? ` + ${item.addOns.map((a) => a.nameSnapshot).join(', ')}` : '',
+          comboSuffix(item.comboSnapshot),
         ].join(''),
         notes: item.notes,
         unitPrice: item.unitPrice,
@@ -502,7 +504,7 @@ export function PaymentSheet({
           const left = item.quantity - paid;
           return {
             id: item.id,
-            name: [item.dishNameSnapshot, item.variantNameSnapshot ? ` · ${item.variantNameSnapshot}` : '', item.addOns.length ? ` + ${item.addOns.map((a) => a.nameSnapshot).join(', ')}` : ''].join(''),
+            name: [item.dishNameSnapshot, item.variantNameSnapshot ? ` · ${item.variantNameSnapshot}` : '', item.addOns.length ? ` + ${item.addOns.map((a) => a.nameSnapshot).join(', ')}` : '', comboSuffix(item.comboSnapshot)].join(''),
             unitPrice: item.unitPrice,
             quantity: item.quantity,
             paid,

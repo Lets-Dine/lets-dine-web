@@ -123,6 +123,7 @@
   --animate-tip-hover: tip-in 260ms var(--ease-spring) 450ms both;
   --animate-menu-in: menu-in 260ms var(--ease-out-quart) both;
   --animate-menu-out: menu-out 160ms var(--ease-out-quart) both;
+  --animate-stamp: stamp 560ms var(--ease-out-quart) 280ms both;
 
   /* Sidebar user menu: grows out of the row it was opened from (bottom-left) and shrinks back into it. */
   @keyframes menu-in {
@@ -132,6 +133,13 @@
   @keyframes menu-out {
     from { opacity: 1; transform: none; }
     to { opacity: 0; transform: translate3d(-8px, 4px, 0) scale(0.97); }
+  }
+
+  /* A rubber stamp pressed onto the page: lands oversize, settles at its crooked angle. */
+  @keyframes stamp {
+    from { opacity: 0; transform: rotate(4deg) scale(1.9); }
+    55% { opacity: 1; transform: rotate(-12deg) scale(0.95); }
+    to { opacity: 1; transform: rotate(-9deg) scale(1); }
   }
 
   /* The cover comes into focus as the page opens — blur is bounded to this one image, once. */
@@ -522,6 +530,12 @@ html[data-page='landing'].lenis-stopped {
   .animate-ink {
     animation: fade-in-only 180ms linear both !important;
     animation-delay: 0ms !important;
+  }
+
+  /* The stamp keeps its crooked angle but skips the thump. */
+  .animate-stamp {
+    animation: none !important;
+    transform: rotate(-9deg);
   }
 
   .animate-sink {

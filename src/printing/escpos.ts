@@ -1,4 +1,5 @@
 import type { KitchenTicket } from '../api/kitchen';
+import { isComboPart } from '../domain/combo';
 import type { ReceiptBody } from '../components/admin/receipt';
 import { formatMoney } from '../domain/money';
 
@@ -91,7 +92,7 @@ function writeTicketLines(s: Slip, ticket: KitchenTicket, cols: number) {
     for (const l of wrap(stop ? `CANCEL ${head}` : head, cols)) s.text(l);
     s.raw(SIZE(0x00), BOLD(false));
     if (line.variantNameSnapshot) for (const l of wrap(`  ${line.variantNameSnapshot}`, cols)) s.text(l);
-    for (const name of line.addOnNames) for (const l of wrap(`  + ${name}`, cols)) s.text(l);
+    for (const name of line.addOnNames) for (const l of wrap(isComboPart(name) ? `  ${name}` : `  + ${name}`, cols)) s.text(l);
     if (line.notes) {
       s.raw(BOLD(true));
       for (const l of wrap(`  >> ${line.notes}`, cols)) s.text(l);

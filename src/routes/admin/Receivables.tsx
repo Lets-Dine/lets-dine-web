@@ -5,8 +5,8 @@ import type { Receivable, ReceivableBucket } from '../../api/receivables';
 import { formatMoney } from '../../domain/money';
 import { useAsync } from '../../state/useAsync';
 import { useToast } from '../../state/ToastContext';
-import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, Loading, PANEL, PageTitle, Select } from '../../components/admin/kit';
-import { CHIP, CHIP_OFF, CHIP_ON, cx } from '../../components/ui';
+import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, Loading, PANEL, PageTitle, Select, Segmented } from '../../components/admin/kit';
+import { cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
 
 const PAGE = 20;
@@ -79,15 +79,13 @@ export function Receivables() {
       </section>
 
       <div className="mb-4 grid animate-rise gap-3 lg:grid-cols-[1fr_auto] lg:items-center [animation-delay:100ms]">
-        <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0" role="group" aria-label="Filter by age">
-          <button type="button" aria-pressed={bucket === null} onClick={() => setBucket(null)} className={cx(CHIP, bucket === null ? CHIP_ON : CHIP_OFF)}>
-            All
-          </button>
-          {BUCKETS.map((b) => (
-            <button key={b.value} type="button" aria-pressed={bucket === b.value} onClick={() => setBucket(b.value)} className={cx(CHIP, 'shrink-0', bucket === b.value ? CHIP_ON : CHIP_OFF)}>
-              {b.label} · <span className="tnum">{money(buckets[b.value].owed)}</span>
-            </button>
-          ))}
+        <div className="min-w-0">
+          <Segmented
+            label="Filter by age"
+            value={bucket ?? 'all'}
+            onChange={(v) => setBucket(v === 'all' ? null : v)}
+            options={[{ value: 'all', label: 'All' }, ...BUCKETS.map((b) => ({ value: b.value, label: `${b.label} · ${money(buckets[b.value].owed)}` }))]}
+          />
         </div>
         <Select value={sortBy} onChange={(v) => setSortBy(v as typeof sortBy)} options={[...SORTS]} aria-label="Sort receivables" />
       </div>
