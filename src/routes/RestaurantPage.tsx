@@ -14,6 +14,7 @@ import { useAsync } from '../state/useAsync';
 import { usePageTitle } from '../state/usePageTitle';
 import { BODY, Band, DISPLAY_LG, DISPLAY_MD, DISPLAY_XL, LEAD, PrimaryCta, RAIL, SecondaryCta, SplitHeading } from './landing/kit';
 import { ReserveForm } from './restaurant/ReserveForm';
+import { YourBooking } from './restaurant/YourBooking';
 import { NotFound } from './NotFound';
 
 const SITE = 'https://feastox.com';
@@ -220,6 +221,7 @@ export function RestaurantPage() {
           <>
             <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurantLd(r, url)).replace(/</g, '\\u003c') }} />
             <Hero r={r} menuPath={menuPath} />
+            {r.reservationsEnabled && <YourBooking slug={slug} timezone={r.timezone} />}
             <QuickActions r={r} url={url} />
             {picks.length > 0 && <OrderOfTheHouse picks={picks} slug={slug} menuPath={menuPath} />}
             {quotes.length > 0 && <Quotes quotes={quotes} />}

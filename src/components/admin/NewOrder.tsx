@@ -112,7 +112,7 @@ export function NewOrderButton({ className }: { className?: string }) {
  * A table with a running visit gets the order added to it; a free one is seated as the order goes
  * in. Placed orders are accepted on the spot and go straight to the kitchen.
  */
-function NewOrderComposer({ onClose }: { onClose: () => void }) {
+export function NewOrderComposer({ onClose }: { onClose: () => void }) {
   const staff = useStaff();
   const push = useToast();
   const { menu, applyOrder, reloadOrders } = useDashboard();

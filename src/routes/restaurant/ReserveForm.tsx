@@ -10,6 +10,7 @@ import { PHONE_LENGTH, phoneError } from '../../domain/phone';
 import { dayOfWall, wallTime, zonedToInstant } from '../../domain/hours';
 import type { DayKey, OpeningRange, WeeklyHours } from '../../domain/types';
 import { BODY, DISPLAY_MD, PrimaryButton } from '../landing/kit';
+import { rememberReservation } from './YourBooking';
 
 const DAY_LABEL: Record<DayKey, string> = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
 const COUNTRY_CODE = '977';
@@ -144,6 +145,7 @@ export function ReserveForm({ slug, timezone, hours }: { slug: string; timezone:
         startsAt: zonedToInstant(when, timezone).toISOString(),
         note: note.trim() || undefined,
       });
+      rememberReservation(slug, created.token);
       setSent({ party: partySize, when, token: created.token });
     } catch (err) {
       setError(err instanceof Error && err.message ? err.message : 'The request did not go through. Try again.');

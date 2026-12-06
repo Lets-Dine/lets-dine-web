@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import type { ComponentType } from 'react';
-import { BRANCHES_ENABLED, adminMenu, adminRestaurant, isSuspension, listQueue, subscribeToQueue, subscribeToTables } from '../../api/staff';
+import { BRANCHES_ENABLED, STAFF_ORDERS_ENABLED, adminMenu, adminRestaurant, isSuspension, listQueue, subscribeToQueue, subscribeToTables } from '../../api/staff';
 import { IS_LIVE_API } from '../../api/http';
 import { ROLE_LABEL } from '../../domain/permissions';
 import type { Permission } from '../../domain/permissions';
@@ -18,6 +18,8 @@ import { FEEDBACK_ENABLED } from '../../api/feedback';
 import { UserMenu } from '../../components/admin/UserMenu';
 import { FeedbackDialog }from '../../components/admin/FeedbackDialog';
 import { Loading } from '../../components/admin/kit';
+import { Sheet } from '../../components/admin/Sheet';
+import { NewOrderComposer } from '../../components/admin/NewOrder';
 import { ApprovalHost } from '../../components/admin/ApprovalHost';
 import { PrintAgent } from '../../components/admin/PrintAgent';
 import { KitchenWatch } from '../../components/admin/KitchenWatch';
@@ -25,8 +27,9 @@ import { ServiceRequests } from '../../components/admin/ServiceRequests';
 import { RestaurantCard } from '../../components/admin/RestaurantCard';
 import { LockedScreen, PlanChip, SubscriptionBanner } from '../../components/admin/SubscriptionBits';
 import { DISPLAY, GLASS, cx } from '../../components/ui';
-import { Alert, Bike, Box, Building, Cash, CalendarDays, ChevronRight, Contact, Eye, Folder, Grid, Handshake, History, Layers, MapPin, Megaphone, Plate, Qr, Receipt, Sliders, Sparkle, Table, Ticket, TrendUp, Users } from '../../components/icons';
+import { Alert, Bike, Box, Building, Cash, CalendarDays, ChevronRight, Contact, Eye, Folder, Grid, Handshake, History, Layers, MapPin, Megaphone, Plate, Plus, Qr, Receipt, Sliders, Sparkle, Table, Ticket, TrendUp, Users } from '../../components/icons';
 import { playNewOrderSound } from '../../platform/sound';
+import { haptic } from '../../platform/haptics';
 
 /**
  * The dashboard frame. Navigation is filtered by role rather than disabled by
@@ -357,6 +360,8 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
     else groups.push([item.group, [item]]);
   }
   const attention = needsAttention(subscription.notice);
+  const [newOrderOpen, setNewOrderOpen] = useState(false);
+  const canOrder = STAFF_ORDERS_ENABLED && allows('orders:advance') && !locked && Boolean(dashboard);
   const activeGroup = groups.find(([group, links]) => group && links.some((item) => location.pathname.startsWith(item.to)))?.[0] ?? null;
   const openGroup = pickedGroup === undefined ? activeGroup : pickedGroup;
 
@@ -449,14 +454,9 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
                 </button>
               </div>
             </div>
-            <nav className="flex gap-1 overflow-x-auto no-scrollbar px-3 pb-2">
-              {items.map((item) => (
-                <TabLink key={item.to} item={item} badge={item.to === '/admin/orders' ? waiting : 0} dot={item.to === '/admin/plan' && attention} />
-              ))}
-            </nav>
           </header>
 
-          <main className="mx-auto w-full px-5 py-6 sm:px-8 lg:max-w-[80%] lg:px-12 lg:py-9">
+          <main className="mx-auto w-full px-5 pb-[calc(6rem+var(--safe-b))] pt-6 sm:px-8 lg:max-w-[80%] lg:px-12 lg:py-9">
             {!locked && !onPlanPage && subscription.notice && <SubscriptionBanner notice={subscription.notice} onDismiss={subscription.dismissNotice} />}
             {locked ? (
               canManagePlan ? (
@@ -485,6 +485,12 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
           </main>
         </div>
       </div>
+      <BottomDock items={items} groups={groups} waiting={waiting} attention={attention} onNewOrder={canOrder ? () => setNewOrderOpen(true) : undefined} />
+      {newOrderOpen && dashboard && (
+        <DashboardContext.Provider value={dashboard}>
+          <NewOrderComposer onClose={() => setNewOrderOpen(false)} />
+        </DashboardContext.Provider>
+      )}
       <ApprovalHost />
       {feedbackOpen && <FeedbackDialog onClose={() => setFeedbackOpen(false)} />}
       {!locked && <SetupGuide />}
@@ -554,26 +560,85 @@ function SideLink({ item, badge, sub = false }: { item: NavItem; badge: number; 
   );
 }
 
-function TabLink({ item, badge, dot = false }: { item: NavItem; badge: number; dot?: boolean }) {
+/** The places staff spend the shift; everything else lives behind More. */
+const DOCK_PATHS = ['/admin', '/admin/orders', '/admin/menu'];
+
+/** Phone and tablet navigation: a bottom dock in thumb reach, with the full list in a sheet. */
+function BottomDock({ items, groups, waiting, attention, onNewOrder }: { items: NavItem[]; groups: [string, NavItem[]][]; waiting: number; attention: boolean; onNewOrder?: () => void }) {
+  const { pathname } = useLocation();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const dock = DOCK_PATHS.flatMap((to) => items.find((item) => item.to === to) ?? []);
+  const inDock = dock.some((item) => (item.end ? pathname === item.to : pathname.startsWith(item.to)));
+  // Popped out of the dock so the one thing a till does all day is the biggest target on screen.
+  const newOrder = onNewOrder && (
+    <div key="new" className="flex flex-1 justify-center">
+      <button
+        type="button"
+        onClick={() => {
+          haptic.tick();
+          onNewOrder();
+        }}
+        aria-label="New order"
+        className="-mt-5 grid size-14 place-items-center rounded-full bg-flame text-white shadow-deep ring-4 ring-bg transition-transform active:scale-90"
+      >
+        <Plus size={26} />
+      </button>
+    </div>
+  );
+  const tab = 'relative flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold transition-colors active:scale-95';
   return (
-    <NavLink
-      to={item.to}
-      end={item.end}
-      className={({ isActive }) =>
-        cx(
-          'inline-flex h-8.5 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13.5px] font-semibold transition-move active:scale-95',
-          isActive ? 'bg-flame text-white' : 'bg-surface-2 text-ink-2 ring-1 ring-hairline ring-inset',
-        )
-      }
-    >
-      <item.icon size={15} />
-      {item.label}
-      {badge > 0 && (
-        <span className="grid h-4.5 min-w-4.5 place-items-center rounded-full bg-bg/35 px-1 text-[10px] font-bold tnum">
-          {badge}
-        </span>
+    <>
+      <nav aria-label="Main" className={cx('fixed inset-x-0 bottom-0 z-40 flex border-t border-hairline px-2 pb-(--safe-b) lg:hidden', GLASS)}>
+        {dock.flatMap((item, i) => [
+          i === Math.min(2, dock.length - 1) && onNewOrder ? newOrder : null,
+          (
+          <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => cx(tab, isActive ? 'text-flame-3' : 'text-ink-3')}>
+            <item.icon size={22} />
+            {item.label}
+            {item.to === '/admin/orders' && waiting > 0 && (
+              <span className="absolute left-1/2 top-1 ml-2 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-flame px-1 text-[10px] font-bold text-white tnum">{waiting}</span>
+            )}
+          </NavLink>
+        )])}
+        <button type="button" onClick={() => setMoreOpen(true)} aria-haspopup="dialog" className={cx(tab, !inDock ? 'text-flame-3' : 'text-ink-3')}>
+          <Grid size={22} />
+          More
+          {attention && <span className="absolute left-1/2 top-2 ml-2 size-2 rounded-full bg-gold" role="img" aria-label="Needs attention" />}
+        </button>
+      </nav>
+      {moreOpen && (
+        <Sheet label="All sections" holdBack={false} onClose={() => setMoreOpen(false)}>
+          {(close) => (
+            <div className="overflow-y-auto px-5 pb-[max(1.25rem,var(--safe-b))] pt-5">
+              {groups.map(([group, links]) => (
+                <section key={group || 'main'} className="mb-5">
+                  {group && <h2 className="mb-2 text-[12px] font-bold uppercase tracking-[0.1em] text-ink-4">{group}</h2>}
+                  <div className="grid grid-cols-3 gap-2">
+                    {links.map((item) => (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        end={item.end}
+                        onClick={close}
+                        className={({ isActive }) =>
+                          cx(
+                            'relative flex flex-col items-center gap-1.5 rounded-2xl px-1 py-3 text-center text-[12px] font-semibold leading-tight transition-move active:scale-95',
+                            isActive ? 'bg-flame text-white' : 'bg-surface-2 text-ink-2 ring-1 ring-hairline ring-inset',
+                          )
+                        }
+                      >
+                        <item.icon size={22} />
+                        {item.label}
+                        {item.to === '/admin/plan' && attention && <span className="absolute right-2 top-2 size-2 rounded-full bg-gold" role="img" aria-label="Needs attention" />}
+                      </NavLink>
+                    ))}
+                  </div>
+                </section>
+              ))}
+            </div>
+          )}
+        </Sheet>
       )}
-      {dot && <span className="size-2 rounded-full bg-gold ring-2 ring-bg" role="img" aria-label="Needs attention" />}
-    </NavLink>
+    </>
   );
 }

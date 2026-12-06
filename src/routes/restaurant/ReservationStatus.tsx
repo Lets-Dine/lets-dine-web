@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { cancelReservationByToken, getReservationByToken } from '../../api/diner';
 import { ApiError } from '../../api/store';
+import { Phone } from '../../components/icons';
 import { cx } from '../../components/ui';
 import type { ReservationStatus as Status } from '../../domain/types';
 import { useAsync } from '../../state/useAsync';
@@ -11,6 +12,7 @@ import { LandingNav } from '../landing/Nav';
 import { BODY, DISPLAY_LG, LEAD, RAIL } from '../landing/kit';
 import { NotFound } from '../NotFound';
 import { useLandingChrome } from '../RestaurantPage';
+import { STATUS_STYLE, StatusChip } from './YourBooking';
 
 /** A pending or confirmed request can still change, so the page keeps checking on it. */
 const POLL_MS = 30_000;
@@ -40,6 +42,12 @@ const DETAIL: Record<Status, string> = {
 };
 
 const ACTION = 'inline-flex h-11 items-center gap-2 rounded-full bg-surface px-5 text-[14.5px] font-semibold text-ink ring-1 ring-hairline-strong ring-inset transition-move hover:bg-surface-2 active:scale-[0.97] disabled:opacity-60';
+
+/** Contact is the safe, expected move: the brand's solid action. */
+const CALL = 'inline-flex h-11 items-center gap-2 rounded-full bg-flame px-5 text-[14.5px] font-semibold text-white shadow-flame transition-move hover:shadow-flame-lg active:scale-[0.97]';
+/** Cancelling is destructive: quiet until asked, red, and never the brand colour. */
+const CANCEL = 'inline-flex h-11 items-center rounded-full bg-transparent px-5 text-[14.5px] font-semibold text-berry-ink ring-1 ring-berry/50 ring-inset transition-move hover:bg-berry/12 active:scale-[0.97] disabled:opacity-60';
+const CANCEL_CONFIRM = 'inline-flex h-11 items-center rounded-full bg-berry px-5 text-[14.5px] font-semibold text-white transition-move hover:brightness-110 active:scale-[0.97] disabled:opacity-60';
 
 /** Day, date and time in the restaurant's own timezone, the way the guest was told them. */
 function whenText(iso: string, timezone: string) {
@@ -144,9 +152,10 @@ export function ReservationPage() {
                 </p>
               )}
               <h1 className={cx(DISPLAY_LG, 'text-ink')}>{HEADING[r.status]}</h1>
-              <p className={cx(LEAD, 'mt-5')} role="status">
-                {DETAIL[r.status]}
-              </p>
+              <div className={cx('mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl px-5 py-4 ring-1', STATUS_STYLE[r.status].tint)} role="status">
+                <StatusChip status={r.status} />
+                <p className="text-[16px] text-ink-2">{DETAIL[r.status]}</p>
+              </div>
 
               <dl className="mt-10 divide-y divide-hairline border-y border-hairline">
                 <div className="grid grid-cols-[8rem_1fr] gap-4 py-4 text-[15px]">
@@ -177,19 +186,20 @@ export function ReservationPage() {
 
               <div className="mt-8 flex flex-wrap items-center gap-3">
                 {r.restaurant.phone && (
-                  <a href={`tel:${r.restaurant.phone.replace(/[^\d+]/g, '')}`} className={ACTION}>
+                  <a href={`tel:${r.restaurant.phone.replace(/[^\d+]/g, '')}`} className={CALL}>
+                    <Phone size={16} />
                     Call {r.restaurant.name}
                   </a>
                 )}
                 {canCancel && !asking && (
-                  <button type="button" onClick={() => setAsking(true)} className={ACTION}>
+                  <button type="button" onClick={() => setAsking(true)} className={CANCEL}>
                     Cancel booking
                   </button>
                 )}
                 {canCancel && asking && (
                   <div role="group" aria-label="Confirm cancel" className="flex flex-wrap items-center gap-3 text-[15px]">
                     <span className="text-ink-2">Cancel this booking?</span>
-                    <button type="button" onClick={cancel} disabled={busy} className={cx(ACTION, 'bg-berry/14 text-berry ring-berry/30')}>
+                    <button type="button" onClick={cancel} disabled={busy} className={CANCEL_CONFIRM}>
                       {busy ? 'Cancelling…' : 'Yes, cancel'}
                     </button>
                     <button type="button" onClick={() => setAsking(false)} disabled={busy} className={ACTION}>

@@ -6,8 +6,9 @@ import { useEffect } from 'react';
  * a half-filled form. Closing drops that entry again. The copied state keeps the router's
  * own bookkeeping intact.
  */
-export function useDiscardBack() {
+export function useDiscardBack(enabled = true) {
   useEffect(() => {
+    if (!enabled) return;
     const hold = () => window.history.pushState(window.history.state, '');
     hold();
     window.addEventListener('popstate', hold);
@@ -15,5 +16,5 @@ export function useDiscardBack() {
       window.removeEventListener('popstate', hold);
       window.history.back();
     };
-  }, []);
+  }, [enabled]);
 }

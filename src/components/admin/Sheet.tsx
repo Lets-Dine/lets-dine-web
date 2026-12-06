@@ -14,9 +14,9 @@ export const FOOT_PRIMARY = cx(ADMIN_PRIMARY, 'h-11 flex-1 text-[15px]');
  * screens, and leaves the same way. Every way of closing (button, backdrop, Esc) goes through `close`,
  * which plays the exit before the dialog shuts. Same frame as the stock sheets on `admin/Inventory`.
  */
-export function Sheet({ label, onClose, wide, children }: { label: string; onClose: () => void; wide?: boolean; children: (close: () => void) => ReactNode }) {
+export function Sheet({ label, onClose, wide, holdBack = true, children }: { label: string; onClose: () => void; wide?: boolean; /** False for a sheet that navigates away: the held history entry would be popped back over the new page. */ holdBack?: boolean; children: (close: () => void) => ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
-  useDiscardBack();
+  useDiscardBack(holdBack);
   useEffect(() => {
     const el = ref.current;
     if (el && !el.open) el.showModal();
