@@ -40,7 +40,7 @@ export interface AnalyticsReport {
     cancelled: { current: number; previous: number; tickets: number };
     dishesServed: number;
   };
-  /** The trailing 30 restaurant-local days, oldest first, today last. `date` is "2026-01-14". */
+  /** Every restaurant-local day of the window, oldest first. `date` is "2026-01-14". */
   dailyRevenue: { date: string; revenue: Minor }[];
   /** `[weekday 0 = Monday .. 6][hour 0..23]` */
   weekdayHours: number[][];
@@ -96,6 +96,17 @@ function customWindow({ from, to }: DateRange): Window {
   return { from: start, to: end - 1, prevFrom: start - (end - start), prevTo: start - 1 };
 }
 
+/** Calendar days from `from` through `to`, both included. */
+function localDayCount(from: number, to: number): number {
+  const day = new Date(from);
+  day.setHours(0, 0, 0, 0);
+  const last = new Date(to);
+  last.setHours(0, 0, 0, 0);
+  let days = 0;
+  for (; day.getTime() <= last.getTime(); day.setDate(day.getDate() + 1)) days++;
+  return days;
+}
+
 /** Demo mode only: the same report, summed in the browser from the local store. */
 export function buildReportFromOrders(
   orders: Order[],
@@ -139,7 +150,7 @@ export function buildReportFromOrders(
       cancelled: { current: current.cancelled, previous: previous.cancelled, tickets: current.orders + current.cancelled },
       dishesServed: current.covers,
     },
-    dailyRevenue: dailySeries(orders, 30, now).map((p) => ({ date: localDate(p.day), revenue: p.revenue })),
+    dailyRevenue: dailySeries(orders, localDayCount(from, to), to).map((p) => ({ date: localDate(p.day), revenue: p.revenue })),
     weekdayHours: hours,
     categories: categoryMix(orders, dishes, categories, from, to),
     orderTypes: orderTypeTotals(orders, from, to),

@@ -1740,7 +1740,8 @@ export async function fetchRevenueTrend(period: TrendPeriod, branchId?: string):
 /** Everything the Analytics page shows, summed in the database — no orders cross the wire. */
 export async function fetchAnalyticsReport(period: Period, branchId?: string, range?: DateRange): Promise<AnalyticsReport> {
   const custom = range ? `&from=${range.from}&to=${range.to}` : '';
-  return apiRequest<AnalyticsReport>(`/restaurant/analytics/report?period=${period}${custom}${branchParam(branchId)}`, {
+  // trend=range: the daily revenue chart covers the same window as the figures above it.
+  return apiRequest<AnalyticsReport>(`/restaurant/analytics/report?period=${period}${custom}&trend=range${branchParam(branchId)}`, {
     headers: authHeaders(),
   });
 }

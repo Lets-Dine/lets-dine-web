@@ -418,7 +418,7 @@ function Verdict({ label, previous, currency, summary, dailyRevenue }: { label: 
         </div>
 
         <div className="border-t border-hairline bg-flame-dim/40 p-5 sm:p-7 lg:border-l lg:border-t-0">
-          <TrendLine series={dailyRevenue} currency={currency} />
+          <TrendLine series={dailyRevenue} currency={currency} label={label} />
         </div>
       </div>
     </section>
@@ -501,8 +501,8 @@ function Readout({ title, value, align }: { title: string; value: string; align:
   );
 }
 
-/** A line, not bars: thirty days is a shape to read, and today's end point is the one thing that is marked. */
-function TrendLine({ series, currency }: { series: DaySeries; currency: string }) {
+/** A line, not bars: the window's days are a shape to read, and its last day is the one thing that is marked. */
+function TrendLine({ series, currency, label }: { series: DaySeries; currency: string; label: string }) {
   const W = 600;
   const H = 150;
   const n = series.length;
@@ -514,17 +514,18 @@ function TrendLine({ series, currency }: { series: DaySeries; currency: string }
   const total = series.reduce((sum, p) => sum + p.revenue, 0);
   const last = series[n - 1];
   const { active, handlers, container } = useReadout();
+  if (n < 2) return <p className="py-6 text-[13.5px] text-ink-3">Pick a period of two days or more to see a trend.</p>;
 
   return (
     <div {...container}>
       <div className="mb-4 flex items-baseline justify-between gap-3">
-        <p className="text-[13px] font-semibold text-ink-3">Last 30 days</p>
+        <p className="text-[13px] font-semibold text-ink-3">Revenue trend · {label}</p>
         <p className="text-[13px] text-ink-3 tnum">{formatMoney(total, currency)} in total</p>
       </div>
       <div
         className="relative mr-1.5 h-40"
         role="group"
-        aria-label={`Daily revenue for the last thirty days, ${formatMoney(total, currency)} in total, ${highest > 0 ? `, peaking at ${formatMoney(highest, currency)}` : ''}`}
+        aria-label={`Daily revenue for ${label}, ${formatMoney(total, currency)} in total${highest > 0 ? `, peaking at ${formatMoney(highest, currency)}` : ''}`}
       >
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden>
           <defs>

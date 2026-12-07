@@ -65,11 +65,12 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   const body: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {
-    if (response.status === 401 && typeof window !== 'undefined') {
+    const error = (body as ErrorEnvelope | null)?.error;
+    // A wrong PIN is a 401 too, but the session is fine: only a dead token should sign the user out.
+    if (response.status === 401 && error?.key !== 'AUTH_WRONG_CURRENT_PIN' && typeof window !== 'undefined') {
       window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
     }
 
-    const error = (body as ErrorEnvelope | null)?.error;
     throw new ApiError(
       response.status,
       error?.message ?? 'Something went wrong. Please try again.',

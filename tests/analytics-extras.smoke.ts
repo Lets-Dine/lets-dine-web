@@ -57,7 +57,8 @@ assert.equal(built.summary.orders.current, 1); // the cancelled order is not an 
 assert.equal(built.summary.cancelled.current, 1);
 assert.equal(built.summary.cancelled.tickets, 2);
 assert.equal(built.weekdayHours[0][12], 1);
-assert.equal(built.dailyRevenue.length, 30);
+assert.equal(built.dailyRevenue.length, 10); // month to date: 1st to the 10th
+assert.equal(built.dailyRevenue.at(-1)?.date, '2026-03-10');
 assert.deepEqual(built.dishes.mostOrdered.map((d) => d.dishId), ['d1', 'd2']);
 assert.deepEqual(built.tables.map((t) => [t.name, t.averageMinutes]), [['T1', 40]]);
 console.log('analytics extras: ok');
