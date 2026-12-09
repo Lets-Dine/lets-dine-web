@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import type { Dish, Menu } from '../../domain/types';
 import { formatMoney } from '../../domain/money';
 import { haptic } from '../../platform/haptics';
-import { QuantityStepper } from '../Bits';
+import { DishImage, QuantityStepper } from '../Bits';
 import { Check, Search, X } from '../icons';
 import { CHIP, CHIP_OFF, CHIP_ON, cx } from '../ui';
 import { orderableOptions } from './DishOptionsDialog';
@@ -125,7 +125,6 @@ export function DishMenu({
 }) {
   const [query, setQuery] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  const currency = menu.restaurant.currency;
 
   const orderable = useMemo(() => menu.dishes.filter((d) => !d.isArchived && d.isAvailable), [menu.dishes]);
   const categories = useMemo(() => menu.categories.filter((c) => orderable.some((d) => d.categoryId === c.id)), [menu.categories, orderable]);

@@ -69,8 +69,6 @@ export function PosGrid({
   /** Held by the terminal: its arrow keys read the real column count off this element. */
   listRef: RefObject<HTMLUListElement | null>;
 }) {
-  const currency = menu.restaurant.currency;
-
   // Arrowing off the bottom of the viewport has to bring the tile with it, or the cursor is a rumour.
   useEffect(() => {
     if (cursor < 0) return;
