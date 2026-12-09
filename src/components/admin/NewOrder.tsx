@@ -60,7 +60,7 @@ const tableMark = (name: string) =>
  * hides where staff can't place one (the offline demo, or a role without `orders:advance`).
  * N opens it from anywhere on the page.
  */
-export function NewOrderButton({ className }: { className?: string }) {
+export function NewOrderButton({ className, primary = false }: { className?: string; primary?: boolean }) {
   const { allows } = useAuth();
   const [open, setOpen] = useState(false);
   const enabled = STAFF_ORDERS_ENABLED && allows('orders:advance');
@@ -88,13 +88,21 @@ export function NewOrderButton({ className }: { className?: string }) {
         }}
         aria-keyshortcuts="N"
         className={cx(
-          'inline-flex h-12 items-center gap-2 rounded-full bg-surface-2 pl-5 pr-4 text-[15px] font-semibold text-ink ring-1 ring-hairline ring-inset transition-[scale,box-shadow] duration-200 hover:ring-hairline-strong active:scale-95',
+          'inline-flex h-12 items-center gap-2 rounded-full pl-5 pr-4 text-[15px] font-semibold transition-[scale,box-shadow,filter] duration-200 active:scale-95',
+          primary
+            ? 'bg-flame text-white shadow-flame hover:brightness-105'
+            : 'bg-surface-2 text-ink ring-1 ring-hairline ring-inset hover:ring-hairline-strong',
           className,
         )}
       >
         <Plus size={16} />
         New order
-        <kbd className="ml-1 hidden h-6 min-w-6 place-items-center rounded-md bg-surface px-1.5 font-sans text-[11.5px] font-semibold text-ink-4 ring-1 ring-hairline ring-inset sm:grid">
+        <kbd
+          className={cx(
+            'ml-1 hidden h-6 min-w-6 place-items-center rounded-md px-1.5 font-sans text-[11.5px] font-semibold sm:grid',
+            primary ? 'bg-white/20 text-white' : 'bg-surface text-ink-4 ring-1 ring-hairline ring-inset',
+          )}
+        >
           N
         </kbd>
       </button>

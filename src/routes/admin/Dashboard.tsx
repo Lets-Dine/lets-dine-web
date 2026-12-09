@@ -40,7 +40,7 @@ const PASS_GRID_SIZE = 9;
 /** How often the ages on screen re-read the clock. */
 const TICK_MS = 15_000;
 
-type Lane = 'all' | 'focus' | 'new' | 'kitchen' | 'ready';
+type Lane = 'all' | 'focus' | 'new' | 'kitchen' | 'ready' | 'unpaid';
 
 /** `statuses: null` means the lane is not about status — see `inLane` below. */
 const LANES: { value: Lane; label: string; statuses: OrderStatus[] | null }[] = [
@@ -50,6 +50,7 @@ const LANES: { value: Lane; label: string; statuses: OrderStatus[] | null }[] = 
   { value: 'kitchen', label: 'In the kitchen', statuses: ['ACCEPTED', 'PREPARING'] },
   // Covers a delivery ticket already dispatched too, or it would fall out of every lane once it leaves READY.
   { value: 'ready', label: 'Ready', statuses: ['READY', 'OUT_FOR_DELIVERY', 'SETTLE'] },
+  { value: 'unpaid', label: 'Awaiting payment', statuses: ['UNPAID'] },
 ];
 
 /**
