@@ -154,7 +154,9 @@ export function Dashboard() {
             ? `${overdue} ticket${overdue === 1 ? '' : 's'} past due on the pass.`
             : waiting.length > 0
               ? `${waiting.length} order${waiting.length === 1 ? '' : 's'} waiting to be accepted.`
-              : 'Nothing is waiting to be accepted right now.'
+              : working.length > 0
+                ? `${working.length} active order${working.length === 1 ? '' : 's'} on the pass.`
+                : 'Nothing is waiting to be accepted right now.'
         }
         action={
           <Link

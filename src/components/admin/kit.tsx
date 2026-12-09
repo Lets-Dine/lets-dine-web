@@ -344,7 +344,7 @@ export function StatusPill({ status, label }: { status: OrderStatus; label: stri
   return (
     <span
       className={cx(
-        'inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-[12px] font-bold uppercase tracking-[0.06em]',
+        'inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-full px-2 text-[10px] font-bold uppercase tracking-wider',
         STATUS_STYLE[status],
       )}
     >
