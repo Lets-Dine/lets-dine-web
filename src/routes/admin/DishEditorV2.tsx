@@ -264,7 +264,7 @@ export function DishEditorV2() {
   const sections = [
     { id: 'basics', label: 'Basics' },
     { id: 'photo', label: 'Photo' },
-    { id: 'options', label: 'Options' },
+    { id: 'variants', label: 'Variants' },
     ...(showOffers ? [{ id: 'offers', label: 'Offers' }] : []),
     { id: 'menu', label: 'On the menu' },
     ...(showKitchen ? [{ id: 'kitchen', label: 'Kitchen' }] : []),
@@ -298,7 +298,9 @@ export function DishEditorV2() {
 
   const rating = useCountUp(Math.round((existing?.stats.avgRating ?? 0) * 100), 1200);
   const orders = useCountUp(existing?.stats.orders30d ?? 0);
-  const shownPrice = useCountUp(variantCount > 0 ? Math.min(...(isNew ? stagedVariants.map((v) => v.price) : liveVariants.map((v) => v.price))) : draft.price, 450);
+  const variantPrices = isNew ? stagedVariants.map((v) => v.price) : liveVariants.map((v) => v.price);
+  const shownPrice = useCountUp(variantCount > 0 ? Math.min(...variantPrices) : draft.price, 450);
+  const shownMaxPrice = useCountUp(variantCount > 0 ? Math.max(...variantPrices) : draft.price, 450);
 
   const addOnIdsChanged = [...addOnIds].sort().join(',') !== [...(existing?.addOnIds ?? [])].sort().join(',');
   const dirty =
@@ -442,8 +444,8 @@ export function DishEditorV2() {
               </span>
             )}
             <span className="tnum text-ink-2">
-              {variantCount > 0 && 'from '}
               {formatMoney(shownPrice, currency)}
+              {variantCount > 0 && shownMaxPrice !== shownPrice && `–${formatMoney(shownMaxPrice, currency, { symbol: false })}`}
             </span>
             {rated && <span className="tnum">{(rating / 100).toFixed(1)} ★</span>}
           </p>
@@ -625,13 +627,13 @@ export function DishEditorV2() {
 
             {/* ── Options: variants and add-ons ── */}
             <Section
-              id="options"
-              title="Options"
+              id="variants"
+              title="Variants"
               hint={isNew ? 'Optional. Sizes, styles, extras — created together with the dish.' : 'Variants change what a diner pays; add-ons are extras on top.'}
             >
               <div className="grid gap-9">
                 <div>
-                  <h3 className="mb-3 text-[13px] font-semibold text-ink-3">Variants</h3>
+                  <h3 className="mb-3 text-[14px] font-bold text-ink-2">Variants</h3>
                   {variantCount === 0 && (
                     <p className="mb-4 max-w-[52ch] text-[13.5px] leading-relaxed text-ink-3">
                       None yet. Add one if diners should pick between priced options before ordering; otherwise this stays a single-price dish.
@@ -743,7 +745,7 @@ export function DishEditorV2() {
 
                 {availableAddOns.length > 0 && (
                   <div>
-                    <h3 className="mb-3 flex items-baseline gap-2 text-[13px] font-semibold text-ink-3">
+                    <h3 className="mb-3 flex items-baseline gap-2 text-[14px] font-bold text-ink-2">
                       Add-ons
                       <span className="font-normal text-ink-4 tnum">
                         {addOnIds.length} of {availableAddOns.length} attached
@@ -820,6 +822,7 @@ export function DishEditorV2() {
                     Archiving takes {existing.name} off the diner menu but keeps every order that contained it, at the price those diners actually paid.
                   </p>
                   <Confirm
+                    className="text-rose-400"
                     label="Archive this dish"
                     question="Archive it?"
                     confirmLabel="Archive"
@@ -840,11 +843,11 @@ export function DishEditorV2() {
                 <div className="grid gap-8">
                   <RecipePanel dish={existing} menu={menu} />
                   <div>
-                    <h3 className="mb-3 text-[13px] font-semibold text-ink-3">Stock use</h3>
+                    <h3 className="mb-3 text-[13px] font-semibold text-ink-3">Auto Stock use</h3>
                     {planAllowsStockUse ? (
                       <div>
                         <AutoConsumeChoice value={draft.autoConsumeStock ?? null} onChange={(v) => patch('autoConsumeStock', v)} inheritLabel="Branch setting" />
-                        <p className="mt-2 text-[12.5px] leading-relaxed text-ink-3">Saved with the dish. Off means stock is never touched for this dish, whatever the branch or restaurant says.</p>
+                        <p className="mt-2 text-[12.5px] leading-relaxed text-ink-3">On means stock is taken off when this dish is started automatically. Off means stock is never touched for this dish.</p>
                       </div>
                     ) : (
                       <AutoConsumeLockedNote />

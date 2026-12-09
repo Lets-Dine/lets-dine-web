@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { moveDish, setDishArchived, updateDish } from '../../api/staff';
-import { formatMoney } from '../../domain/money';
+import { dishPriceRange, formatMoney } from '../../domain/money';
 import type { Dish, MenuCategory } from '../../domain/types';
 import { useAuth, useStaff } from '../../state/AuthContext';
-import { DishImage } from '../../components/Bits';
+import { DishImage, PriceRange } from '../../components/Bits';
 import {
   ADMIN_PRIMARY,
   Segmented,
@@ -241,12 +241,16 @@ function CategorySection({ category, dishes, currency, editable, pending, delay,
   );
 }
 
-function Stamp({ tone, children }: { tone: 'pick' | 'off'; children: React.ReactNode }) {
+function Stamp({ tone, children }: { tone: 'pick' | 'off' | 'offer'; children: React.ReactNode }) {
   return (
     <span
       className={cx(
         'inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-bold tracking-wide uppercase',
-        tone === 'pick' ? 'border-docket-ink/35 text-docket-ink/85' : 'border-docket-berry/45 text-docket-berry',
+        tone === 'pick'
+          ? 'border-docket-ink/35 text-docket-ink/85'
+          : tone === 'offer'
+            ? 'border-mint/45 bg-mint/10 text-mint-ink'
+            : 'border-docket-berry/45 text-docket-berry',
       )}
     >
       {children}
@@ -318,6 +322,10 @@ function DishRow({
               <Sparkle size={9} /> Pick
             </Stamp>
           )}
+          {((dish.listPrice !== undefined && dish.listPrice > dish.price) ||
+            dish.variants.some((v) => !v.isArchived && v.listPrice !== undefined && v.listPrice > v.price)) && (
+            <Stamp tone="offer">Offer</Stamp>
+          )}
           {off && <Stamp tone="off">Off</Stamp>}
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[12px] text-docket-inksoft">
@@ -334,7 +342,11 @@ function DishRow({
       </div>
       </Lead>
 
-      <span className="font-display shrink-0 text-[17px] font-black tnum">{formatMoney(dish.price, currency)}</span>
+      {dish.variants.some((v) => !v.isArchived) ? (
+        <PriceRange {...dishPriceRange(dish)} currency={currency} className="font-display shrink-0 text-[17px] font-black" />
+      ) : (
+        <span className="font-display shrink-0 text-[17px] font-black tnum">{formatMoney(dish.price, currency)}</span>
+      )}
 
       {editable ? (
         <div className="flex shrink-0 items-center gap-1">

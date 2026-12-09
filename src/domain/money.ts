@@ -15,6 +15,8 @@ export function symbolFor(currency: string): string {
 /** A varianted dish has no single price of its own — lowest to highest across every non-archived variant. */
 export function dishPriceRange(dish: Pick<Dish, 'variants'>): { min: Minor; max: Minor } {
   const prices = dish.variants.filter((v) => !v.isArchived).map((v) => v.price);
+  console.log(dish.variants);
+  console.log(prices);
   return { min: Math.min(...prices), max: Math.max(...prices) };
 }
 

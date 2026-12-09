@@ -131,7 +131,7 @@ function DishHero({
           {hasPhoto && (
             <>
               <DishImage dish={{ imageUrl: draft.imageUrl, name }} className="absolute inset-0 size-full rounded-none" monogram="text-6xl" eager />
-              <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/25" />
+              <span aria-hidden className="absolute inset-0 bg-linear-to-t from-black/80 via-black/10 to-black/25" />
             </>
           )}
           {!hasPhoto && (
@@ -150,7 +150,7 @@ function DishHero({
               <p className={cx(DISPLAY, 'text-[clamp(24px,7vw,30px)] leading-[1.05]')}>{name}</p>
               <p className="mt-2 flex items-baseline justify-between gap-3 tnum">
                 <span className="text-[22px] font-bold">
-                  {fromPrice !== null && <span className="mr-1 text-[12px] font-semibold uppercase tracking-[0.1em] opacity-80">from</span>}
+                  {fromPrice !== null && <span className="mr-1 text-[12px] font-semibold uppercase tracking-widest opacity-80">from</span>}
                   {formatMoney(price, currency)}
                 </span>
                 {rated && <span className="text-[14px] font-semibold opacity-90">{(rating / 100).toFixed(1)} ★</span>}
@@ -794,7 +794,7 @@ export function DishEditor() {
           {existing && INVENTORY_ENABLED && allows('inventory:view') && (
             <>
               <RecipePanel dish={existing} menu={menu} />
-              <Panel title="Stock use" hint="Whether starting this dish takes its recipe off stock">
+              <Panel title="Auto Stock use" hint="Whether starting this dish takes its recipe off stock">
                 {planAllowsStockUse ? (
                   <fieldset disabled={!canEdit} className="disabled:opacity-60">
                     <AutoConsumeChoice value={draft.autoConsumeStock ?? null} onChange={(v) => patch('autoConsumeStock', v)} inheritLabel="Branch setting" />

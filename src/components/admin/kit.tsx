@@ -37,7 +37,7 @@ export const INPUT_BOX =
   'w-full rounded-xl bg-surface-2 px-3.5 py-2.5 text-[14.5px] text-ink outline-none ring-1 ring-hairline ring-inset ' +
   'placeholder:text-ink-4 focus:ring-[1.5px] focus:ring-flame-2/40 transition-[box-shadow] duration-150';
 
-export const LABEL = 'block text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-4';
+export const LABEL = 'block text-[12px] uppercase tracking-[0.08em] text-ink-2 font-bold';
 
 export function Panel({
   title,
