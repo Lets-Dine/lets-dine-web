@@ -6,7 +6,7 @@ import { formatMoney } from '../../domain/money';
 import { STATUS_LABEL, STATUS_ORDER, itemStatusSummary, unpaidTotal } from '../../domain/orderStatus';
 import type { Focus } from '../../domain/orderStatus';
 import type { Order, OrderStatus } from '../../domain/types';
-import { Contact, X } from '../icons';
+import { Contact, RupeeCoin, X } from '../icons';
 import { relativeTime } from '../time';
 import { DISPLAY, cx } from '../ui';
 import { CourierTag } from './delivery';
@@ -225,9 +225,10 @@ export function OrderSheet({
             {payAtTable && (
               <button
                 type="button"
-                className="inline-flex h-11 shrink-0 items-center rounded-full px-5 text-[15px] font-semibold text-flame-3 ring-1 ring-flame-2/40 ring-inset transition-transform active:scale-[0.98]"
+                className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-mint/14 px-5 text-[15px] font-semibold text-mint-ink ring-1 ring-mint/35 ring-inset transition-colors hover:bg-mint/22 active:scale-[0.98]"
                 onClick={() => onPayAtTable(order)}
               >
+                <RupeeCoin size={16} />
                 Pay this order · {formatMoney(unpaidTotal(order, paidQty), order.currency)}
               </button>
             )}

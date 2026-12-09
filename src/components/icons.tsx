@@ -258,8 +258,16 @@ export const History = ({ size = 16, className }: IconProps) => (
 
 export const Cash = ({ size = 16, className }: IconProps) => (
   <svg {...base(size)} className={className}>
-    <rect x="2.5" y="6" width="19" height="12" rx="2.5" />
-    <circle cx="12" cy="12" r="2.4" />
+    <rect x="2" y="6" width="20" height="12" rx="2.5" />
+    <circle cx="12" cy="12" r="2.6" />
+    <path d="M6 9.5a2 2 0 0 1-2 2M18 9.5a2 2 0 0 0 2 2M6 14.5a2 2 0 0 0-2-2M18 14.5a2 2 0 0 1 2-2" />
+  </svg>
+);
+
+export const RupeeCoin = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="M9 8h6M9 11h6M9 8c2.2 0 3.5 1 3.5 2.5S11.2 13 9 13l4.5 4" />
   </svg>
 );
 

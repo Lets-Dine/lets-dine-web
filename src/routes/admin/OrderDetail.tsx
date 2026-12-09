@@ -4,7 +4,7 @@ import { fetchOrder, listPayments, reprintKitchenTickets } from '../../api/staff
 import { formatMoney } from '../../domain/money';
 import { STATUS_LABEL, billableItems, focusMap, itemStatusSummary, unpaidTotal } from '../../domain/orderStatus';
 import type { Order, Payment } from '../../domain/types';
-import { Contact, Printer } from '../../components/icons';
+import { Contact, Printer, RupeeCoin } from '../../components/icons';
 import { MapLink } from '../../components/admin/MapLink';
 import { CourierTag } from '../../components/admin/delivery';
 import { ADMIN_GHOST, Loading, StatusPill } from '../../components/admin/kit';
@@ -224,9 +224,10 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
           {payAtTable && (
             <button
               type="button"
-              className="inline-flex h-11 shrink-0 items-center rounded-full px-5 text-[15px] font-semibold text-flame-3 ring-1 ring-flame-2/40 ring-inset transition-transform active:scale-[0.98]"
+              className="inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-mint/14 px-5 text-[15px] font-semibold text-mint-ink ring-1 ring-mint/35 ring-inset transition-colors hover:bg-mint/22 active:scale-[0.98]"
               onClick={() => setPayingId(order.id)}
             >
+              <RupeeCoin size={16} />
               Pay this order · {formatMoney(unpaidTotal(order, paidQty), order.currency)}
             </button>
           )}

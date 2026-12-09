@@ -33,7 +33,7 @@ import { DishTilePicker, useTicketDraft } from '../../components/admin/DishTileP
 import { useCountUp } from '../../components/admin/profile';
 import { formatMoney } from '../../domain/money';
 import { ADMIN_GHOST, ADMIN_PRIMARY, ADMIN_TINY, Confirm, Empty, Loading, Select, StatusPill, useCommand } from '../../components/admin/kit';
-import { Check, ChevronLeft, Plus, Receipt, X } from '../../components/icons';
+import { Check, ChevronLeft, Plus, Receipt, RupeeCoin, X } from '../../components/icons';
 import { QuantityStepper, SessionCode } from '../../components/Bits';
 import { DISPLAY, cx } from '../../components/ui';
 import { haptic } from '../../platform/haptics';
@@ -399,12 +399,13 @@ export function TableDetailV2() {
                               <button
                                 type="button"
                                 disabled={busy}
-                                className={cx(ADMIN_TINY, 'px-2.5 text-flame-3 ring-1 ring-flame-2/40 ring-inset')}
+                                className={cx(ADMIN_TINY, 'gap-1.5 bg-mint/14 px-3 text-mint-ink ring-1 ring-mint/35 ring-inset hover:bg-mint/22')}
                                 onClick={() => {
                                   setPayOrderId(order.id);
                                   setBilling(true);
                                 }}
                               >
+                                <RupeeCoin size={15} />
                                 Pay this order
                               </button>
                             )}

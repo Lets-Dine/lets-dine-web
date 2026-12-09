@@ -9,22 +9,22 @@ import { ADVANCE_LABEL, DELIVERY_ADVANCE_LABEL, ITEM_ADVANCE_LABEL, canCancelOrd
 import type { ItemStatus, Order, OrderItem, OrderStatus } from '../../domain/types';
 import { useAuth, useStaff } from '../../state/AuthContext';
 import { cx } from '../ui';
-import { Receipt } from '../icons';
+import { RupeeCoin } from '../icons';
 import { DispatchSheet, HandoverSheet, SettleOrderSheet } from './delivery';
 import { Confirm, useCommand } from './kit';
 import { BULK_DONE, nextBulkStage } from './OrderLines';
 
 /** The status colour of an order's one next move, so the button is the colour of where the order is heading. */
 export const ACCENT_BUTTON: Record<OrderStatus, string> = {
-  PENDING: 'bg-flame-3',
-  ACCEPTED: 'bg-gold',
-  PREPARING: 'bg-pass',
-  READY: 'bg-mint',
-  OUT_FOR_DELIVERY: 'bg-mint',
-  SETTLE: 'bg-flame-2',
-  UNPAID: 'bg-flame-2',
-  COMPLETED: 'bg-ink-4',
-  CANCELLED: 'bg-berry',
+  PENDING: 'bg-flame-2/14 text-flame-1 ring-1 ring-flame-2/35 ring-inset hover:bg-flame-2/22',
+  ACCEPTED: 'bg-gold/14 text-gold-ink ring-1 ring-gold/35 ring-inset hover:bg-gold/22',
+  PREPARING: 'bg-pass/14 text-pass-ink ring-1 ring-pass/35 ring-inset hover:bg-pass/22',
+  READY: 'bg-mint/14 text-mint-ink ring-1 ring-mint/35 ring-inset hover:bg-mint/22',
+  OUT_FOR_DELIVERY: 'bg-mint/14 text-mint-ink ring-1 ring-mint/35 ring-inset hover:bg-mint/22',
+  SETTLE: 'bg-flame-2/14 text-flame-1 ring-1 ring-flame-2/35 ring-inset hover:bg-flame-2/22',
+  UNPAID: 'bg-mint/14 text-mint-ink ring-1 ring-mint/35 ring-inset hover:bg-mint/22',
+  COMPLETED: 'bg-ink-4/14 text-ink-3 ring-1 ring-ink-4/35 ring-inset hover:bg-ink-4/22',
+  CANCELLED: 'bg-berry/14 text-berry-ink ring-1 ring-berry/35 ring-inset hover:bg-berry/22',
 };
 
 /**
@@ -97,7 +97,7 @@ export function useOrderMoves(
       if (!ok) onResync();
     });
 
-  const button = cx(moveClass, 'justify-center text-white', ACCENT_BUTTON[order.status]);
+  const button = cx(moveClass, 'justify-center', ACCENT_BUTTON[order.status]);
   const busy = pending !== null;
 
   const move: ReactNode =
@@ -138,8 +138,13 @@ export function useOrderMoves(
         {DELIVERY_ADVANCE_LABEL.SETTLE} · {formatMoney(order.total, order.currency)}
       </button>
     ) : order.status === 'UNPAID' && onTakePayment && live ? (
-      <button type="button" disabled={busy} className={cx(button, 'gap-1.5')} onClick={() => onTakePayment(order)}>
-        <Receipt size={13} /> {order.tableId ? 'Pay this order' : 'Take payment'} · {formatMoney(paid ? unpaidTotal(order, paid) : order.total, order.currency)}
+      <button
+        type="button"
+        disabled={busy}
+        className={cx(moveClass, 'justify-center gap-1.5 bg-mint/14 text-mint-ink ring-1 ring-mint/35 ring-inset hover:bg-mint/22')}
+        onClick={() => onTakePayment(order)}
+      >
+        <RupeeCoin size={16} /> {order.tableId ? 'Pay this order' : 'Take payment'} · {formatMoney(paid ? unpaidTotal(order, paid) : order.total, order.currency)}
       </button>
     ) : null;
 
@@ -150,10 +155,10 @@ export function useOrderMoves(
         disabled={busy}
         title={order.tableId ? 'Pay this order' : 'Take payment'}
         aria-label={order.tableId ? 'Pay this order' : 'Take payment'}
-        className={cx(moveClass, 'flex-none gap-1.5 bg-flame-2/14 px-3 text-flame-1 ring-1 ring-flame-2/35 ring-inset hover:bg-flame-2/22')}
+        className={cx(moveClass, 'flex-none gap-1.5 bg-mint/14 px-3 text-mint-ink ring-1 ring-mint/35 ring-inset hover:bg-mint/22')}
         onClick={() => onTakePayment(order)}
       >
-        <Receipt size={14} />
+        <RupeeCoin size={16} />
         <span>Pay</span>
       </button>
     ) : null;
