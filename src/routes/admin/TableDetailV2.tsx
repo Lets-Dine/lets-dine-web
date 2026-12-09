@@ -429,6 +429,7 @@ export function TableDetailV2() {
                             <ItemRow key={item.id} order={order} item={item}
                               now={now}
                               canEdit={isTableOpen(order.status) && canOrder}
+                              paid={billedQty.get(item.id)}
                               onApply={() => {
                                 visit.reload();
                                 billed.reload();

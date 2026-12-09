@@ -69,17 +69,13 @@ export const BULK_DONE: Partial<Record<ItemStatus, string>> = {
   READY: 'served',
 };
 
-/**
- * The ticket-level shortcut: the earliest stage holding more than one dish. A
- * table's four starters going on together is one press, not four — while a
- * stage with a single dish in it already has its button on the row.
- */
+/** The ticket-level shortcut: the earliest stage holding at least one dish. */
 export function nextBulkStage(order: Order): { stage: ItemStatus; items: OrderItem[] } | null {
   const live = billableItems(order.items);
   // Delivery has no READY → SERVED move to bulk — the driver takes every plated
   // line at once when the order itself is marked delivered (see `nextItemStatus`).
   const stages: ItemStatus[] = order.orderType === 'DELIVERY' ? ['PENDING', 'PREPARING'] : ['PENDING', 'PREPARING', 'READY'];
-  return stages.map((stage) => ({ stage, items: live.filter((i) => i.status === stage) })).find((group) => group.items.length > 1) ?? null;
+  return stages.map((stage) => ({ stage, items: live.filter((i) => i.status === stage) })).find((group) => group.items.length > 0) ?? null;
 }
 
 /** Why this ticket is lit, in the ticket's own words. */

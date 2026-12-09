@@ -70,7 +70,7 @@ export function PassCard({
   // const [adding, setAdding] = useState(false);
   const open = opened ?? focus !== null;
   const paidQty = useBilledQuantities(order, open || order.status === 'UNPAID');
-  const { move, cancel, sheets, courierRun, live } = useOrderMoves(order, { onApply, onResync, onTakePayment, paid: paidQty }, { moveClass: cx(ADMIN_TINY, 'flex-1') });
+  const { move, pay, cancel, sheets, courierRun, live } = useOrderMoves(order, { onApply, onResync, onTakePayment, paid: paidQty }, { moveClass: cx(ADMIN_TINY, 'flex-1') });
 
   const openPage = useOpenOrderPage(order);
   const noted = order.items.find((i) => i.notes);
@@ -206,6 +206,7 @@ export function PassCard({
 
       <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-hairline px-4 py-3">
         {move ?? <span className="flex-1 text-[12px] text-ink-4">{open ? 'Move each dish above' : 'Nothing to press'}</span>}
+        {pay}
 
         {/* Add, commented out for now — see `adding` state above.
         {live && canAdd && (

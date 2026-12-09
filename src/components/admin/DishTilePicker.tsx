@@ -4,11 +4,12 @@ import type { ReactNode } from 'react';
 import type { Dish, Menu } from '../../domain/types';
 import { formatMoney } from '../../domain/money';
 import { haptic } from '../../platform/haptics';
-import { DietMarks, DishImage, QuantityStepper } from '../Bits';
-import { Check, Minus, Plus, Search, X } from '../icons';
+import { QuantityStepper } from '../Bits';
+import { Check, Search, X } from '../icons';
 import { CHIP, CHIP_OFF, CHIP_ON, cx } from '../ui';
 import { orderableOptions } from './DishOptionsDialog';
 import type { DishSelection } from './DishOptionsDialog';
+import { PosDishTile } from './PosV2Grid';
 
 export interface TicketLine {
   key: string;
@@ -221,93 +222,18 @@ export function DishMenu({
         {matches.length === 0 ? (
           <p className="py-16 text-center text-[13.5px] text-ink-3">Nothing on the menu matches that.</p>
         ) : (
-          <ul className={cx('grid', pos ? 'grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-x-3 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(176px,1fr))]' : 'grid-cols-[repeat(auto-fill,minmax(164px,1fr))] gap-x-4 gap-y-7 sm:grid-cols-[repeat(auto-fill,minmax(192px,1fr))]')}>
-            {matches.map((dish) => {
-              const n = counts[dish.id] ?? 0;
-              const { variants, addOns } = orderableOptions(dish, menu);
-              const prices = variants.map((v) => v.price);
-              const price = prices.length > 0 ? `from ${formatMoney(Math.min(...prices), currency)}` : formatMoney(dish.price, currency);
-              const hasOptions = variants.length > 0 || addOns.length > 0;
-              return (
-                <li key={dish.id}>
-                  <div
-                    className={cx(
-                      'group relative flex h-full flex-col bg-surface ring-1 ring-hairline ring-inset',
-                      pos ? 'rounded-[22px] p-3' : 'rounded-[28px] p-4',
-                      'shadow-[0_1px_2px_rgb(0_0_0/0.06),0_14px_26px_-20px_rgb(0_0_0/0.5)] transition-[translate,box-shadow,background-color] duration-300 ease-out-quart',
-                      'hover:-translate-y-0.5 hover:shadow-[0_2px_4px_rgb(0_0_0/0.08),0_22px_34px_-22px_rgb(0_0_0/0.55)]',
-                      n > 0 && 'bg-flame/[0.07] ring-2 ring-flame',
-                    )}
-                  >
-                    {/* The whole card takes the tap, padding included. The plate and its add control sit above this; the photo's own button is the one assistive tech sees. */}
-                    <button type="button" tabIndex={-1} aria-hidden disabled={busy} onClick={() => pick(dish)} className="absolute inset-0 rounded-[inherit] outline-none disabled:opacity-50" />
-                    {/* The plate, seen from above. The tap target covers it; the add control straddles its foot. */}
-                    <div className={cx('relative aspect-square shrink-0', pos && 'mx-auto w-[68%]')}>
-                      <span className="absolute inset-0 overflow-hidden rounded-full bg-surface-2 ring-1 ring-black/5 ring-inset" aria-hidden>
-                        <DishImage dish={dish} monogram="text-[48px]" className="size-full transition-transform duration-700 ease-out-quart group-hover:scale-[1.05]" />
-                      </span>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => pick(dish)}
-                        aria-label={`${dish.name}, ${price}${n ? `, ${n} on the ticket` : ''}`}
-                        className="absolute inset-0 rounded-full outline-none transition-transform duration-200 ease-out-quart focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flame active:scale-[0.98] disabled:opacity-50"
-                      />
-                      {n === 0 ? (
-                        // A real button, not a drawing on top of one: half of it hangs below the photo, where the photo's own tap
-                        // target stops, so it has to take the tap itself.
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => pick(dish)}
-                          aria-label={`Add ${dish.name}`}
-                          className={cx('absolute left-1/2 grid -translate-x-1/2', pos ? '-bottom-3.5 size-8' : '-bottom-4 size-11', ' place-items-center rounded-full bg-flame text-white shadow-[0_4px_10px_-2px_rgb(0_0_0/0.4)] ring-4 ring-surface outline-none transition-transform duration-200 ease-out-quart group-hover:scale-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flame active:scale-95 disabled:opacity-50')}
-                        >
-                          <Plus size={pos ? 15 : 18} />
-                        </button>
-                      ) : (
-                        <span className={cx('absolute left-1/2 flex -translate-x-1/2 animate-pop items-center rounded-full bg-flame text-white shadow-[0_4px_12px_-2px_rgb(0_0_0/0.45)] ring-4 ring-surface', pos ? '-bottom-3.5' : '-bottom-4')}>
-                          <button
-                            type="button"
-                            aria-label={`One fewer ${dish.name}`}
-                            disabled={busy}
-                            onClick={() => lessOf(dish)}
-                            className={cx('grid place-items-center rounded-full transition-transform active:scale-90', pos ? 'size-8' : 'size-11')}
-                          >
-                            <Minus size={pos ? 13 : 15} />
-                          </button>
-                          <span key={n} className="min-w-6 animate-bump text-center text-[15px] font-bold tnum">
-                            {n}
-                          </span>
-                          <button
-                            type="button"
-                            aria-label={`One more ${dish.name}`}
-                            disabled={busy}
-                            onClick={() => pick(dish)}
-                            className={cx('grid place-items-center rounded-full transition-transform active:scale-90', pos ? 'size-8' : 'size-11')}
-                          >
-                            <Plus size={pos ? 13 : 15} />
-                          </button>
-                        </span>
-                      )}
-                    </div>
-
-                    {/* The caption taps like the photo does; the photo's button is the one assistive tech sees. */}
-                    <button type="button" tabIndex={-1} aria-hidden disabled={busy} onClick={() => pick(dish)} className={cx(pos ? 'mt-5' : 'mt-7', 'block flex-1 text-center outline-none')}>
-                      <span className="line-clamp-2 font-display text-[17px] leading-[1.2] font-semibold tracking-[-0.01em] text-balance text-ink">{dish.name}</span>
-                      <span aria-hidden className="mx-auto mt-2.5 block h-px w-8 bg-gold/70" />
-                      <span className={cx('mt-2.5 block tnum', pos ? 'font-display text-[17px] leading-none font-bold text-flame-3' : 'font-mono text-[13px] tracking-wide text-ink-2')}>{price}</span>
-                      {(hasOptions || dish.dietaryType) && (
-                        <span className="mt-1.5 flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[12px] text-ink-3">
-                          {hasOptions && <span className="italic">sizes &amp; extras</span>}
-                          <DietMarks dish={dish} />
-                        </span>
-                      )}
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(172px,1fr))] gap-2">
+            {matches.map((dish) => (
+              <PosDishTile
+                key={dish.id}
+                dish={dish}
+                menu={menu}
+                count={counts[dish.id] ?? 0}
+                busy={busy}
+                onPick={pick}
+                onLess={lessOf}
+              />
+            ))}
           </ul>
         )}
       </div>

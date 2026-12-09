@@ -92,7 +92,7 @@ export function useOrderMoves(
         for (const item of items) latest = await advanceOrderItem(staff, order.id, item.id, stage);
         onApply(latest);
       },
-      `${items.length} dishes ${BULK_DONE[stage]}`,
+      `${items.length === 1 ? '1 dish' : `${items.length} dishes`} ${BULK_DONE[stage]}`,
     ).then((ok) => {
       if (!ok) onResync();
     });
@@ -107,7 +107,7 @@ export function useOrderMoves(
       </button>
     ) : bulk && live ? (
       <button type="button" disabled={busy} className={button} onClick={() => advanceAll(bulk.stage, bulk.items)}>
-        {pending === `bulk:${order.id}` ? 'Working…' : `${ITEM_ADVANCE_LABEL[bulk.stage]} all ${bulk.items.length}`}
+        {pending === `bulk:${order.id}` ? 'Working…' : `${ITEM_ADVANCE_LABEL[bulk.stage]}${bulk.items.length > 1 ? ` all ${bulk.items.length}` : ''}`}
       </button>
     ) : canDispatch ? (
       <button type="button" disabled={busy} className={button} onClick={() => setSheet('dispatch')}>
@@ -140,6 +140,21 @@ export function useOrderMoves(
     ) : order.status === 'UNPAID' && onTakePayment && live ? (
       <button type="button" disabled={busy} className={cx(button, 'gap-1.5')} onClick={() => onTakePayment(order)}>
         <Receipt size={13} /> {order.tableId ? 'Pay this order' : 'Take payment'} · {formatMoney(paid ? unpaidTotal(order, paid) : order.total, order.currency)}
+      </button>
+    ) : null;
+
+  const pay: ReactNode =
+    onTakePayment && live && !isDelivery && !order.paidAt && order.status !== 'PENDING' && order.status !== 'UNPAID' ? (
+      <button
+        type="button"
+        disabled={busy}
+        title={order.tableId ? 'Pay this order' : 'Take payment'}
+        aria-label={order.tableId ? 'Pay this order' : 'Take payment'}
+        className={cx(moveClass, 'flex-none gap-1.5 bg-flame-2/14 px-3 text-flame-1 ring-1 ring-flame-2/35 ring-inset hover:bg-flame-2/22')}
+        onClick={() => onTakePayment(order)}
+      >
+        <Receipt size={14} />
+        <span>Pay</span>
       </button>
     ) : null;
 
@@ -208,5 +223,5 @@ export function useOrderMoves(
     </>
   );
 
-  return { move, cancel, sheets, courierRun, live };
+  return { move, pay, cancel, sheets, courierRun, live };
 }

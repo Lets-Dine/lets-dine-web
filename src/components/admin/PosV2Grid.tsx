@@ -153,67 +153,97 @@ export function PosGrid({
           ) : (
             // A touch wider than text alone needed, so a name still gets two lines next to a photo.
             <ul ref={listRef} className="grid grid-cols-[repeat(auto-fill,minmax(172px,1fr))] gap-2">
-              {matches.map((dish, i) => {
-                const n = counts[dish.id] ?? 0;
-                const { variants, addOns } = orderableOptions(dish, menu);
-                const prices = variants.map((v) => v.price);
-                const price = prices.length > 0 ? `from ${formatMoney(Math.min(...prices), currency)}` : formatMoney(dish.price, currency);
-                return (
-                  <li key={dish.id} className="relative">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => onPick(dish)}
-                      aria-label={`${dish.name}, ${price}${n ? `, ${n} on the ticket` : ''}`}
-                      className={cx(
-                        'flex h-21 w-full items-stretch gap-2.5 rounded-xl p-2.5 text-left ring-1 ring-inset',
-                        'transition-[background-color,box-shadow,scale] duration-150 ease-out-quart active:scale-[0.97] disabled:opacity-40',
-                        'outline-none focus-visible:ring-2 focus-visible:ring-flame',
-                        n > 0 ? 'bg-flame/[0.09] ring-flame/50' : 'bg-surface-2 ring-hairline hover:bg-surface-3',
-                        i === cursor && 'ring-2 ring-flame shadow-[0_0_0_4px_rgb(255_120_55/0.14)]',
-                      )}
-                    >
-                      {/* Only a dish that actually has a photo gives up width for one. A monogram placeholder would
-                          cost every tile on a menu with no pictures the same space, and say nothing in return. */}
-                      {dish.imageUrl && <DishImage dish={dish} className="size-14 shrink-0 self-center rounded-lg" />}
-                      <span className="flex min-w-0 flex-1 flex-col justify-between">
-                        <span className="line-clamp-2 text-[14px] leading-tight font-semibold text-balance text-ink">{dish.name}</span>
-                        <span className="flex w-full items-end justify-between gap-1">
-                          <span className="font-mono text-[12.5px] tracking-tight text-ink-2 tnum">{price}</span>
-                          {(variants.length > 0 || addOns.length > 0 || dish.dietaryType) && (
-                            <span className="flex items-center gap-1 text-[11px] text-ink-4">
-                              {(variants.length > 0 || addOns.length > 0) && <Sliders size={11} aria-label="has sizes or extras" />}
-                              <DietMarks dish={dish} />
-                            </span>
-                          )}
-                        </span>
-                      </span>
-                    </button>
-                    {n > 0 && (
-                      <span className="pointer-events-none absolute -top-1.5 -right-1.5 flex items-center rounded-full bg-flame text-white shadow-[0_2px_6px_-1px_rgb(0_0_0/0.45)] ring-2 ring-surface">
-                        <button
-                          type="button"
-                          aria-label={`One fewer ${dish.name}`}
-                          disabled={busy}
-                          onClick={() => onLess(dish)}
-                          className="pointer-events-auto grid size-6 place-items-center rounded-full transition-transform active:scale-90"
-                        >
-                          <Minus size={11} />
-                        </button>
-                        <span key={n} className="animate-bump min-w-4 text-center text-[12px] font-bold tnum">
-                          {n}
-                        </span>
-                        <span aria-hidden className="w-1.5" />
-                      </span>
-                    )}
-                  </li>
-                );
-              })}
+              {matches.map((dish, i) => (
+                <PosDishTile
+                  key={dish.id}
+                  dish={dish}
+                  menu={menu}
+                  count={counts[dish.id] ?? 0}
+                  busy={busy}
+                  focused={i === cursor}
+                  onPick={onPick}
+                  onLess={onLess}
+                />
+              ))}
             </ul>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+/** Dense text-first dish tile shared by POS v2 and the new-order composer. */
+export function PosDishTile({
+  dish,
+  menu,
+  count: n,
+  busy,
+  focused = false,
+  onPick,
+  onLess,
+}: {
+  dish: Dish;
+  menu: Menu;
+  count: number;
+  busy: boolean;
+  focused?: boolean;
+  onPick: (dish: Dish) => void;
+  onLess: (dish: Dish) => void;
+}) {
+  const currency = menu.restaurant.currency;
+  const { variants, addOns } = orderableOptions(dish, menu);
+  const prices = variants.map((v) => v.price);
+  const price = prices.length > 0 ? `from ${formatMoney(Math.min(...prices), currency)}` : formatMoney(dish.price, currency);
+  return (
+    <li className="relative">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => onPick(dish)}
+        aria-label={`${dish.name}, ${price}${n ? `, ${n} on the ticket` : ''}`}
+        className={cx(
+          'flex h-21 w-full items-stretch gap-2.5 rounded-xl p-2.5 text-left ring-1 ring-inset',
+          'transition-[background-color,box-shadow,scale] duration-150 ease-out-quart active:scale-[0.97] disabled:opacity-40',
+          'outline-none focus-visible:ring-2 focus-visible:ring-flame',
+          n > 0 ? 'bg-flame/[0.09] ring-flame/50' : 'bg-surface-2 ring-hairline hover:bg-surface-3',
+          focused && 'ring-2 ring-flame shadow-[0_0_0_4px_rgb(255_120_55/0.14)]',
+        )}
+      >
+        {/* Only a dish that actually has a photo gives up width for one. A monogram placeholder would
+            cost every tile on a menu with no pictures the same space, and say nothing in return. */}
+        {dish.imageUrl && <DishImage dish={dish} className="size-14 shrink-0 self-center rounded-lg" />}
+        <span className="flex min-w-0 flex-1 flex-col justify-between">
+          <span className="line-clamp-2 text-[14px] leading-tight font-semibold text-balance text-ink">{dish.name}</span>
+          <span className="flex w-full items-end justify-between gap-1">
+            <span className="font-mono text-[12.5px] tracking-tight text-ink-2 tnum">{price}</span>
+            {(variants.length > 0 || addOns.length > 0 || dish.dietaryType) && (
+              <span className="flex items-center gap-1 text-[11px] text-ink-4">
+                {(variants.length > 0 || addOns.length > 0) && <Sliders size={11} aria-label="has sizes or extras" />}
+                <DietMarks dish={dish} />
+              </span>
+            )}
+          </span>
+        </span>
+      </button>
+      {n > 0 && (
+        <span className="pointer-events-none absolute -top-1.5 -right-1.5 flex items-center rounded-full bg-flame text-white shadow-[0_2px_6px_-1px_rgb(0_0_0/0.45)] ring-2 ring-surface">
+          <button
+            type="button"
+            aria-label={`One fewer ${dish.name}`}
+            disabled={busy}
+            onClick={() => onLess(dish)}
+            className="pointer-events-auto grid size-6 place-items-center rounded-full transition-transform active:scale-90"
+          >
+            <Minus size={11} />
+          </button>
+          <span key={n} className="animate-bump min-w-4 text-center text-[12px] font-bold tnum">
+            {n}
+          </span>
+          <span aria-hidden className="w-1.5" />
+        </span>
+      )}
+    </li>
   );
 }
 
