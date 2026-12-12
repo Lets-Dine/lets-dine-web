@@ -1,7 +1,6 @@
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { completeOrderPayment } from '../../api/staff';
 import { listPayments } from '../../api/live-admin';
 import { fetchCustomer, fetchCustomerLoyalty, fetchCustomerProfile, fetchPendingOrder, updateCustomerProfile } from '../../api/customers';
 import { DIETARY_TAGS, getCustomer, profileOf, removeCustomer, settleTab, since, tabBalance, updateCustomer } from '../../data/customers';
@@ -10,19 +9,17 @@ import type { CustomerProfile } from '../../api/customers';
 import type { CustomerListItem, Payment } from '../../domain/types';
 import { formatMoney } from '../../domain/money';
 import { IS_LIVE_API } from '../../api/http';
-import { floorBillSubject } from '../../domain/orderStatus';
-import { useAuth, useStaff } from '../../state/AuthContext';
+import { useAuth } from '../../state/AuthContext';
 import { useNow } from '../../state/useNow';
 import { useAsync } from '../../state/useAsync';
 import { useToast } from '../../state/ToastContext';
 import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
-import { ADMIN_GHOST, ADMIN_PRIMARY, Confirm, Empty, Loading, TextArea, TextInput, Toggle, Field, useCommand } from '../../components/admin/kit';
+import { ADMIN_GHOST, ADMIN_PRIMARY, Confirm, Empty, Loading, TextArea, TextInput, Toggle, Field } from '../../components/admin/kit';
 import { SegmentPill, hueOf } from '../../components/admin/CustomerSheet';
 import { SaleActions, StatusChip, owedOn } from '../../components/admin/SaleSettle';
 import { LoyaltyPanel } from '../../components/admin/Loyalty';
 import { useOrderSheet } from '../../components/admin/OrderSheet';
 import { PayOrderHost } from '../../components/admin/PayOrderHost';
-import { TablePaySheet } from '../../components/admin/TablePaySheet';
 import { Alert, Check, ChevronLeft, Contact, Copy, Plate, Send, Sliders } from '../../components/icons';
 import { Block, FloatingBar, Num, TiltCard, reduced, useAway, useCountUp } from '../../components/admin/profile';
 import { BrandName } from '../../components/BrandName';
@@ -59,7 +56,6 @@ export function CustomerDetail() {
 function Page({ item: base, profile, reloadProfile }: { item: CustomerListItem; profile: CustomerProfile | null; reloadProfile: () => void }) {
   const { allows } = useAuth();
   const { menu, orders, reloadOrders, applyOrder } = useDashboard();
-  const staff = useStaff();
   const push = useToast();
   const currency = menu.restaurant.currency;
   const canEdit = allows('customers:edit');
@@ -71,9 +67,7 @@ function Page({ item: base, profile, reloadProfile }: { item: CustomerListItem; 
 
   // Manage the order here, on the same page: the sheet and the payment step are the ones the Orders screen uses.
   const now = useNow(15_000);
-  const { pending: payBusy, run: payRun } = useCommand();
   const { setPayingId, payingOrder } = usePayingOrder(orders);
-  const menuDishes = useMemo(() => menu.dishes.filter((d) => !d.isArchived && d.isAvailable), [menu.dishes]);
   const refreshAfter = () => {
     reloadOrders();
     pendingState.reload();

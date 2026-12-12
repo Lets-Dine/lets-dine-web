@@ -1,14 +1,11 @@
 import { useMemo, useState } from 'react';
-import { completeOrderPayment } from '../../api/staff';
-import { byUrgencyThenAge, floorBillSubject, focusMap, newestOrderPerTable } from '../../domain/orderStatus';
+import { byUrgencyThenAge, focusMap, newestOrderPerTable } from '../../domain/orderStatus';
 import type { Order, OrderStatus } from '../../domain/types';
-import { useStaff } from '../../state/AuthContext';
 import { useNow } from '../../state/useNow';
-import { Empty, Loading, PageTitle, Panel, Segmented, useCommand } from '../../components/admin/kit';
+import { Empty, Loading, PageTitle, Panel, Segmented } from '../../components/admin/kit';
 import { PassCard } from '../../components/admin/PassCard';
 import { useOrderSheet } from '../../components/admin/OrderSheet';
 import { PayOrderHost } from '../../components/admin/PayOrderHost';
-import { TablePaySheet } from '../../components/admin/TablePaySheet';
 import { useDashboard } from './AdminLayout';
 import { useLaneOrders } from './useLaneOrders';
 import { usePayingOrder } from '../../components/admin/usePayingOrder';
@@ -54,14 +51,11 @@ const TICK_MS = 15_000;
 
 export function Orders() {
   const { menu, reloadOrders, applyOrder } = useDashboard();
-  const staff = useStaff();
   const now = useNow(TICK_MS);
   const [lane, setLane] = useState<Lane>('new');
   // Each tab asks the server for its own orders; the live queue is laid over them.
   const { orders, loading } = useLaneOrders(LANES.find((l) => l.value === lane)!.statuses);
-  const { pending, run } = useCommand();
   const { setPayingId, payingOrder } = usePayingOrder(orders);
-  const menuDishes = useMemo(() => menu.dishes.filter((d) => !d.isArchived && d.isAvailable), [menu.dishes]);
 
   /** One pass over the queue per tick — every lane, count and card reads its flag from here. */
   const flags = useMemo(() => focusMap(orders, now), [orders, now]);

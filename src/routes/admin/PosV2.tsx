@@ -26,7 +26,7 @@ import { Empty, Loading, Segmented, Select, TextInput, useCommand } from '../../
 import { useOrderSheet } from '../../components/admin/OrderSheet';
 import { PassCardV2 } from '../../components/admin/PassCardV2';
 import { PayOrderHost } from '../../components/admin/PayOrderHost';
-import type { CustomerPayQr } from '../../components/admin/PaymentSheet';
+import { PaymentSheet, type CustomerPayQr } from '../../components/admin/PaymentSheet';
 import { Key, PosGrid, usePosMenu } from '../../components/admin/PosV2Grid';
 import { HeldSheet, ReceiptsSheet } from '../../components/admin/PosSheets';
 import { TablePaySheet } from '../../components/admin/TablePaySheet';
@@ -423,10 +423,8 @@ function HeaderButton({ label, onClick, pressed, lit, badge, children }: { label
 /* ── Open tickets, still inside POS ─────────────────────────────────────────── */
 
 function PosOrders() {
-  const { menu, orders, applyOrder, reloadOrders } = useDashboard();
-  const staff = useStaff();
+  const { orders, applyOrder, reloadOrders } = useDashboard();
   const now = useNow(TICK_MS);
-  const { pending, run } = useCommand();
   const flags = useMemo(() => focusMap(orders, now), [orders, now]);
   const orderSheet = useOrderSheet({ orders, flags, now, onApply: applyOrder, onResync: reloadOrders, onTakePayment: (o) => setPayingId(o.id) });
   const openOrders = useMemo(
@@ -434,7 +432,6 @@ function PosOrders() {
     [orders, flags],
   );
   const { setPayingId, payingOrder } = usePayingOrder(orders);
-  const menuDishes = useMemo(() => menu.dishes.filter((d) => !d.isArchived && d.isAvailable), [menu.dishes]);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
