@@ -5,7 +5,6 @@ import { Link } from 'react-router-dom';
 import { listQueue as storeOrders } from '../../api/admin';
 import {
   BRANCHES_ENABLED,
-  completeOrderPayment,
   fetchBranchPerformance,
   fetchOrderComparison,
   fetchRevenueComparison,
@@ -14,7 +13,7 @@ import {
   isFeatureLocked,
 } from '../../api/staff';
 import { funnel } from '../../domain/analytics';
-import { byUrgencyThenAge, floorBillSubject, focusMap } from '../../domain/orderStatus';
+import { byUrgencyThenAge, focusMap } from '../../domain/orderStatus';
 import type { TrendPeriod } from '../../domain/adminMetrics';
 import { feedbackSummary, periodReport } from '../../domain/adminMetrics';
 import { formatMoney } from '../../domain/money';
@@ -23,13 +22,12 @@ import { useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
 import { useRefreshOnOrderChange } from '../../state/useRefreshOnOrderChange';
 import { useNow } from '../../state/useNow';
-import { Empty, Loading, PageTitle, Panel, Row, Segmented, StatTile, useCommand } from '../../components/admin/kit';
+import { Empty, Loading, PageTitle, Panel, Row, Segmented, StatTile } from '../../components/admin/kit';
 import { LowStockPanel } from '../../components/admin/LowStockPanel';
 import { useOrderSheet } from '../../components/admin/OrderSheet';
 import { PassCardV2 } from '../../components/admin/PassCardV2';
 import { RevenueTrendChart } from '../../components/admin/RevenueTrendChart';
-import { PaymentSheet } from '../../components/admin/PaymentSheet';
-import { TablePaySheet } from '../../components/admin/TablePaySheet';
+import { PayOrderHost } from '../../components/admin/PayOrderHost';
 import { DISPLAY, cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
 import { usePayingOrder } from '../../components/admin/usePayingOrder';
@@ -100,7 +98,6 @@ export function Dashboard() {
   const branchesLocked = isFeatureLocked(branchPerformance.error);
   const now = useNow(TICK_MS);
   const [lane, setLane] = useState<Lane>('all');
-  const { pending, run } = useCommand();
 
   const orders = history.data;
   const today = useMemo(() => (orders ? periodReport(orders, 'today') : null), [orders]);
@@ -115,7 +112,6 @@ export function Dashboard() {
   );
   const waiting = working.filter((o) => o.status === 'PENDING');
   const { setPayingId, payingOrder } = usePayingOrder(working);
-  const menuDishes = useMemo(() => menu.dishes.filter((d) => !d.isArchived && d.isAvailable), [menu.dishes]);
 
   /** The same clocks the full pass runs on — one sweep per tick, read by every lane and card. */
   const flags = useMemo(() => focusMap(working, now), [working, now]);
@@ -386,34 +382,7 @@ export function Dashboard() {
 
       {orderSheet.sheet}
 
-      {payingOrder?.tableId && <TablePaySheet order={payingOrder} onClose={() => setPayingId(null)} onPaid={reloadOrders} />}
-      <PaymentSheet
-        table={payingOrder && !payingOrder.tableId ? floorBillSubject(payingOrder) : null}
-        orders={payingOrder && !payingOrder.tableId ? [payingOrder] : []}
-        dishes={menuDishes}
-        restaurantName={menu.restaurant.name}
-        legalName={menu.restaurant.legalName}
-        vatPanNumber={menu.restaurant.vatPanNumber}
-        vatRegistered={menu.restaurant.vatRegistered}
-        serviceChargeRate={menu.restaurant.serviceChargeRate}
-        taxRate={menu.restaurant.taxRate}
-        pending={pending}
-        onClose={() => setPayingId(null)}
-        onSettle={(changes) => {
-          if (!payingOrder) return Promise.resolve(false);
-          const order = payingOrder;
-          return run(
-            order.id,
-            () => completeOrderPayment(staff, order, changes.items, changes.method, changes.discount, changes.redeemPoints, changes.customerId, changes.credit, changes.paidNow, changes.dueInDays),
-            `${order.reference} paid up`,
-          ).then((ok) => {
-            if (ok) reloadOrders();
-            return ok;
-          });
-        }}
-        onEndSession={() => setPayingId(null)}
-        onShowQr={() => setPayingId(null)}
-      />
+      <PayOrderHost order={payingOrder} onClose={() => setPayingId(null)} onPaid={reloadOrders} />
     </>
   );
 }

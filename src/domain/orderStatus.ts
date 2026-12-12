@@ -110,13 +110,13 @@ export function billableItems(items: OrderItem[]): OrderItem[] {
  * detail) rarely has the floor record itself loaded alongside it. The order's own id stands in for
  * a `qrToken`: that field only ever seeds a demo reference string, never a real charge link.
  */
-export function floorBillSubject(order: Pick<Order, 'id' | 'floorName' | 'floorVisitorName'> & Partial<Pick<Order, 'orderType' | 'customerName'>>): {
+export function floorBillSubject(order: Pick<Order, 'id' | 'floorName' | 'floorVisitorName'> & Partial<Pick<Order, 'orderType' | 'customerName' | 'tableName'>>): {
   id: string;
   name: string;
   qrToken: string;
 } {
   const pickup = order.orderType === 'PICKUP' ? `Pick up${order.customerName ? ` · ${order.customerName}` : ''}` : null;
-  return { id: order.id, name: pickup || order.floorVisitorName || order.floorName || 'Quick sale', qrToken: order.id };
+  return { id: order.id, name: pickup || order.floorVisitorName || order.floorName || order.tableName || 'Quick sale', qrToken: order.id };
 }
 
 /**
@@ -177,6 +177,14 @@ export const OPEN_STATUSES: OrderStatus[] = ['PENDING', 'ACCEPTED', 'PREPARING',
 
 export function isOpenOrder(status: OrderStatus): boolean {
   return OPEN_STATUSES.includes(status);
+}
+
+/**
+ * Whether staff can still add, replace or clear who an order is for: dine-in and pick-up only (a delivery's customer is
+ * its session's), and only while nothing is billed — after payment the old customer already holds the points and credit.
+ */
+export function canChangeCustomer(order: Pick<Order, 'orderType' | 'status' | 'paidAt'>): boolean {
+  return order.orderType !== 'DELIVERY' && !order.paidAt && order.status !== 'COMPLETED' && order.status !== 'CANCELLED';
 }
 
 export const DINER_STATUS_LABEL: Record<OrderStatus, string> = {
@@ -337,9 +345,11 @@ export function itemFocus(item: OrderItem, order: Pick<Order, 'acceptedAt'>, now
 
   if (item.status === 'READY') return focus(waited, FOCUS_MINUTES.serve, (m) => `plated ${m}m ago`);
   if (item.status === 'PREPARING') return focus(waited, FOCUS_MINUTES.prep, (m) => `${m}m on the grill`);
-  // A PENDING item is only late once the ticket itself has been accepted.
+  // A PENDING item is only late once the ticket itself has been accepted — and its clock starts when the kitchen could first see it,
+  // which for a dish added to a running tab is when it was added, not when the tab was accepted.
   if (!order.acceptedAt) return null;
-  return focus(minutesSince(order.acceptedAt, now), FOCUS_MINUTES.start, (m) => `not started, ${m}m in`);
+  const since = Math.max(Date.parse(order.acceptedAt), Date.parse(item.statusUpdatedAt));
+  return focus(Math.floor((now - since) / 60_000), FOCUS_MINUTES.start, (m) => `not started, ${m}m in`);
 }
 
 /**
@@ -370,7 +380,8 @@ export function orderFocus(order: Order, now: number = Date.now()): Focus | null
     candidates.push(focus(minutesSince(order.createdAt, now), FOCUS_MINUTES.accept, (m) => `Waiting ${m}m to be accepted`));
   } else if (live.every((i) => i.status === 'PENDING')) {
     // 3. Accepted, but the kitchen has not picked up a single dish.
-    candidates.push(focus(minutesSince(order.acceptedAt, now), FOCUS_MINUTES.start, (m) => `Accepted ${m}m ago, nothing started`));
+    const since = Math.max(Date.parse(order.acceptedAt), ...live.map((i) => Date.parse(i.statusUpdatedAt)));
+    candidates.push(focus(Math.floor((now - since) / 60_000), FOCUS_MINUTES.start, (m) => `Accepted ${m}m ago, nothing started`));
   }
 
   // 4. One dish holding the whole table up.
@@ -415,7 +426,8 @@ export function newestOrderPerTable(orders: Order[]): Map<string, string> {
  * is already late *is* the queue, whatever its age.
  */
 export function byUrgencyThenAge(flags: Map<string, Focus>): (a: Order, b: Order) => number {
-  const weight = (o: Order) => (flags.get(o.id)?.level === 'critical' ? 2 : flags.has(o.id) ? 1 : 0);
+  // An order nobody has accepted yet goes first: it is the one that gets lost once the pass fills up.
+  const weight = (o: Order) => (o.status === 'PENDING' ? 3 : flags.get(o.id)?.level === 'critical' ? 2 : flags.has(o.id) ? 1 : 0);
   return (a, b) => weight(b) - weight(a) || Date.parse(a.createdAt) - Date.parse(b.createdAt);
 }
 

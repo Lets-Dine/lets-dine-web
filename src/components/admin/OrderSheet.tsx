@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { formatMoney } from '../../domain/money';
-import { STATUS_LABEL, STATUS_ORDER, itemStatusSummary, unpaidTotal } from '../../domain/orderStatus';
+import { STATUS_LABEL, STATUS_ORDER, canChangeCustomer, itemStatusSummary, unpaidTotal } from '../../domain/orderStatus';
 import type { Focus } from '../../domain/orderStatus';
 import type { Order, OrderStatus } from '../../domain/types';
 import { Contact, RupeeCoin, X } from '../icons';
@@ -11,6 +11,7 @@ import { relativeTime } from '../time';
 import { DISPLAY, cx } from '../ui';
 import { CourierTag } from './delivery';
 import { StatusPill } from './kit';
+import { OrderCustomer } from './OrderCustomer';
 import { FocusRibbon, ItemRow, useBilledQuantities } from './OrderLines';
 import { useOrderMoves } from './OrderMoves';
 import { Sheet } from './Sheet';
@@ -73,6 +74,7 @@ export function OrderSheet({
   const stages = stagesFor(order);
   const at = Math.max(0, stages.indexOf(order.status));
   const { ready, total } = itemStatusSummary(order);
+  const editCustomer = canChangeCustomer(order);
   const guest = isDelivery ? order.deliveryCustomerName : order.customerName;
   const phone = isDelivery ? order.deliveryPhone : order.customerPhone;
   const digits = phone?.replace(/[^\d+]/g, '') ?? '';
@@ -152,8 +154,8 @@ export function OrderSheet({
               <dl className="grid gap-2.5 text-[14px]">
                 <Line k={isDelivery ? 'Address' : 'Seat'} v={where} />
                 {isDelivery && <Line k="Map" v={<MapLink order={order} />} />}
-                {guest && <Line k="Name" v={guest} />}
-                {phone && (
+                {guest && isDelivery && <Line k="Name" v={guest} />}
+                {phone && isDelivery && (
                   <Line
                     k="Phone"
                     v={
@@ -163,7 +165,7 @@ export function OrderSheet({
                     }
                   />
                 )}
-                {order.customerId && (
+                {order.customerId && isDelivery && (
                   <Line
                     k="Customer"
                     v={
@@ -186,6 +188,11 @@ export function OrderSheet({
                   />
                 )}
               </dl>
+              {!isDelivery && (
+                <div className="mt-2">
+                  <OrderCustomer order={order} onApply={onApply} editable={editCustomer} newTab />
+                </div>
+              )}
             </Section>
 
             <Section delay={360} title="Bill" hint={order.paidAt ? 'Paid' : undefined}>

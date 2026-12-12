@@ -18,7 +18,7 @@ import { QuantityStepper } from '../Bits';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, Plus, Search, X } from '../icons';
 import { DISPLAY, cx } from '../ui';
 import { DishOptionsDialog } from './DishOptionsDialog';
-import { DishMenu, useTicketDraft } from './DishTilePicker';
+import { DishMenu, LineNote, useTicketDraft } from './DishTilePicker';
 import { useCommand } from './kit';
 import { useCountUp } from './profile';
 
@@ -259,7 +259,7 @@ export function NewOrderComposer({ onClose }: { onClose: () => void }) {
       type: kind,
       tableId: kind === 'TABLE' ? table?.id : undefined,
       floorId: kind === 'FLOOR' ? floor?.id : undefined,
-      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, quantity: l.qty, variantId: l.variantId ?? undefined, addOnIds: l.addOnIds, comboChoices: l.comboChoices })),
+      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, quantity: l.qty, variantId: l.variantId ?? undefined, addOnIds: l.addOnIds, comboChoices: l.comboChoices, note: l.note.trim() || undefined })),
       customer: guest && !lockedTo ? { phone: guest.phone.trim(), name: guest.name.trim() } : undefined,
       floorVisitorName: kind === 'FLOOR' && spot.trim() ? spot.trim() : undefined,
       deliveryAddress: kind === 'DELIVERY' ? address.trim() : undefined,
@@ -690,7 +690,8 @@ export function NewOrderComposer({ onClose }: { onClose: () => void }) {
               {ticket.draft.map((l) => {
                 const detail = ticket.describe(l);
                 return (
-                  <li key={l.key} className="flex items-start gap-3 py-2.5">
+                  <li key={l.key} className="py-2.5">
+                   <div className="flex items-start gap-3">
                     {wide ? (
                       <QuantityStepper value={l.qty} onChange={(n) => ticket.changeQty(l.key, n - l.qty)} size="sm" min={0} />
                     ) : (
@@ -699,8 +700,15 @@ export function NewOrderComposer({ onClose }: { onClose: () => void }) {
                     <span className="min-w-0 flex-1 animate-ink">
                       <span className="block text-[14.5px] font-semibold leading-snug">{l.dish.name}</span>
                       {detail && <span className="block text-[12px] text-docket-inksoft">{detail}</span>}
+                      {!wide && l.note && <span className="block text-[12px] font-semibold italic text-docket-inksoft">“{l.note}”</span>}
                     </span>
                     <span className="shrink-0 pt-px text-[13.5px] tnum">{money(ticket.priceOf(l) * l.qty)}</span>
+                   </div>
+                   {wide && (
+                     <div className="mt-1.5">
+                       <LineNote value={l.note} onChange={(note) => ticket.setNote(l.key, note)} tone="text-docket-inksoft" />
+                     </div>
+                   )}
                   </li>
                 );
               })}

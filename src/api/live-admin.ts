@@ -273,6 +273,7 @@ interface ApiAuditLog {
 
 interface ApiOrder {
   id: string;
+  sessionEnded?: boolean;
   reference: string;
   restaurantId: string;
   orderType: Order['orderType'];
@@ -521,6 +522,7 @@ function toOrder(api: ApiOrder): Order {
     acceptedAt: api.acceptedAt,
     cancelledAt: api.cancelledAt,
     paidAt: api.paidAt ?? null,
+    sessionEnded: api.sessionEnded ?? false,
     items: api.items.map((item) => ({
       id: item.id,
       dishId: item.dishId,
@@ -1351,7 +1353,7 @@ export interface StaffOrderInput {
   type: 'TABLE' | 'FLOOR' | 'DELIVERY' | 'PICKUP' | 'QUICK';
   tableId?: string;
   floorId?: string;
-  lines: { dishId: string; quantity: number; variantId?: string; addOnIds: string[]; comboChoices?: { slot: number; dishId: string }[] }[];
+  lines: { dishId: string; quantity: number; variantId?: string; addOnIds: string[]; comboChoices?: { slot: number; dishId: string }[]; note?: string }[];
   customer?: { phone: string; name: string };
   /** Floor only — the cabin/room/spot to bring it to. */
   floorVisitorName?: string;
@@ -1374,7 +1376,7 @@ export async function addOrderItem(tableId: string, dishId: string, options: Ite
   const order = await apiRequest<ApiOrder>(`/restaurant/orders/table/${encodeURIComponent(tableId)}/items`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ dishId, variantId: options.variantId ?? undefined, addOnIds: options.addOnIds ?? [], comboChoices: options.comboChoices, customerId: options.customerId }),
+    body: JSON.stringify({ dishId, variantId: options.variantId ?? undefined, addOnIds: options.addOnIds ?? [], comboChoices: options.comboChoices, customerId: options.customerId, note: options.note || undefined }),
   });
   return toOrder(order);
 }
@@ -1557,6 +1559,16 @@ export async function acceptOrder(orderId: string, expected: 'PENDING'): Promise
     method: 'PATCH',
     headers: authHeaders(),
     body: JSON.stringify({ status: 'ACCEPTED' }),
+  });
+  return toOrder(order);
+}
+
+/** Adds, replaces or (`null`) clears an open order's customer. At a table the server moves the whole visit, so other cards follow by push. */
+export async function setOrderCustomer(orderId: string, customer: { name: string; phone: string } | null): Promise<Order> {
+  const order = await apiRequest<ApiOrder>(`/restaurant/orders/${encodeURIComponent(orderId)}/customer`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify({ customer }),
   });
   return toOrder(order);
 }

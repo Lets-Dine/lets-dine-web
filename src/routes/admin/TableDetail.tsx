@@ -224,14 +224,16 @@ export function TableDetail() {
                   canOrder &&
                   !disabled && (
                     <>
-                    <button
-                      type="button"
-                      className={ADMIN_PRIMARY}
-                      disabled={busy}
-                      onClick={() => setChoosingCustomer(true)}
-                    >
-                      {pending === 'seat' ? 'Seating…' : 'Seat this table'}
-                    </button>
+                    {!choosingCustomer && (
+                      <button
+                        type="button"
+                        className={ADMIN_PRIMARY}
+                        disabled={busy}
+                        onClick={() => setChoosingCustomer(true)}
+                      >
+                        {pending === 'seat' ? 'Seating…' : 'Seat this table'}
+                      </button>
+                    )}
                     {choosingCustomer && (
                       <SeatCustomer
                         onClose={() => setChoosingCustomer(false)}

@@ -1,15 +1,16 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { splitTicketNames } from '../domain/combo';
 import { Link, Navigate, useLocation, useParams } from 'react-router-dom';
 import { IS_LIVE_API } from '../api/http';
 import { acknowledgeTicket, advanceTicket, listTickets, subscribeToStation } from '../api/kitchen';
 import type { KitchenTicket } from '../api/kitchen';
 import type { KitchenStation } from '../domain/types';
-import { Alert, Bell, Clock } from '../components/icons';
+import { Alert, Clock } from '../components/icons';
 import { cx } from '../components/ui';
-import { playNewOrderSound } from '../platform/sound';
+import { playNewOrderSound, primeSoundOnFirstTouch } from '../platform/sound';
 import { useAuth } from '../state/AuthContext';
 import { usePageTitle } from '../state/usePageTitle';
+import { useUnseenAlert } from '../state/useUnseenAlert';
 
 /**
  * A screen for a tablet on the kitchen or bar wall — read from arm's length, touched with
@@ -69,14 +70,10 @@ export function Kitchen() {
   const [tickets, setTickets] = useState<KitchenTicket[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [online, setOnline] = useState(true);
-  const [soundOn, setSoundOn] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const [failed, setFailed] = useState<string | null>(null);
-  // Read inside the socket handler, so flipping sound on doesn't tear down and rejoin the room.
-  const soundOnRef = useRef(false);
-  useEffect(() => {
-    soundOnRef.current = soundOn;
-  }, [soundOn]);
+  // The first touch of this screen (a "Got it", any tap) unlocks the chime silently; nobody has to switch sound on.
+  useEffect(() => primeSoundOnFirstTouch(), []);
 
   const station = target?.station;
   const allowed = Boolean(staff) && allows('orders:view');
@@ -98,7 +95,7 @@ export function Kitchen() {
       onCreated: (ticket) => {
         if (ticket.station !== station) return;
         setTickets((list) => upsert(list, ticket));
-        if (soundOnRef.current) playNewOrderSound();
+        playNewOrderSound();
       },
       onUpdated: (ticket) => ticket.station === station && setTickets((list) => list.map((t) => (t.id === ticket.id ? { ...t, ...ticket } : t))),
       onResync: resync,
@@ -112,8 +109,10 @@ export function Kitchen() {
     return () => clearInterval(id);
   }, []);
 
-  const active = useMemo(() => tickets.filter(isActive), [tickets]);
+  // Unseen tickets lead so a new one is never below the fold; the sort is stable, so each group stays in ticket order.
+  const active = useMemo(() => tickets.filter(isActive).sort((a, b) => Number(Boolean(a.acknowledgedAt)) - Number(Boolean(b.acknowledgedAt))), [tickets]);
   const unseen = useMemo(() => active.filter((t) => !t.acknowledgedAt).length, [active]);
+  useUnseenAlert(unseen);
 
   const gotIt = (id: string) => {
     // Optimistic: the tap must land instantly even on a weak link. A failure rolls it back.
@@ -149,18 +148,6 @@ export function Kitchen() {
         </p>
         <span className="text-lg text-ink-3 tabular-nums">{active.length} open</span>
         <div className="ml-auto flex items-center gap-3">
-          {!soundOn && (
-            <button
-              type="button"
-              onClick={() => {
-                setSoundOn(true);
-                playNewOrderSound();
-              }}
-              className="inline-flex h-12 items-center gap-2 rounded-full bg-surface-3 px-5 text-lg font-semibold ring-1 ring-hairline-strong ring-inset active:scale-[0.97]"
-            >
-              <Bell size={20} /> Turn on sound
-            </button>
-          )}
           <Link to={`/kitchen/${param === 'bar' ? 'kitchen' : 'bar'}`} className="text-lg text-ink-3 underline underline-offset-4">
             {param === 'bar' ? 'Kitchen' : 'Bar'} screen
           </Link>
@@ -227,8 +214,8 @@ function TicketCard({
       )}
     >
       <div className={cx('flex items-baseline gap-3 px-4 pt-3 pb-2', isVoid && 'text-berry-ink')}>
-        <span className="font-display text-4xl font-bold tabular-nums">#{ticket.number}</span>
-        <span className="min-w-0 flex-1 truncate text-2xl font-semibold">{where(ticket.order)}</span>
+        <span className={cx('font-display font-bold tabular-nums', seen ? 'text-2xl' : 'text-4xl')}>#{ticket.number}</span>
+        <span className={cx('min-w-0 flex-1 truncate font-semibold', seen ? 'text-xl' : 'text-2xl')}>{where(ticket.order)}</span>
         <span
           className={cx(
             'inline-flex items-center gap-1 text-xl font-semibold tabular-nums',
@@ -238,15 +225,15 @@ function TicketCard({
           <Clock size={18} /> {age}m
         </span>
       </div>
-      {ticket.order && <p className="px-4 pb-2 text-lg text-ink-3">Order {ticket.order.reference}</p>}
+      {ticket.order && !seen && <p className="px-4 pb-2 text-lg text-ink-3">Order {ticket.order.reference}</p>}
 
       {isVoid && <p className="mx-4 mb-1 w-fit rounded-md bg-berry px-2 py-0.5 text-lg font-bold text-ember">CANCELLED — STOP MAKING</p>}
 
-      <ul className="flex flex-1 flex-col gap-2 border-t border-hairline px-4 py-3">
+      <ul className={cx('flex flex-1 flex-col border-t border-hairline px-4', seen ? 'gap-1 py-2' : 'gap-2 py-3')}>
         {ticket.lines.map((line) => {
           const stop = line.qtyDelta < 0;
           return (
-            <li key={line.id} className={cx('text-2xl leading-snug', stop && 'text-berry-ink')}>
+            <li key={line.id} className={cx('leading-snug', seen ? 'text-lg' : 'text-2xl', stop && 'text-berry-ink')}>
               <span className={cx('font-bold tabular-nums', stop && 'line-through')}>
                 {stop ? '−' : ''}
                 {Math.abs(line.qtyDelta)}×

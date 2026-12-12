@@ -520,6 +520,8 @@ export interface OrderTicket {
   printedAt: string | null;
   /** Why the slip would not print (a printing PC tried and gave up); null if it never failed. */
   printError?: string | null;
+  /** Which order lines this slip carried — only the by-id read has them. A negative delta is a void. */
+  lines?: { orderItemId: string | null; qtyDelta: number }[];
 }
 
 export interface Order {
@@ -538,6 +540,8 @@ export interface Order {
   /** The linked customer's name/phone — the live per-session read only; lets a table session show who it is locked to. */
   customerName?: string | null;
   customerPhone?: string | null;
+  /** Live only: the table visit this order belongs to has ended. An unpaid table order is then billed on its own, not as the table's tab. */
+  sessionEnded?: boolean;
   /** Computed from `items` (plus `acceptedAt`/`cancelledAt`) — never assigned directly. See `domain/orderStatus.ts`. */
   status: OrderStatus;
   /** Set once, the one remaining whole-order transition. Items stay PENDING until each is started individually. */

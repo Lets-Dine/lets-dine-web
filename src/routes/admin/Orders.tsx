@@ -7,7 +7,7 @@ import { useNow } from '../../state/useNow';
 import { Empty, Loading, PageTitle, Panel, Segmented, useCommand } from '../../components/admin/kit';
 import { PassCard } from '../../components/admin/PassCard';
 import { useOrderSheet } from '../../components/admin/OrderSheet';
-import { PaymentSheet } from '../../components/admin/PaymentSheet';
+import { PayOrderHost } from '../../components/admin/PayOrderHost';
 import { TablePaySheet } from '../../components/admin/TablePaySheet';
 import { useDashboard } from './AdminLayout';
 import { useLaneOrders } from './useLaneOrders';
@@ -178,34 +178,7 @@ export function Orders() {
 
       {orderSheet.sheet}
 
-      {payingOrder?.tableId && <TablePaySheet order={payingOrder} onClose={() => setPayingId(null)} onPaid={reloadOrders} />}
-      <PaymentSheet
-        table={payingOrder && !payingOrder.tableId ? floorBillSubject(payingOrder) : null}
-        orders={payingOrder && !payingOrder.tableId ? [payingOrder] : []}
-        dishes={menuDishes}
-        restaurantName={menu.restaurant.name}
-        legalName={menu.restaurant.legalName}
-        vatPanNumber={menu.restaurant.vatPanNumber}
-        vatRegistered={menu.restaurant.vatRegistered}
-        serviceChargeRate={menu.restaurant.serviceChargeRate}
-        taxRate={menu.restaurant.taxRate}
-        pending={pending}
-        onClose={() => setPayingId(null)}
-        onSettle={(changes) => {
-          if (!payingOrder) return Promise.resolve(false);
-          const order = payingOrder;
-          return run(
-            order.id,
-            () => completeOrderPayment(staff, order, changes.items, changes.method, changes.discount, changes.redeemPoints, changes.customerId, changes.credit),
-            `${order.reference} paid up`,
-          ).then((ok) => {
-            if (ok) reloadOrders();
-            return ok;
-          });
-        }}
-        onEndSession={() => setPayingId(null)}
-        onShowQr={() => setPayingId(null)}
-      />
+      <PayOrderHost order={payingOrder} onClose={() => setPayingId(null)} onPaid={reloadOrders} />
     </>
   );
 }

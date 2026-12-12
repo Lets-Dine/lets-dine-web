@@ -2,6 +2,7 @@ import type { BillLine, DeliveryChannel, ReservationStatus, WeeklyHours } from '
 import { listReservationRows, moveReservation } from './mockReservations';
 import { HISTORY_REF_CEILING, orderHistory } from '../data/history';
 import { SEED_REVIEWS } from '../data/reviews';
+import { listCustomers as listSampleCustomers } from '../data/customers';
 import { DEMO_PIN } from '../data/staff';
 import type { OrderComparison, Period, RevenueComparison, RevenueTrend, TopSellingDish, TrendPeriod } from '../domain/adminMetrics';
 import { buildRevenueTrend, dishPerformance, periodReport } from '../domain/adminMetrics';
@@ -13,6 +14,7 @@ import {
   STATUS_LABEL,
   billableItems,
   canCancelOrder,
+  canChangeCustomer,
   deriveOrderStatus,
   deriveOrderStatusForType,
   nextItemStatus,
@@ -415,6 +417,23 @@ export async function acceptOrder(actor: StaffMember, orderId: string, expected:
     ),
   );
   return updated;
+}
+
+/** Demo only: names the order's customer (and, at a table, the rest of that table's open orders) without touching the roster. */
+export async function setOrderCustomer(actor: StaffMember, orderId: string, customer: { name: string; phone: string } | null): Promise<Order> {
+  authorize(actor, 'orders:advance');
+  await latency();
+  const store = seedQueue(readStore());
+  const order = store.orders.find((o) => o.id === orderId);
+  if (!order) throw new ApiError(404, 'That order is no longer on the queue.');
+  if (!canChangeCustomer(order)) throw new ApiError(400, 'The customer can only be changed on an open dine-in or pick-up order that is not yet billed.');
+
+  const known = customer ? listSampleCustomers().find((c) => c.phone.replace(/\D/g, '') === customer.phone.replace(/\D/g, '')) : undefined;
+  const patch = { customerId: known?.id ?? null, customerName: customer?.name ?? null, customerPhone: customer?.phone ?? null, updatedAt: new Date().toISOString() };
+  const follows = (o: Order) => o.id === orderId || (!!order.tableId && !order.floorName && o.sessionId === order.sessionId && canChangeCustomer(o));
+  const orders = store.orders.map((o) => (follows(o) ? { ...o, ...patch } : o));
+  writeStore({ ...store, orders });
+  return orders.find((o) => o.id === orderId)!;
 }
 
 /** Advances one item's own progress through the kitchen, independent of its siblings. */
@@ -2082,6 +2101,8 @@ export interface ItemOptions {
   comboChoices?: { slot: number; dishId: string }[];
   /** The regular a seated table is for; the live backend puts the visit's first order on them. */
   customerId?: string;
+  /** For the kitchen, e.g. "no onion". Live only; a unit with a different note is its own line. */
+  note?: string;
 }
 
 export interface SettingsPatch {

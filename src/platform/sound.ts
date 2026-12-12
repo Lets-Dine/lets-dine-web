@@ -25,17 +25,70 @@ export function setSoundOn(on: boolean): void {
   }
 }
 
+/** An order landed while the chime was still playing: it gets its own chime right after, not a cut-off of the first. */
+let chimeQueued = false;
+
+function chime(): HTMLAudioElement {
+  if (!newOrderAudio) {
+    const audio = new Audio('/sounds/new-order-2.mp3');
+    audio.addEventListener('ended', () => {
+      if (!chimeQueued) return;
+      chimeQueued = false;
+      void audio.play().catch(() => {});
+    });
+    newOrderAudio = audio;
+  }
+  return newOrderAudio;
+}
+
 export function playNewOrderSound(): void {
   if (typeof Audio === 'undefined' || !isSoundOn()) return;
   try {
-    newOrderAudio ??= new Audio('/sounds/new-order-2.mp3');
-    newOrderAudio.currentTime = 0;
-    void newOrderAudio.play().catch(() => {
-      /* autoplay blocked — no user gesture on this tab yet */
+    const audio = chime();
+    if (!audio.paused && !audio.ended) {
+      chimeQueued = true;
+      return;
+    }
+    audio.currentTime = 0;
+    void audio.play().catch(() => {
+      /* no touch on this page yet: the next alert (they repeat) plays once primeSoundOnFirstTouch has run */
     });
   } catch {
     /* unsupported or blocked */
   }
+}
+
+/**
+ * Browsers refuse sound until someone has touched the page, and Safari wants the chime element itself played inside that
+ * touch. So the first tap or key press anywhere plays it once, muted, which unlocks every later alert — in a background
+ * tab too. Nobody is asked to do anything: signing in or pressing any button is already that touch. Returns its cleanup.
+ */
+export function primeSoundOnFirstTouch(): () => void {
+  if (typeof window === 'undefined' || typeof Audio === 'undefined') return () => {};
+  const events = ['pointerdown', 'keydown'] as const;
+  const stop = () => events.forEach((e) => window.removeEventListener(e, prime, true));
+  function prime() {
+    stop();
+    try {
+      const audio = chime();
+      if (!audio.paused) return;
+      audio.muted = true;
+      void audio
+        .play()
+        .then(() => {
+          audio.pause();
+          audio.currentTime = 0;
+        })
+        .catch(() => {})
+        .finally(() => {
+          audio.muted = false;
+        });
+    } catch {
+      /* unsupported: alerts simply stay silent */
+    }
+  }
+  events.forEach((e) => window.addEventListener(e, prime, true));
+  return stop;
 }
 
 let ctx: AudioContext | null = null;

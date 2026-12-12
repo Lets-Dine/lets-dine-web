@@ -5,7 +5,6 @@ import { Link } from 'react-router-dom';
 import { listQueue as storeOrders } from '../../api/admin';
 import {
   BRANCHES_ENABLED,
-  completeOrderPayment,
   fetchBranchPerformance,
   fetchOrderComparison,
   fetchRevenueComparison,
@@ -14,7 +13,7 @@ import {
   isFeatureLocked,
 } from '../../api/staff';
 import { funnel } from '../../domain/analytics';
-import { byUrgencyThenAge, floorBillSubject, focusMap } from '../../domain/orderStatus';
+import { byUrgencyThenAge, focusMap } from '../../domain/orderStatus';
 import type { TrendPeriod } from '../../domain/adminMetrics';
 import { feedbackSummary, periodReport } from '../../domain/adminMetrics';
 import { formatMoney } from '../../domain/money';
@@ -23,14 +22,13 @@ import { useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
 import { useRefreshOnOrderChange } from '../../state/useRefreshOnOrderChange';
 import { useNow } from '../../state/useNow';
-import { Change, Loading, useCommand, Segmented } from '../../components/admin/kit';
+import { Change, Loading, Segmented } from '../../components/admin/kit';
 import { useCountUp } from '../../components/admin/profile';
 import { LowStockPanel } from '../../components/admin/LowStockPanel';
 import { useOrderSheet } from '../../components/admin/OrderSheet';
 import { PassCardV2 } from '../../components/admin/PassCardV2';
 import { RevenueTrendChart } from '../../components/admin/RevenueTrendChart';
-import { PaymentSheet } from '../../components/admin/PaymentSheet';
-import { TablePaySheet } from '../../components/admin/TablePaySheet';
+import { PayOrderHost } from '../../components/admin/PayOrderHost';
 import { DISPLAY, cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
 import { NewOrderButton } from '../../components/admin/NewOrder';
@@ -105,7 +103,6 @@ export function DashboardV2() {
   const branchesLocked = isFeatureLocked(branchPerformance.error);
   const now = useNow(TICK_MS);
   const [lane, setLane] = useState<Lane>('all');
-  const { pending, run } = useCommand();
 
   const orders = history.data;
   const today = useMemo(() => (orders ? periodReport(orders, 'today') : null), [orders]);
@@ -117,7 +114,6 @@ export function DashboardV2() {
   const working = useMemo(() => queue.filter((o) => o.status !== 'COMPLETED' && o.status !== 'CANCELLED'), [queue]);
   const waiting = working.filter((o) => o.status === 'PENDING');
   const { setPayingId, payingOrder } = usePayingOrder(working);
-  const menuDishes = useMemo(() => menu.dishes.filter((d) => !d.isArchived && d.isAvailable), [menu.dishes]);
 
   /** The same clocks the full pass runs on — one sweep per tick, read by every lane and card. */
   const flags = useMemo(() => focusMap(working, now), [working, now]);
@@ -147,8 +143,24 @@ export function DashboardV2() {
 
   const filtered = useMemo(() => working.filter((o) => inLane(lane, o)).sort(byUrgencyThenAge(flags)), [working, inLane, lane, flags]);
 
-  const shown = filtered.slice(0, PASS_GRID_SIZE);
-  const hiddenCount = filtered.length - shown.length;
+  // On "All", orders nobody has accepted yet get a section of their own, so they can't hide among the rest.
+  const pinned = useMemo(() => (lane === 'all' ? filtered.filter((o) => o.status === 'PENDING') : []), [filtered, lane]);
+  const rest = pinned.length ? filtered.filter((o) => o.status !== 'PENDING') : filtered;
+  const shown = rest.slice(0, PASS_GRID_SIZE);
+  const hiddenCount = rest.length - shown.length;
+  const passCard = (order: Order, i: number) => (
+    <PassCardV2
+      key={order.id}
+      order={order}
+      index={i}
+      focus={flags.get(order.id) ?? null}
+      now={now}
+      onApply={applyOrder}
+      onResync={reloadOrders}
+      onTakePayment={(o) => setPayingId(o.id)}
+      onOpenDetail={orderSheet.open}
+    />
+  );
   const overdue = laneCounts.focus;
 
   const money = (v: number) => formatMoney(v, menu.restaurant.currency);
@@ -223,30 +235,28 @@ export function DashboardV2() {
         ) : filtered.length === 0 ? (
           <p className="py-14 text-center text-[14px] text-ink-3">Nothing in this lane right now.</p>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            {shown.map((order, i) => (
-              <PassCardV2
-                key={order.id}
-                order={order}
-                index={i}
-                focus={flags.get(order.id) ?? null}
-                now={now}
-                onApply={applyOrder}
-                onResync={reloadOrders}
-                onTakePayment={(o) => setPayingId(o.id)}
-                onOpenDetail={orderSheet.open}
-              />
-            ))}
-            {hiddenCount > 0 && (
-              <Link
-                to="/admin/orders"
-                className="grid min-h-32 place-items-center gap-1 rounded-3xl border border-dashed border-hairline-strong px-4 py-6 text-center transition-[background-color,scale] duration-200 hover:bg-surface-2 active:scale-[0.98]"
-              >
-                <span className="text-[22px] font-bold tnum text-flame-1">+{hiddenCount}</span>
-                <span className="text-[13px] font-semibold text-ink-3">more on the pass</span>
-              </Link>
+          <>
+            {pinned.length > 0 && (
+              <div className="mb-8">
+                <h3 className="mb-3 text-[14px] font-semibold text-flame-1 tnum">Needs accepting · {pinned.length}</h3>
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">{pinned.map(passCard)}</div>
+              </div>
             )}
-          </div>
+            {rest.length > 0 && (
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {shown.map(passCard)}
+                {hiddenCount > 0 && (
+                  <Link
+                    to="/admin/orders"
+                    className="grid min-h-32 place-items-center gap-1 rounded-3xl border border-dashed border-hairline-strong px-4 py-6 text-center transition-[background-color,scale] duration-200 hover:bg-surface-2 active:scale-[0.98]"
+                  >
+                    <span className="text-[22px] font-bold tnum text-flame-1">+{hiddenCount}</span>
+                    <span className="text-[13px] font-semibold text-ink-3">more on the pass</span>
+                  </Link>
+                )}
+              </div>
+            )}
+          </>
         )}
       </section>
 
@@ -372,46 +382,7 @@ export function DashboardV2() {
 
       {orderSheet.sheet}
 
-      {payingOrder?.tableId && <TablePaySheet order={payingOrder} onClose={() => setPayingId(null)} onPaid={reloadOrders} />}
-      <PaymentSheet
-        table={payingOrder && !payingOrder.tableId ? floorBillSubject(payingOrder) : null}
-        orders={payingOrder && !payingOrder.tableId ? [payingOrder] : []}
-        dishes={menuDishes}
-        restaurantName={menu.restaurant.name}
-        legalName={menu.restaurant.legalName}
-        vatPanNumber={menu.restaurant.vatPanNumber}
-        vatRegistered={menu.restaurant.vatRegistered}
-        serviceChargeRate={menu.restaurant.serviceChargeRate}
-        taxRate={menu.restaurant.taxRate}
-        pending={pending}
-        onClose={() => setPayingId(null)}
-        onSettle={(changes) => {
-          if (!payingOrder) return Promise.resolve(false);
-          const order = payingOrder;
-          return run(
-            order.id,
-            () =>
-              completeOrderPayment(
-                staff,
-                order,
-                changes.items,
-                changes.method,
-                changes.discount,
-                changes.redeemPoints,
-                changes.customerId,
-                changes.credit,
-                changes.paidNow,
-                changes.dueInDays,
-              ),
-            `${order.reference} paid up`,
-          ).then((ok) => {
-            if (ok) reloadOrders();
-            return ok;
-          });
-        }}
-        onEndSession={() => setPayingId(null)}
-        onShowQr={() => setPayingId(null)}
-      />
+      <PayOrderHost order={payingOrder} onClose={() => setPayingId(null)} onPaid={reloadOrders} />
     </div>
   );
 }

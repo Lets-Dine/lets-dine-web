@@ -21,7 +21,7 @@ import { SegmentPill, hueOf } from '../../components/admin/CustomerSheet';
 import { SaleActions, StatusChip, owedOn } from '../../components/admin/SaleSettle';
 import { LoyaltyPanel } from '../../components/admin/Loyalty';
 import { useOrderSheet } from '../../components/admin/OrderSheet';
-import { PaymentSheet } from '../../components/admin/PaymentSheet';
+import { PayOrderHost } from '../../components/admin/PayOrderHost';
 import { TablePaySheet } from '../../components/admin/TablePaySheet';
 import { Alert, Check, ChevronLeft, Contact, Copy, Plate, Send, Sliders } from '../../components/icons';
 import { Block, FloatingBar, Num, TiltCard, reduced, useAway, useCountUp } from '../../components/admin/profile';
@@ -376,34 +376,7 @@ function Page({ item: base, profile, reloadProfile }: { item: CustomerListItem; 
 
       {orderSheet.sheet}
 
-      {payingOrder?.tableId && <TablePaySheet order={payingOrder} onClose={() => setPayingId(null)} onPaid={reloadOrders} />}
-      <PaymentSheet
-        table={payingOrder && !payingOrder.tableId ? floorBillSubject(payingOrder) : null}
-        orders={payingOrder && !payingOrder.tableId ? [payingOrder] : []}
-        dishes={menuDishes}
-        restaurantName={menu.restaurant.name}
-        legalName={menu.restaurant.legalName}
-        vatPanNumber={menu.restaurant.vatPanNumber}
-        vatRegistered={menu.restaurant.vatRegistered}
-        serviceChargeRate={menu.restaurant.serviceChargeRate}
-        taxRate={menu.restaurant.taxRate}
-        pending={payBusy}
-        onClose={() => setPayingId(null)}
-        onSettle={(changes) => {
-          if (!payingOrder) return Promise.resolve(false);
-          const order = payingOrder;
-          return payRun(
-            order.id,
-            () => completeOrderPayment(staff, order, changes.items, changes.method, changes.discount, changes.redeemPoints, changes.customerId, changes.credit, changes.paidNow, changes.dueInDays),
-            `${order.reference} paid up`,
-          ).then((ok) => {
-            if (ok) refreshAfter();
-            return ok;
-          });
-        }}
-        onEndSession={() => setPayingId(null)}
-        onShowQr={() => setPayingId(null)}
-      />
+      <PayOrderHost order={payingOrder} onClose={() => setPayingId(null)} onPaid={refreshAfter} />
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { SetupGuide } from '../../components/admin/SetupGuide';
 import { SubscriptionProvider, useSubscription } from '../../state/SubscriptionContext';
 import { AdminThemeToggle } from '../../state/AdminTheme';
 import { usePageTitle } from '../../state/usePageTitle';
+import { useUnseenAlert } from '../../state/useUnseenAlert';
 import { BranchSwitcher } from '../../components/admin/BranchSwitcher';
 import { FEEDBACK_ENABLED } from '../../api/feedback';
 import { UserMenu } from '../../components/admin/UserMenu';
@@ -28,7 +29,7 @@ import { RestaurantCard } from '../../components/admin/RestaurantCard';
 import { LockedScreen, PlanChip, SubscriptionBanner } from '../../components/admin/SubscriptionBits';
 import { DISPLAY, GLASS, cx } from '../../components/ui';
 import { Alert, Bike, Box, Building, Cash, CalendarDays, ChevronRight, Contact, Eye, Folder, Grid, Handshake, History, Layers, MapPin, Megaphone, Plate, Plus, Qr, Receipt, Sliders, Sparkle, Table, Ticket, TrendUp, Users } from '../../components/icons';
-import { playNewOrderSound } from '../../platform/sound';
+import { playNewOrderSound, primeSoundOnFirstTouch } from '../../platform/sound';
 import { haptic } from '../../platform/haptics';
 
 /**
@@ -204,6 +205,8 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
   // Accordion: undefined = follow the group holding the current page, null = all closed, string = the group the user picked.
   const [pickedGroup, setPickedGroup] = useState<string | null | undefined>(undefined);
   const alive = useRef(true);
+  // Unlocks the new-order chime on the first tap anywhere, silently — see `primeSoundOnFirstTouch`.
+  useEffect(() => primeSoundOnFirstTouch(), []);
   /** `null` until the queue has loaded once — the first load seeds this silently, it never sounds the alert. */
   const knownOrderIds = useRef<Set<string> | null>(null);
 
@@ -336,6 +339,7 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
   usePageTitle(`${activeLabel ?? 'Dashboard'} · ${menu?.restaurant.name ?? "FeastoX"} admin`);
 
   const waiting = useMemo(() => (orders ?? []).filter((o) => o.status === 'PENDING').length, [orders]);
+  useUnseenAlert(waiting);
 
   const dashboard = useMemo<DashboardValue | null>(
     () =>
@@ -457,7 +461,7 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
           </header>
 
           <main className="mx-auto w-full px-5 pb-[calc(6rem+var(--safe-b))] pt-6 sm:px-8 lg:max-w-[80%] lg:px-12 lg:py-9">
-            {!locked && !onPlanPage && subscription.notice && <SubscriptionBanner notice={subscription.notice} onDismiss={subscription.dismissNotice} />}
+            {!locked && !onPlanPage && subscription.notice &&<SubscriptionBanner notice={subscription.notice} onDismiss={subscription.dismissNotice} />}
             {locked ? (
               canManagePlan ? (
                 onBillingPage ? (

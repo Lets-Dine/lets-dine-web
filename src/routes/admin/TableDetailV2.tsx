@@ -1,3 +1,4 @@
+import { OrderCustomer, SeatedGuest } from '../../components/admin/OrderCustomer';
 import { SeatCustomer, readSeatedCustomer, rememberSeatedCustomer } from '../../components/admin/SeatCustomer';
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -14,11 +15,12 @@ import {
   mergeTableSession,
   regenerateQr,
   rejectOrder,
+  setOrderCustomer,
   setTableActive,
   startTableSession,
   updateTable,
 } from '../../api/staff';
-import { STATUS_LABEL, canCancelOrder } from '../../domain/orderStatus';
+import { STATUS_LABEL, canCancelOrder, canChangeCustomer } from '../../domain/orderStatus';
 import { useAuth, useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
 import { useToast } from '../../state/ToastContext';
@@ -29,7 +31,7 @@ import { PaymentSheet } from '../../components/admin/PaymentSheet';
 import type { Order } from '../../domain/types';
 import { DishOptionsDialog } from '../../components/admin/DishOptionsDialog';
 import { ItemRow, Progress } from '../../components/admin/OrderLines';
-import { DishTilePicker, useTicketDraft } from '../../components/admin/DishTilePicker';
+import { DishTilePicker, LineNote, useTicketDraft } from '../../components/admin/DishTilePicker';
 import { useCountUp } from '../../components/admin/profile';
 import { formatMoney } from '../../domain/money';
 import { ADMIN_GHOST, ADMIN_PRIMARY, ADMIN_TINY, Confirm, Empty, Loading, Select, StatusPill, useCommand } from '../../components/admin/kit';
@@ -87,7 +89,8 @@ export function TableDetailV2() {
   }, [tablesTick, reloadTables]);
 
   const table = tables.data?.find((t) => t.id === tableId) ?? null;
-  // Who staff seated this table for, if anyone: the visit's first order goes on them.
+  // Who staff seated this table for, if anyone: the visit's first order goes on them. Kept in the browser, so changing it re-renders by hand.
+  const [, setSeatedTick] = useState(0);
   const seatedFor = readSeatedCustomer(table?.currentSessionId);
   const editable = allows('tables:edit');
   const navigate = useNavigate();
@@ -100,6 +103,9 @@ export function TableDetailV2() {
   const billed = useAsync(() => (sessionId ? fetchBilledItems(sessionId) : Promise.resolve(null)), [sessionId]);
   const visitOrders = visit.data ?? [];
   const openCount = visitOrders.filter((o) => isTableOpen(o.status)).length;
+  // The order that carries the visit's customer: an open one (changing it moves the whole visit), else the latest one that
+  // has a customer, read-only once billed. With neither, the next order is what a change applies to (see `SeatedGuest`).
+  const customerOrder = visitOrders.find((o) => isTableOpen(o.status)) ?? [...visitOrders].filter((o) => o.customerId).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0] ?? null;
   // Newest round first.
   const orderedVisitOrders = useMemo(() => [...visitOrders].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)), [visitOrders]);
 
@@ -119,6 +125,7 @@ export function TableDetailV2() {
     add: addToDraft,
     pick: pickDish,
     changeQty,
+    setNote,
     describe,
     counts,
     total: draftTotal,
@@ -146,14 +153,18 @@ export function TableDetailV2() {
     act(
       'place',
       async () => {
-        for (const { dish, qty, variantId, addOnIds, comboChoices } of draft)
+        let last: Order | null = null;
+        for (const { dish, qty, variantId, addOnIds, comboChoices, note } of draft)
           for (let i = 0; i < qty; i++)
-            await addOrderItem(staff, table!.id, dish.id, {
+            last = await addOrderItem(staff, table!.id, dish.id, {
               variantId,
               addOnIds,
               comboChoices,
               customerId: seatedFor?.id,
+              note: note.trim() || undefined,
             });
+        // A guest typed in after seating has no id yet: the first order exists now, so save them onto it (the server upserts by phone).
+        if (last && seatedFor && !seatedFor.id && seatedFor.phone && !last.customerId) await setOrderCustomer(staff, last.id, { name: seatedFor.name, phone: seatedFor.phone });
       },
       'Order placed for the table',
     );
@@ -267,7 +278,7 @@ export function TableDetailV2() {
                     ? "If a diner can't or won't scan the QR themselves, seat them here and place their order on their behalf — the same visit a scan would have started."
                     : 'Ask a manager to seat this table.'}
               </p>
-              {canOrder && !disabled && (
+              {canOrder && !disabled && !choosingCustomer && (
                 <button
                   type="button"
                   className={cx(ADMIN_PRIMARY, 'mt-7 h-12 px-7 text-[15px]')}
@@ -294,10 +305,20 @@ export function TableDetailV2() {
             </div>
           ) : (
             <>
-              {seatedFor && (
-                <p className="text-[13.5px] text-ink-3">
-                  Seated for <span className="font-semibold text-ink">{seatedFor.name}</span>
-                </p>
+              {canOrder && (
+                <div className="max-w-md">
+                  {customerOrder ? (
+                    <OrderCustomer order={customerOrder} editable={canChangeCustomer(customerOrder)} onApply={() => visit.reload()} />
+                  ) : (
+                    <SeatedGuest
+                      value={seatedFor}
+                      onChange={(c) => {
+                        rememberSeatedCustomer(sessionId ?? '', c ?? undefined);
+                        setSeatedTick((n) => n + 1);
+                      }}
+                    />
+                  )}
+                </div>
               )}
               {canOrder && (
                 <Section title="Add to the table" aside={draftCount > 0 ? `${draftCount} on the ticket` : undefined}>
@@ -318,7 +339,8 @@ export function TableDetailV2() {
                         {draft.map((line) => {
                           const detail = describe(line);
                           return (
-                            <li key={line.key} className="flex animate-rise items-center gap-3 py-2.5 first:pt-0">
+                            <li key={line.key} className="animate-rise py-2.5 first:pt-0">
+                             <div className="flex items-center gap-3">
                               <span className="min-w-0 flex-1">
                                 <span className="block truncate text-[14.5px] font-semibold">{line.dish.name}</span>
                                 {detail && <span className="block truncate text-[12.5px] text-ink-3">{detail}</span>}
@@ -332,6 +354,10 @@ export function TableDetailV2() {
                               >
                                 <X size={15} />
                               </button>
+                             </div>
+                             <div className="mt-1.5">
+                               <LineNote value={line.note} onChange={(note) => setNote(line.key, note)} tone="text-ink-3" />
+                             </div>
                             </li>
                           );
                         })}

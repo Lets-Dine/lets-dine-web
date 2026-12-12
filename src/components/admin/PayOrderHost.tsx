@@ -10,7 +10,8 @@ import { useCommand } from './kit';
 
 /**
  * Takes payment for the one order a screen is paying: a table order opens its table's sheet on this order's
- * lines (the whole tab for staff who can't split); floor and quick-sale orders are billed on their own.
+ * lines (the whole tab for staff who can't split); floor and quick-sale orders — and a table order whose visit has
+ * ended — are billed on their own.
  * Shared by the Orders pass and the order page.
  */
 export function PayOrderHost({ order, onClose, onPaid }: { order: Order | null; onClose: () => void; onPaid: () => void }) {
@@ -18,11 +19,12 @@ export function PayOrderHost({ order, onClose, onPaid }: { order: Order | null; 
   const staff = useStaff();
   const { pending, run } = useCommand();
   const dishes = useMemo(() => menu.dishes.filter((d) => !d.isArchived && d.isAvailable), [menu.dishes]);
-  const own = order && !order.tableId ? order : null;
+  // A table order whose visit has ended can no longer be paid as part of the table's tab; it is billed on its own, like a floor order.
+  const own = order && (!order.tableId || order.sessionEnded) ? order : null;
 
   return (
     <>
-      {order?.tableId && <TablePaySheet order={order} onClose={onClose} onPaid={onPaid} />}
+      {order?.tableId && !order.sessionEnded && <TablePaySheet order={order} onClose={onClose} onPaid={onPaid} />}
       <PaymentSheet
         table={own ? floorBillSubject(own) : null}
         orders={own ? [own] : []}

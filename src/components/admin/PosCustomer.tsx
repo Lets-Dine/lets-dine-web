@@ -9,6 +9,8 @@ import { cx } from '../ui';
 export interface Guest {
   name: string;
   phone: string;
+  /** Set when a regular was picked from the list (not typed in) — lets a caller that needs the id skip a lookup. */
+  id?: string;
 }
 
 const FIELD = 'h-11 w-full rounded-lg bg-surface px-3 text-[15px] text-ink outline-none ring-1 ring-hairline ring-inset placeholder:text-ink-4 focus:ring-[1.5px] focus:ring-flame-2/50';
@@ -18,8 +20,23 @@ const FIELD = 'h-11 w-full rounded-lg bg-surface px-3 text-[15px] text-ink outli
  * it never competes with the dishes; open it is a search with matches right under it. A new guest is saved with the order
  * (the server upserts by phone), which is why a name and phone are all it takes.
  */
-export function PosCustomer({ value, onChange, required, disabled }: { value: Guest | null; onChange: (g: Guest | null) => void; required?: boolean; disabled?: boolean }) {
-  const [open, setOpen] = useState(false);
+export function PosCustomer({
+  value,
+  onChange,
+  required,
+  disabled,
+  defaultOpen,
+  onClose,
+}: {
+  value: Guest | null;
+  onChange: (g: Guest | null) => void;
+  required?: boolean;
+  disabled?: boolean;
+  /** Start as the search rather than the closed "Add customer" line — for a caller that already asked to change. */
+  defaultOpen?: boolean;
+  onClose?: () => void;
+}) {
+  const [open, setOpen] = useState(Boolean(defaultOpen));
   const [query, setQuery] = useState('');
   const [adding, setAdding] = useState<Guest | null>(null);
   const [results, setResults] = useState<{ q: string; rows: CustomerListItem[] }>({ q: '', rows: [] });
@@ -45,6 +62,7 @@ export function PosCustomer({ value, onChange, required, disabled }: { value: Gu
     setOpen(false);
     setAdding(null);
     setQuery('');
+    onClose?.();
   };
   const pick = (g: Guest) => {
     onChange(g);
@@ -143,7 +161,7 @@ export function PosCustomer({ value, onChange, required, disabled }: { value: Gu
         <ul aria-label="Matching customers">
           {matches.map((c) => (
             <li key={c.id}>
-              <button type="button" onClick={() => pick(c)} className="flex min-h-12 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors hover:bg-surface-3">
+              <button type="button" onClick={() => pick({ id: c.id, name: c.name, phone: c.phone })} className="flex min-h-12 w-full items-center gap-2 rounded-lg px-2 text-left transition-colors hover:bg-surface-3">
                 <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-ink">{c.name}</span>
                 <span className="shrink-0 text-[12.5px] text-ink-3 tnum">{c.phone}</span>
               </button>

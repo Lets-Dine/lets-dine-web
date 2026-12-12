@@ -21,11 +21,11 @@ import { useHeldTickets } from '../../state/useHeldTickets';
 import type { HeldTicket } from '../../state/useHeldTickets';
 import { Avatar } from '../../components/admin/Avatar';
 import { DishOptionsDialog, orderableOptions } from '../../components/admin/DishOptionsDialog';
-import { useTicketDraft } from '../../components/admin/DishTilePicker';
+import { LineNote, useTicketDraft } from '../../components/admin/DishTilePicker';
 import { Empty, Loading, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { useOrderSheet } from '../../components/admin/OrderSheet';
 import { PassCardV2 } from '../../components/admin/PassCardV2';
-import { PaymentSheet } from '../../components/admin/PaymentSheet';
+import { PayOrderHost } from '../../components/admin/PayOrderHost';
 import type { CustomerPayQr } from '../../components/admin/PaymentSheet';
 import { Key, PosGrid, usePosMenu } from '../../components/admin/PosV2Grid';
 import { HeldSheet, ReceiptsSheet } from '../../components/admin/PosSheets';
@@ -463,34 +463,7 @@ function PosOrders() {
         </div>
       )}
       {orderSheet.sheet}
-      {payingOrder?.tableId && <TablePaySheet order={payingOrder} onClose={() => setPayingId(null)} onPaid={reloadOrders} />}
-      <PaymentSheet
-        table={payingOrder && !payingOrder.tableId ? floorBillSubject(payingOrder) : null}
-        orders={payingOrder && !payingOrder.tableId ? [payingOrder] : []}
-        dishes={menuDishes}
-        restaurantName={menu.restaurant.name}
-        legalName={menu.restaurant.legalName}
-        vatPanNumber={menu.restaurant.vatPanNumber}
-        vatRegistered={menu.restaurant.vatRegistered}
-        serviceChargeRate={menu.restaurant.serviceChargeRate}
-        taxRate={menu.restaurant.taxRate}
-        pending={pending}
-        onClose={() => setPayingId(null)}
-        onSettle={(changes) => {
-          if (!payingOrder || payingOrder.tableId) return Promise.resolve(false);
-          const order = payingOrder;
-          return run(
-            order.id,
-            () => completeOrderPayment(staff, order, changes.items, changes.method, changes.discount, changes.redeemPoints, changes.customerId, changes.credit, undefined, undefined, changes.paymentMethodConfigId, changes.accountId),
-            `${order.reference} paid up`,
-          ).then((ok) => {
-            if (ok) reloadOrders();
-            return ok;
-          });
-        }}
-        onEndSession={() => setPayingId(null)}
-        onShowQr={() => setPayingId(null)}
-      />
+      <PayOrderHost order={payingOrder} onClose={() => setPayingId(null)} onPaid={reloadOrders} />
     </div>
   );
 }
@@ -942,7 +915,7 @@ function Terminal({
       floorId: target.kind === 'FLOOR' ? target.floor.id : undefined,
       customer: guest && guestShown ? { phone: guest.phone, name: guest.name } : undefined,
       deliveryAddress: isDelivery ? address.trim() : undefined,
-      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, quantity: l.qty, variantId: l.variantId ?? undefined, addOnIds: l.addOnIds, comboChoices: l.comboChoices })),
+      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, quantity: l.qty, variantId: l.variantId ?? undefined, addOnIds: l.addOnIds, comboChoices: l.comboChoices, note: l.note.trim() || undefined })),
       floorVisitorName: target.kind === 'FLOOR' && spot.trim() ? spot.trim() : undefined,
     };
     const payload = JSON.stringify(input);
@@ -1314,13 +1287,18 @@ function Terminal({
                 {ticket.draft.map((line) => {
                   const detail = ticket.describe(line);
                   return (
-                    <li key={line.key} className="flex animate-rise items-center gap-3 py-2.5">
+                    <li key={line.key} className="animate-rise py-2.5">
+                     <div className="flex items-center gap-3">
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[15px] font-semibold">{line.dish.name}</span>
                         {detail && <span className="block truncate text-[12.5px] text-ink-3">{detail}</span>}
                       </span>
                       <span className="shrink-0 font-mono text-[13px] text-ink-3 tnum">{formatMoney(ticket.priceOf(line) * line.qty, currency)}</span>
                       <QuantityStepper value={line.qty} onChange={(n) => changeQty(line.key, n - line.qty)} size="sm" min={0} />
+                     </div>
+                     <div className="mt-1.5">
+                       <LineNote value={line.note} onChange={(note) => ticket.setNote(line.key, note)} tone="text-ink-3" />
+                     </div>
                     </li>
                   );
                 })}

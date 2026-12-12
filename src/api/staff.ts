@@ -362,6 +362,10 @@ export function acceptOrder(actor: StaffMember, orderId: string, expected: 'PEND
   return IS_LIVE_API ? live.acceptOrder(orderId, expected) : mock.acceptOrder(actor, orderId, expected);
 }
 
+export function setOrderCustomer(actor: StaffMember, orderId: string, customer: { name: string; phone: string } | null): Promise<Order> {
+  return IS_LIVE_API ? live.setOrderCustomer(orderId, customer) : mock.setOrderCustomer(actor, orderId, customer);
+}
+
 export function advanceOrderItem(actor: StaffMember, orderId: string, itemId: string, expected: ItemStatus): Promise<Order> {
   return IS_LIVE_API
     ? live.advanceOrderItem(orderId, itemId, expected)

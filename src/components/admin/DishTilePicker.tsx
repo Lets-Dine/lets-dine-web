@@ -5,7 +5,7 @@ import type { Dish, Menu } from '../../domain/types';
 import { formatMoney } from '../../domain/money';
 import { haptic } from '../../platform/haptics';
 import { DishImage, QuantityStepper } from '../Bits';
-import { Check, Search, X } from '../icons';
+import { Check, Plus, Search, X } from '../icons';
 import { CHIP, CHIP_OFF, CHIP_ON, cx } from '../ui';
 import { orderableOptions } from './DishOptionsDialog';
 import type { DishSelection } from './DishOptionsDialog';
@@ -21,6 +21,8 @@ export interface DraftLine extends TicketLine {
   variantId: string | null;
   addOnIds: string[];
   comboChoices: ComboChoice[];
+  /** For the kitchen, e.g. "no onion". Not part of the line's identity: two of the same dish still merge, keeping the first note. */
+  note: string;
 }
 
 /**
@@ -38,7 +40,7 @@ export function useTicketDraft(menu: Menu) {
     const key = [dish.id, variantId, addOnIds.join(','), choiceKey(comboChoices)].join('|');
     const qty = sel.quantity ?? 1;
     setDraft((d) =>
-      d.some((l) => l.key === key) ? d.map((l) => (l.key === key ? { ...l, qty: l.qty + qty } : l)) : [...d, { key, dish, variantId, addOnIds, comboChoices, qty }],
+      d.some((l) => l.key === key) ? d.map((l) => (l.key === key ? { ...l, qty: l.qty + qty } : l)) : [...d, { key, dish, variantId, addOnIds, comboChoices, qty, note: '' }],
     );
     haptic.select();
   };
@@ -49,6 +51,7 @@ export function useTicketDraft(menu: Menu) {
   };
   const changeQty = (key: string, by: number) =>
     setDraft((d) => d.flatMap((l) => (l.key !== key ? [l] : l.qty + by > 0 ? [{ ...l, qty: l.qty + by }] : [])));
+  const setNote = (key: string, note: string) => setDraft((d) => d.map((l) => (l.key === key ? { ...l, note } : l)));
   /** "Large · 2× Extra cheese" — what makes two lines of the same dish tell apart. */
   const describe = (l: TicketLine) => {
     const line = l as DraftLine;
@@ -82,11 +85,95 @@ export function useTicketDraft(menu: Menu) {
     add,
     pick,
     changeQty,
+    setNote,
     describe,
     counts,
     total,
     priceOf,
   };
+}
+
+/** What kitchens are most often asked to change: one tap adds it to the note. */
+const QUICK_NOTES = ['No onion', 'No garlic', 'Less spicy', 'Extra spicy', 'No salt', 'Take away'];
+
+/**
+ * A dish's note for the kitchen. At rest it is a pill you can hit with a thumb: "Note" when empty, the note itself
+ * (tinted, so a dish with an instruction stands out on the ticket) when written. Opening it gives a full-width field and
+ * one-tap common requests that add to or lift out of the note; Done, Enter or Esc closes it. It closes only on purpose —
+ * closing on blur would swallow the first tap on a quick note.
+ * `tone` carries the surface's own text colour; borders and fills follow it, so the docket and the till share one control.
+ */
+export function LineNote({ value, onChange, tone }: { value: string; onChange: (note: string) => void; tone: string }) {
+  const [open, setOpen] = useState(false);
+  const parts = value.split(',').map((p) => p.trim()).filter(Boolean);
+  const has = (q: string) => parts.some((p) => p.toLowerCase() === q.toLowerCase());
+  const toggle = (q: string) => onChange((has(q) ? parts.filter((p) => p.toLowerCase() !== q.toLowerCase()) : [...parts, q]).join(', '));
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={value ? `Edit note: ${value}` : 'Add a note for the kitchen'}
+        className={cx(
+          'inline-flex h-8 max-w-full items-center gap-1.5 rounded-full px-3 text-[12.5px] transition-colors active:scale-[0.98]',
+          value ? 'bg-flame/12 font-semibold text-flame-3 ring-1 ring-flame/30 ring-inset' : cx('ring-1 ring-current/25 ring-inset hover:bg-current/5', tone),
+        )}
+      >
+        {value ? <span className="truncate">{value}</span> : (
+          <>
+            <Plus size={12} /> Note
+          </>
+        )}
+      </button>
+    );
+  }
+
+  const close = () => setOpen(false);
+  return (
+    <div className={cx('grid gap-2 rounded-xl bg-current/5 p-2.5 ring-1 ring-current/15 ring-inset', tone)}>
+      <input
+        autoFocus
+        value={value}
+        maxLength={280}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' && e.key !== 'Escape') return;
+          e.preventDefault();
+          close();
+        }}
+        placeholder="Note for the kitchen"
+        aria-label="Note for the kitchen"
+        enterKeyHint="done"
+        className="h-10 w-full rounded-lg bg-surface px-3 text-[14.5px] text-ink outline-none ring-1 ring-hairline ring-inset placeholder:text-ink-4 focus:ring-[1.5px] focus:ring-flame-2/60"
+      />
+      <div className="flex flex-wrap gap-1.5">
+        {QUICK_NOTES.map((q) => (
+          <button
+            key={q}
+            type="button"
+            aria-pressed={has(q)}
+            onClick={() => toggle(q)}
+            className={cx('h-8 rounded-full px-3 text-[12.5px] font-semibold transition-colors active:scale-[0.97]', has(q) ? 'bg-flame text-white' : 'ring-1 ring-current/25 ring-inset hover:bg-current/8')}
+          >
+            {q}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        {value ? (
+          <button type="button" onClick={() => onChange('')} className="h-8 rounded-full px-2.5 text-[12.5px] font-semibold opacity-70 hover:opacity-100">
+            Clear
+          </button>
+        ) : (
+          <span />
+        )}
+        <button type="button" onClick={close} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-flame px-4 text-[13px] font-semibold text-white active:scale-[0.97]">
+          <Check size={13} /> Done
+        </button>
+      </div>
+    </div>
+  );
 }
 
 /**
