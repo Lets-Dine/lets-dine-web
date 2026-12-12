@@ -1125,13 +1125,13 @@ export function PaymentSheet({
                           ? 'bg-mint/12 text-black ring-mint/25 hover:bg-mint/20 hover:ring-mint/45'
                           : m.kind === 'DYNAMIC_QR' || m.kind === 'STATIC_QR'
                             ? 'bg-[oklch(0.62_0.13_250)]/12 text-black ring-[oklch(0.62_0.13_250)]/25 hover:bg-[oklch(0.62_0.13_250)]/20 hover:ring-[oklch(0.62_0.13_250)]/45'
-                            : 'bg-surface text-ink-2 ring-hairline hover:bg-surface-2 hover:ring-hairline-strong';
+                            : 'bg-[oklch(0.879_0.033_85)] text-[oklch(0.232_0.019_70)] ring-[oklch(0.232_0.019_70)]/15 hover:ring-[oklch(0.232_0.019_70)]/35';
                       const iconTone =
                         m.kind === 'CASH'
                           ? 'text-mint-ink'
                           : m.kind === 'DYNAMIC_QR' || m.kind === 'STATIC_QR'
                             ? 'text-[oklch(0.62_0.13_250)]'
-                            : 'text-ink-2';
+                            : 'text-[oklch(0.463_0.031_74)]';
                       return (
                         <button
                           key={m.id}
@@ -1163,6 +1163,7 @@ export function PaymentSheet({
                             {m.kind === 'CASH' || m.kind === 'MANUAL' ? <Cash size={15} /> : <Qr size={15} />}
                           </span>
                           <span>{isProcessing ? 'Processing…' : m.name}</span>
+                          {pendingMethod?.id === m.id && <Check size={14} />}
                         </button>
                       );
                     })}

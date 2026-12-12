@@ -510,6 +510,18 @@ export interface Payment {
   refunds: PaymentRefund[];
 }
 
+export interface OrderTicket {
+  id: string;
+  station: KitchenStation;
+  number: number;
+  createdAt: string;
+  acknowledgedAt: string | null;
+  readyAt: string | null;
+  printedAt: string | null;
+  /** Why the slip would not print (a printing PC tried and gave up); null if it never failed. */
+  printError?: string | null;
+}
+
 export interface Order {
   id: string;
   reference: string;
@@ -549,6 +561,8 @@ export interface Order {
   updatedAt: string;
   completedAt: string | null;
   reviewedDishIds: string[];
+  /** Live order-by-id read only: the KOT/BOT slips sent for it. Absent everywhere else. */
+  tickets?: OrderTicket[];
   /** Snapshotted at order time — only meaningful for a delivery order. */
   deliveryAddress: string | null;
   /** Where the diner's device was when they shared it at checkout; `deliveryAddress` is then its label. Both set or both null. */

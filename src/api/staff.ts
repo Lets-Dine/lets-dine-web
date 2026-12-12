@@ -465,6 +465,9 @@ export function fetchBranchPerformance(from?: string, to?: string): Promise<Bran
 export const reprintKitchenTickets = (orderId: string): Promise<{ jobs: number }> =>
   IS_LIVE_API ? live.reprintKitchenTickets(orderId) : Promise.reject(new Error('Printing needs the live backend.'));
 
+export const retryFailedPrints = (orderId: string): Promise<{ jobs: number }> =>
+  IS_LIVE_API ? live.retryFailedPrints(orderId) : Promise.reject(new Error('Printing needs the live backend.'));
+
 export const fetchPaymentApprovers = (): Promise<live.PaymentApprover[]> => (IS_LIVE_API ? live.fetchPaymentApprovers() : Promise.resolve([]));
 
 export function updateStaffDetails(

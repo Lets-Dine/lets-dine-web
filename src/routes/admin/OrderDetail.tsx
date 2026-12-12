@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { fetchOrder, listPayments, reprintKitchenTickets } from '../../api/staff';
+import { fetchOrder, listPayments, reprintKitchenTickets, retryFailedPrints } from '../../api/staff';
 import { formatMoney } from '../../domain/money';
 import { STATUS_LABEL, billableItems, focusMap, itemStatusSummary, unpaidTotal } from '../../domain/orderStatus';
 import type { Order, Payment } from '../../domain/types';
@@ -35,7 +35,9 @@ export function OrderDetail() {
   const fetched = useAsync(() => fetchOrder(staff, orderId), [staff, orderId]);
   // Open orders live in the dashboard (pushed updates land there); a finished one only comes from the fetch.
   const [local, setLocal] = useState<Order | null>(null);
-  const order = orders.find((o) => o.id === orderId) ?? (local?.id === orderId ? local : null) ?? fetched.data;
+  const current = orders.find((o) => o.id === orderId) ?? (local?.id === orderId ? local : null) ?? fetched.data;
+  // Only the by-id read carries the tickets, so lay them over whichever copy is showing.
+  const order = current && fetched.data?.tickets ? { ...current, tickets: fetched.data.tickets } : current;
 
   if (!order) {
     if (fetched.loading) return <Loading label="Reading the order…" />;
@@ -293,6 +295,51 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
               ))}
             </ul>
           </Section>
+          {order.tickets && order.tickets.length > 0 && (
+            <Section delay={120} title="Kitchen tickets" hint={`${order.tickets.length} sent`}>
+              <ul className="grid gap-2.5 text-[14px]">
+                {order.tickets.map((t) => {
+                  const [state, at, tone] = t.readyAt
+                    ? ['Ready', t.readyAt, 'bg-mint/16 text-mint-ink']
+                    : t.acknowledgedAt
+                      ? ['Seen', t.acknowledgedAt, 'bg-pass/16 text-pass']
+                      : t.printError
+                        ? ['Print failed', t.createdAt, 'bg-berry/14 text-berry-ink']
+                        : t.printedAt
+                          ? ['Printed', t.printedAt, 'bg-gold/15 text-gold-ink']
+                          : ['Sent', t.createdAt, 'bg-flame-3/18 text-pending-ink'];
+                  return (
+                    <li key={t.id} className="flex items-center gap-3">
+                      <span className="font-medium">
+                        {t.station === 'BAR' ? 'BOT' : 'KOT'} #{t.number}
+                      </span>
+                      <span title={t.printError ?? undefined} className={cx('inline-flex h-5 items-center rounded-full px-2 text-[10px] font-bold uppercase tracking-wider', tone)}>
+                        {state}
+                      </span>
+                      {t.printError && !t.readyAt && !t.acknowledgedAt && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            retryFailedPrints(order.id).then(
+                              () => {
+                                push('Slip queued to print again', '🖨️');
+                                onResync();
+                              },
+                              (e: Error) => push(e.message, '⚠️'),
+                            )
+                          }
+                          className="text-[12.5px] font-semibold text-flame-1 transition-colors hover:text-ink"
+                        >
+                          Resend
+                        </button>
+                      )}
+                      <span className="ml-auto text-ink-3 tnum">{stamp(at)}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Section>
+          )}
           <Section delay={160} title="Timeline">
             <ol className="grid gap-2.5 text-[14px]">
               {events.map((e) => (

@@ -1,6 +1,6 @@
 import { takeApproval } from './approval';
 import { currentBuyer } from './buyer';
-import type { BilledItem, BillLine, DeliveryChannel, PaymentRefund, PaymentStatus, PaymentTender, Reservation, ReservationStatus, ServiceKind, ServiceRequest, SplitLine, WeeklyHours } from '../domain/types';
+import type { BilledItem, BillLine, DeliveryChannel, PaymentRefund, PaymentStatus, PaymentTender, OrderTicket, Reservation, ReservationStatus, ServiceKind, ServiceRequest, SplitLine, WeeklyHours } from '../domain/types';
 import type { AddOnDraft, DishDraft, ItemOptions, DishVariantDraft, SettingsPatch, StaffDraft, UploadSignature, UploadTarget } from './admin';
 import type { AnalyticsReport, DateRange } from '../domain/analyticsReport';
 import type { BranchPerformance, OrderComparison, Period, RevenueComparison, RevenueTrend, TopSellingDish, TrendPeriod } from '../domain/adminMetrics';
@@ -296,6 +296,7 @@ interface ApiOrder {
   updatedAt: string;
   completedAt: string | null;
   reviewedDishIds: string[];
+  kitchenTickets?: OrderTicket[];
   deliveryAddress?: string | null;
   deliveryLatitude?: number | null;
   deliveryLongitude?: number | null;
@@ -547,6 +548,7 @@ function toOrder(api: ApiOrder): Order {
     updatedAt: api.updatedAt,
     completedAt: api.completedAt,
     reviewedDishIds: api.reviewedDishIds,
+    tickets: api.kitchenTickets,
     deliveryAddress: api.deliveryAddress ?? null,
     deliveryLatitude: api.deliveryLatitude ?? null,
     deliveryLongitude: api.deliveryLongitude ?? null,
@@ -827,6 +829,11 @@ export async function updateStaffDetails(
 /** Sends an order's kitchen tickets to the printers again. Resolves to how many print jobs were queued. */
 export async function reprintKitchenTickets(orderId: string): Promise<{ jobs: number }> {
   return apiRequest<{ jobs: number }>(`/restaurant/orders/${orderId}/reprint-ticket`, { method: 'POST', headers: authHeaders() });
+}
+
+/** Puts an order's failed kitchen slips back in the print queue. Resolves to how many tickets were requeued. */
+export async function retryFailedPrints(orderId: string): Promise<{ jobs: number }> {
+  return apiRequest<{ jobs: number }>(`/restaurant/orders/${orderId}/retry-failed-prints`, { method: 'POST', headers: authHeaders() });
 }
 
 /** Takes somebody off the team. Their history stays; they can no longer sign in to this restaurant. */

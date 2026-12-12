@@ -1,6 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { BTN_GHOST, DISPLAY, GLASS, ICON_BTN, NARROW, SHELL, cx } from '../components/ui';
+import { Cooking } from '../components/Cooking';
 import { ChevronLeft } from '../components/icons';
 
 /** Back-capable sticky header used by every secondary screen. */
@@ -42,9 +43,7 @@ export function TopBar({
 export function BootScreen() {
   return (
     <div className={cx(SHELL, 'grid place-content-center justify-items-center gap-5')}>
-      <div className="grid size-13 animate-breathe place-items-center rounded-full bg-flame shadow-flame" aria-hidden>
-        <span className="size-4 rounded-full bg-bg" />
-      </div>
+      <Cooking size="lg" />
       <p className="text-[14px] text-ink-3">Setting your table…</p>
     </div>
   );

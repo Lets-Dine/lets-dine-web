@@ -10,6 +10,7 @@ import type { Minor, OrderStatus } from '../../domain/types';
 import { haptic } from '../../platform/haptics';
 import { useToast } from '../../state/ToastContext';
 import { BTN, DISPLAY, cx } from '../ui';
+import { Cooking } from '../Cooking';
 import { Alert, Check, ChevronDown, ChevronRight, X } from '../icons';
 
 /**
@@ -1002,8 +1003,8 @@ export function Row({ children, className, style }: { children: ReactNode; class
 
 export function Loading({ label = 'Loading…' }: { label?: string }) {
   return (
-    <div className="grid place-items-center gap-3 py-16 text-[13px] text-ink-3">
-      <span className="size-6 animate-breathe rounded-full bg-flame" aria-hidden />
+    <div role="status" className="grid place-items-center gap-3 py-16 text-[13px] text-ink-3">
+      <Cooking />
       {label}
     </div>
   );
