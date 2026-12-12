@@ -113,7 +113,7 @@ function ApprovalDialog({ ask, onDone }: { ask: ApprovalAsk; onDone: (grant: App
 
         <div className="mt-4">
           {!approvers.data ? (
-            approvers.error ? <p className="text-[13.5px] text-berry">{approvers.error.message}</p> : <Loading />
+            approvers.error ? <p className="text-[13.5px] text-berry">{approvers.error.message}</p> : <Loading compact />
           ) : list.length === 0 ? (
             <p className="text-[14px] text-ink-3">Nobody at this branch can approve this yet. A manager or owner has to set an approval PIN on their own profile first.</p>
           ) : (

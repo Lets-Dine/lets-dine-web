@@ -98,7 +98,7 @@ export function PlanCompareModal({ plans, current, interval: billed, onChoose, n
 
       <div className="min-h-0 flex-1 overflow-auto">
         {plans.loading && !list ? (
-          <Loading label="Loading the plans…" />
+          <Loading label="Loading the plans…" compact />
         ) : !list ? (
           <Empty
             title="The plans could not be loaded"

@@ -17,8 +17,9 @@ import type {
   PaymentMethod,
   Restaurant,
   StaffMember,
-  StaffRole,
+  CustomRole,
 } from '../domain/types';
+import type { Permission } from '../domain/permissions';
 import * as mock from './admin';
 import type { AddOnDraft, DishDraft, ItemOptions, DishVariantDraft, SettingsPatch, StaffDraft, UploadSignature, UploadTarget } from './admin';
 import { IS_LIVE_API } from './http';
@@ -53,6 +54,16 @@ export type { ChangePlanResult, Referral, Referrals, RenewResult } from './subsc
 export const BRANCHES_ENABLED = IS_LIVE_API;
 
 const NEEDS_LIVE = () => Promise.reject(new Error('Branches need the live backend.'));
+const ROLES_NEED_LIVE = () => Promise.reject(new Error('Custom roles need the live backend.'));
+
+/** Custom roles exist only on the live backend; the offline demo keeps its three fixed roles. */
+export const ROLES_ENABLED = IS_LIVE_API;
+export const listCustomRoles = (): Promise<CustomRole[]> => (IS_LIVE_API ? live.listCustomRoles() : ROLES_NEED_LIVE());
+export const createCustomRole = (draft: { name: string; permissions: Permission[] }): Promise<CustomRole> =>
+  IS_LIVE_API ? live.createCustomRole(draft) : ROLES_NEED_LIVE();
+export const updateCustomRole = (id: string, patch: { name?: string; permissions?: Permission[] }): Promise<CustomRole> =>
+  IS_LIVE_API ? live.updateCustomRole(id, patch) : ROLES_NEED_LIVE();
+export const deleteCustomRole = (id: string): Promise<void> => (IS_LIVE_API ? live.deleteCustomRole(id) : ROLES_NEED_LIVE());
 
 /**
  * The manager-facing reads/writes that have a real backend behind them so
@@ -476,7 +487,7 @@ export const fetchPaymentApprovers = (): Promise<live.PaymentApprover[]> => (IS_
 
 export function updateStaffDetails(
   id: string,
-  patch: { name?: string; phone?: string | null; avatarUrl?: string | null; role?: StaffRole; isActive?: boolean; branchIds?: string[] },
+  patch: Parameters<typeof live.updateStaffDetails>[1],
 ): Promise<StaffMember> {
   return IS_LIVE_API ? live.updateStaffDetails(id, patch) : NEEDS_LIVE_PROFILE();
 }

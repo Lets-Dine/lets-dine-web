@@ -1,21 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { BRANCHES_ENABLED, listBranches, listStaff, removeStaffMember, updateStaffDetails } from '../../api/staff';
-import { ROLE_LABEL, ROLE_SCOPE } from '../../domain/permissions';
+import { BRANCHES_ENABLED, ROLES_ENABLED, listBranches, listStaff, removeStaffMember, updateStaffDetails } from '../../api/staff';
+import { ROLE_LABEL, ROLE_SCOPE, roleGrants } from '../../domain/permissions';
 import { phoneError } from '../../domain/phone';
 import type { BranchRef, StaffMember, StaffRole } from '../../domain/types';
 import { useAuth, useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
 import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
-import { ADMIN_DANGER, ADMIN_GHOST, ADMIN_PRIMARY, Field, Loading, TextInput, useCommand } from '../../components/admin/kit';
+import { ADMIN_DANGER, ADMIN_GHOST, Field, Loading, TextInput, useCommand } from '../../components/admin/kit';
+import { SaveBar } from '../../components/admin/SaveBar';
 import { Avatar, AvatarPicker } from '../../components/admin/Avatar';
 import { BranchChecklist } from '../../components/admin/BranchChecklist';
 import { PhoneInput } from '../../components/admin/PhoneInput';
 import { FOOT_PRIMARY, SHEET_FOOT, Sheet } from '../../components/admin/Sheet';
 import { SheetHeader } from '../../components/admin/delivery';
 import { reduced } from '../../components/admin/profile';
-import { Check, ChevronLeft } from '../../components/icons';
+import { Check, ChevronLeft, ChevronRight } from '../../components/icons';
 import { DISPLAY, cx } from '../../components/ui';
 
 const ROLES: StaffRole[] = ['OWNER', 'MANAGER', 'STAFF'];
@@ -80,6 +81,9 @@ function StaffEditor({ member, canEdit, branchList, onSaved }: { member: StaffMe
   const saveRef = useRef<() => void>(() => {});
 
   const showBranches = pickBranches && role !== 'OWNER';
+  // An owner holds everything, so there is nothing to tune for one.
+  const showPerms = ROLES_ENABLED && role !== 'OWNER';
+  const changedCount = (member.grantedPermissions?.length ?? 0) + (member.revokedPermissions?.length ?? 0);
   const nameOk = name.trim().length >= 2;
   const phoneProblem = phoneError(phone);
   const was = member.branchIds ?? [];
@@ -147,6 +151,7 @@ function StaffEditor({ member, canEdit, branchList, onSaved }: { member: StaffMe
   const sections = [
     { id: 'details', label: 'Details' },
     { id: 'role', label: 'Role' },
+    ...(showPerms ? [{ id: 'permissions', label: 'Permissions' }] : []),
     ...(pickBranches ? [{ id: 'branches', label: 'Branches' }] : []),
     ...(canEdit ? [{ id: 'access', label: 'Access' }] : []),
   ];
@@ -230,7 +235,7 @@ function StaffEditor({ member, canEdit, branchList, onSaved }: { member: StaffMe
               </div>
             </Section>
 
-            <Section id="role" title="Role" hint="What they can see and change. A new role reaches them the next time they sign in.">
+            <Section id="role" title="Role" hint="What they can see and change by default. Changing it signs them out, so it applies when they sign in again.">
               <div role="radiogroup" aria-label="Role" className="grid max-w-xl">
                 {ROLES.map((r) => {
                   const on = r === role;
@@ -262,6 +267,28 @@ function StaffEditor({ member, canEdit, branchList, onSaved }: { member: StaffMe
               </div>
             </Section>
 
+            {showPerms && (
+              <Section id="permissions" title="Permissions" hint="Beyond the role above: a custom role, and anything ticked or unticked for them alone.">
+                {role !== member.role ? (
+                  <p className="text-[14.5px] text-ink-3">Save the new role first, then come back to adjust its permissions.</p>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+                    <div>
+                      <p className="text-[16px] font-semibold">{member.customRoleName ?? `${ROLE_LABEL[member.role]} defaults`}</p>
+                      <p className="mt-0.5 text-[13.5px] text-ink-3 tnum">
+                        {(member.permissions ?? roleGrants(member.role)).length} permissions allowed
+                        {changedCount > 0 && ` · ${changedCount} changed from the role`}
+                      </p>
+                    </div>
+                    <Link to={`/admin/staff/${member.id}/access`} className={cx(ADMIN_GHOST, 'h-10 gap-1.5 px-4')}>
+                      {canEdit ? 'Edit permissions' : 'View permissions'}
+                      <ChevronRight size={15} />
+                    </Link>
+                  </div>
+                )}
+              </Section>
+            )}
+
             {pickBranches && (
               <Section id="branches" title="Branches" hint="Where they work. They only see and handle these branches.">
                 {role === 'OWNER' ? (
@@ -288,39 +315,7 @@ function StaffEditor({ member, canEdit, branchList, onSaved }: { member: StaffMe
 
       {guard.dialog}
 
-      {/* ── Save bar: only exists while there is something to save ── */}
-      {canEdit && (
-        <div
-          className={cx(
-            'fixed inset-x-0 bottom-4 z-40 flex justify-center px-4 transition-[transform,opacity] duration-500 ease-spring',
-            dirty || justSaved || busy ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-8 opacity-0',
-          )}
-        >
-          <div className="flex w-full max-w-lg items-center gap-3 rounded-full bg-surface-2/90 py-2 pr-2 pl-5 shadow-deep ring-1 ring-hairline-strong ring-inset backdrop-blur-xl">
-            <span className="flex min-w-0 flex-1 items-center gap-2.5 truncate text-[13.5px] text-ink-2">
-              <span aria-hidden className={cx('size-2 shrink-0 rounded-full', justSaved ? 'bg-mint' : 'animate-breathe bg-gold')} />
-              {justSaved ? 'Saved' : 'Unsaved changes'}
-            </span>
-            <button type="button" className={cx(ADMIN_GHOST, 'h-9 px-3.5')} disabled={busy || !dirty} onClick={reset}>
-              Discard
-            </button>
-            <button type="button" className={cx(ADMIN_PRIMARY, 'relative h-9 overflow-hidden px-4')} disabled={!canSave && !justSaved} onClick={save}>
-              <span aria-hidden className={cx('absolute inset-0 origin-left bg-mint transition-transform duration-500 ease-out-quart', justSaved ? 'scale-x-100' : 'scale-x-0')} />
-              <span className="relative inline-flex items-center gap-1.5">
-                {justSaved ? (
-                  <>
-                    <Check size={15} /> Saved
-                  </>
-                ) : busy ? (
-                  'Saving…'
-                ) : (
-                  'Save'
-                )}
-              </span>
-            </button>
-          </div>
-        </div>
-      )}
+      {canEdit && <SaveBar dirty={dirty} justSaved={justSaved} busy={busy} canSave={canSave} onSave={save} onDiscard={reset} />}
 
       {removing && (
         <RemoveSheet

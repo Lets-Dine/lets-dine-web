@@ -1001,9 +1001,10 @@ export function Row({ children, className, style }: { children: ReactNode; class
   );
 }
 
-export function Loading({ label = 'Loading…' }: { label?: string }) {
+/** Centred in the page area by default; `compact` keeps it inline for sheets, modals and panels. */
+export function Loading({ label = 'Loading…', compact }: { label?: string; compact?: boolean }) {
   return (
-    <div role="status" className="grid place-items-center gap-3 py-16 text-[13px] text-ink-3">
+    <div role="status" className={cx('grid place-items-center content-center gap-3 text-[13px] text-ink-3', compact ? 'py-16' : 'min-h-[60vh]')}>
       <Cooking />
       {label}
     </div>

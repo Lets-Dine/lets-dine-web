@@ -170,7 +170,7 @@ export function LoyaltySettings({ currency, canEdit, onSaved }: { currency: stri
             </button>
           </p>
         ) : (
-          <Loading />
+          <Loading compact />
         )}
       </Block>
     );

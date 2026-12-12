@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BRANCHES_ENABLED, createStaffMember, listBranches, listStaff } from '../../api/staff';
+import { BRANCHES_ENABLED, ROLES_ENABLED, createStaffMember, listBranches, listCustomRoles, listStaff } from '../../api/staff';
 import { IS_LIVE_API } from '../../api/http';
 import { ROLE_LABEL, ROLE_SCOPE } from '../../domain/permissions';
 import { phoneError } from '../../domain/phone';
@@ -38,6 +38,9 @@ export function Staff() {
   const roster = useAsync(() => listStaff(staff), [staff]);
 
   const [adding, setAdding] = useState(false);
+  // The roles page is only worth a visit where roles exist to be managed or read.
+  const roles = useAsync(() => (ROLES_ENABLED ? listCustomRoles() : Promise.resolve([])), [staff]);
+  const showRoles = ROLES_ENABLED && (canEdit || (roles.data?.length ?? 0) > 0);
 
   // Offered only where there is a real choice: the live backend, and more than one branch to choose from.
   const branches = useAsync(() => (BRANCHES_ENABLED ? listBranches() : Promise.resolve([])), [staff]);
@@ -55,11 +58,18 @@ export function Staff() {
           title="Staff"
           subtitle={`${members.length === 1 ? 'One person has' : `${members.length || 'Nobody'} ${members.length ? 'people have' : 'has'}`} a login to this dashboard.`}
           action={
-            canEdit && (
-              <button type="button" data-tour="add-staff-button" className={cx(ADMIN_GHOST, 'h-10 gap-1.5 px-4')} onClick={() => setAdding(true)}>
-                <Plus size={15} /> Add a person
-              </button>
-            )
+            <div className="flex flex-wrap items-center gap-2">
+              {showRoles && (
+                <Link to="/admin/staff/roles" className={cx(ADMIN_GHOST, 'h-10 px-4')}>
+                  Roles{(roles.data?.length ?? 0) > 0 && <span className="ml-1.5 text-ink-3 tnum">{roles.data?.length}</span>}
+                </Link>
+              )}
+              {canEdit && (
+                <button type="button" data-tour="add-staff-button" className={cx(ADMIN_GHOST, 'h-10 gap-1.5 px-4')} onClick={() => setAdding(true)}>
+                  <Plus size={15} /> Add a person
+                </button>
+              )}
+            </div>
           }
         />
       </div>
@@ -97,6 +107,14 @@ export function Staff() {
                           </p>
                           <p className="mt-0.5 truncate text-[13.5px] text-ink-3">{member.email}</p>
                           {member.phone && <p className="mt-0.5 text-[13.5px] text-ink-3 tnum">{member.phone}</p>}
+                          {member.role !== 'OWNER' && (member.customRoleName || (member.grantedPermissions?.length ?? 0) + (member.revokedPermissions?.length ?? 0) > 0) && (
+                            <p className="mt-0.5 text-[12.5px] font-semibold text-ink-2">
+                              {member.customRoleName ?? 'Custom access'}
+                              {member.customRoleName && (member.grantedPermissions?.length ?? 0) + (member.revokedPermissions?.length ?? 0) > 0 && (
+                                <span className="font-normal text-ink-4"> · adjusted</span>
+                              )}
+                            </p>
+                          )}
                           {pickBranches && (
                             <p className="mt-0.5 text-[12.5px] text-ink-4">
                               {member.role === 'OWNER' ? 'All branches' : (member.branchIds ?? []).map(branchName).join(' · ') || 'No branch'}

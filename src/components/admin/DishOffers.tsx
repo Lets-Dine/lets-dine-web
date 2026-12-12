@@ -23,7 +23,7 @@ export function DishOffers({ dishId, canEdit }: { dishId: string; canEdit: boole
 
   return (
     <div className="grid gap-4">
-      {list.loading && !list.data && <Loading label="Reading the offers…" />}
+      {list.loading && !list.data && <Loading label="Reading the offers…" compact />}
       {list.error && <p className="text-[13.5px] text-ink-3">Couldn't read the offers: {list.error.message}</p>}
       {list.data && rows.length === 0 && !adding && (
         <p className="text-[14px] text-ink-3">No offers on this dish. Add one for a happy hour or a lunch discount and it runs on its own schedule.</p>

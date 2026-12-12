@@ -86,6 +86,8 @@ import { Pos } from './routes/admin/Pos';
 import { PosV2 } from './routes/admin/PosV2';
 import { Staff } from './routes/admin/Staff';
 import { StaffDetail } from './routes/admin/StaffDetail';
+import { StaffAccess } from './routes/admin/StaffAccess';
+import { Roles } from './routes/admin/Roles';
 import { Tables } from './routes/admin/Tables';
 import { TablesV2 } from './routes/admin/TablesV2';
 import { Floors } from './routes/admin/Floors';
@@ -325,7 +327,10 @@ function AppRoutes() {
                 <Route path="branches/:branchId" element={<BranchDetail />} />
                 <Route path="pos" element={<PosPage />} />
                 <Route path="staff" element={<Staff />} />
+                <Route path="staff/roles" element={<Roles />} />
+                <Route path="staff/roles/:roleId" element={<Roles />} />
                 <Route path="staff/:memberId" element={<StaffDetail />} />
+                <Route path="staff/:memberId/access" element={<StaffAccess />} />
                 <Route path="audit" element={<AuditLog />} />
                 <Route path="plan" element={<Plan />} />
                 <Route path="plan/checkout" element={<PlanCheckout />} />

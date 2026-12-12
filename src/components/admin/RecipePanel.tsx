@@ -33,7 +33,7 @@ export function RecipePanel({ dish, menu }: { dish: Dish; menu: Menu }) {
   if ((ingredients.loading && !ingredients.data) || (recipe.loading && !recipe.data)) {
     return (
       <Panel title="Recipe">
-        <Loading />
+        <Loading compact />
       </Panel>
     );
   }

@@ -145,7 +145,7 @@ export function RevenueTrendChart({ trend, period, onPeriodChange, loading, fail
             </button>
           </div>
         ) : (
-          <Loading label="Adding up the till…" />
+          <Loading label="Adding up the till…" compact />
         )
       ) : (
         <div className={cx('transition-opacity duration-200', loading && 'opacity-55')} aria-busy={loading}>

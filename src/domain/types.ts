@@ -1,4 +1,5 @@
 import type { ComboChoice, ComboLinePart } from './combo';
+import type { Permission } from './permissions';
 /** Money is always an integer count of minor units (paisa). Never a float. */
 export type Minor = number;
 
@@ -627,6 +628,22 @@ export interface StaffMember {
   phone?: string | null;
   avatarUrl?: string | null;
   role: StaffRole;
+  /** The server's resolved list when this person has a custom role or overrides; absent means their base role's list. */
+  permissions?: Permission[];
+  /** Roster reads only: the restaurant-defined role they hold, and their per-person overrides on top of it. */
+  customRoleId?: string | null;
+  customRoleName?: string | null;
+  grantedPermissions?: Permission[];
+  revokedPermissions?: Permission[];
+}
+
+/** A restaurant-defined role: a name and the permissions it holds. */
+export interface CustomRole {
+  id: string;
+  name: string;
+  permissions: Permission[];
+  /** How many people currently hold it. */
+  memberCount: number;
 }
 
 /** §51: a management action worth being able to point at later. */

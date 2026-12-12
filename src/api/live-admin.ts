@@ -29,7 +29,9 @@ import type {
   Restaurant,
   StaffMember,
   StaffRole,
+  CustomRole,
 } from '../domain/types';
+import type { Permission } from '../domain/permissions';
 import { ApiError, randomId } from './store';
 import { applyLiveOffers } from '../domain/dishPrice';
 import type { LiveOffers } from './offers';
@@ -98,6 +100,8 @@ interface ApiAuthProfile {
   memberId: string;
   restaurantId: string;
   role: StaffRole;
+  /** Resolved server-side; absent means the base role's list. */
+  permissions?: Permission[];
   /** The branch the token is scoped to, and every branch this person may switch to. */
   branchId: string;
   branches: BranchRef[];
@@ -257,6 +261,11 @@ interface ApiStaffMember {
   phone?: string | null;
   avatarUrl?: string | null;
   branchIds?: string[];
+  customRoleId?: string | null;
+  customRoleName?: string | null;
+  grantedPermissions?: Permission[];
+  revokedPermissions?: Permission[];
+  permissions?: Permission[];
 }
 
 interface ApiAuditLog {
@@ -359,6 +368,7 @@ function toStaff(profile: ApiAuthProfile): StaffMember {
     email: profile.email,
     avatarUrl: profile.avatarUrl ?? null,
     role: profile.role,
+    ...(profile.permissions && { permissions: profile.permissions }),
     branchId: profile.branchId,
     branches: profile.branches,
   };
@@ -476,6 +486,11 @@ function toStaffMember(api: ApiStaffMember): StaffMember {
     avatarUrl: api.avatarUrl ?? null,
     role: api.role,
     branchIds: api.branchIds ?? [],
+    customRoleId: api.customRoleId ?? null,
+    customRoleName: api.customRoleName ?? null,
+    grantedPermissions: api.grantedPermissions ?? [],
+    revokedPermissions: api.revokedPermissions ?? [],
+    ...(api.permissions && { permissions: api.permissions }),
   };
 }
 
@@ -823,9 +838,38 @@ export async function createStaffMember(draft: StaffDraft): Promise<StaffMember>
  */
 export async function updateStaffDetails(
   id: string,
-  patch: { name?: string; phone?: string | null; avatarUrl?: string | null; role?: StaffRole; isActive?: boolean; branchIds?: string[] },
+  patch: {
+    name?: string;
+    phone?: string | null;
+    avatarUrl?: string | null;
+    role?: StaffRole;
+    isActive?: boolean;
+    branchIds?: string[];
+    /** null puts them back on their base role. */
+    customRoleId?: string | null;
+    /** Replace the whole list. Revoke beats grant. */
+    grantedPermissions?: Permission[];
+    revokedPermissions?: Permission[];
+  },
 ): Promise<StaffMember> {
   return toStaffMember(await apiRequest<ApiStaffMember>(`/restaurant/staff/${id}`, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify(patch) }));
+}
+
+export async function listCustomRoles(): Promise<CustomRole[]> {
+  return apiRequest<CustomRole[]>('/restaurant/roles', { headers: authHeaders() });
+}
+
+export async function createCustomRole(draft: { name: string; permissions: Permission[] }): Promise<CustomRole> {
+  return apiRequest<CustomRole>('/restaurant/roles', { method: 'POST', headers: authHeaders(), body: JSON.stringify(draft) });
+}
+
+export async function updateCustomRole(id: string, patch: { name?: string; permissions?: Permission[] }): Promise<CustomRole> {
+  return apiRequest<CustomRole>(`/restaurant/roles/${id}`, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify(patch) });
+}
+
+/** Everyone holding it drops back to their base role. */
+export async function deleteCustomRole(id: string): Promise<void> {
+  await apiRequest<null>(`/restaurant/roles/${id}`, { method: 'DELETE', headers: authHeaders() });
 }
 
 /** Sends an order's kitchen tickets to the printers again. Resolves to how many print jobs were queued. */

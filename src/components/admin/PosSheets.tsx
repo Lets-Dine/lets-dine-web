@@ -125,7 +125,7 @@ export function ReceiptsSheet({ tables, menu, onClose }: { tables: DiningTable[]
           <SheetHeader title="Receipts" intro="The latest payments. Print a receipt again for anyone who needs one." onClose={() => close()} />
           <div className="flex-1 overflow-y-auto px-5 pt-4 pb-5">
             {!sales.data ? (
-              sales.error ? <p className="rounded-2xl bg-berry/10 px-4 py-3 text-[14px] text-berry ring-1 ring-berry/25 ring-inset">{sales.error.message}</p> : <Loading />
+              sales.error ? <p className="rounded-2xl bg-berry/10 px-4 py-3 text-[14px] text-berry ring-1 ring-berry/25 ring-inset">{sales.error.message}</p> : <Loading compact />
             ) : sales.data.rows.length === 0 ? (
               <Empty emoji="🧾" title="No payments yet" message="Payments you take show up here." />
             ) : (

@@ -142,7 +142,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       switchBranch,
       refreshBranches,
       applyProfile,
-      allows: (permission) => (staff ? can(staff.role, permission) : false),
+      allows: (permission) => (staff ? can(staff, permission) : false),
     }),
     [staff, signIn, signOut, switchBranch, refreshBranches, applyProfile],
   );
