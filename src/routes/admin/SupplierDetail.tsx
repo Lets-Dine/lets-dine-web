@@ -4,9 +4,11 @@ import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatQty } from '../../api/inventory';
 import { fetchSupplier, fetchSupplierDeliveries, fetchSupplierPrices, logSupplierIssue, paySupplier, priceLabel, updateSupplier } from '../../api/suppliers';
+import { listMoneyAccounts, MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
+import type { MoneyAccount } from '../../api/moneyAccounts';
 import type { IngredientPrice, IssueKind, SupplierDelivery, SupplierDetail as Detail } from '../../api/suppliers';
 import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
-import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, Field, Loading, MoneyInput, Segmented, TextInput, useCommand } from '../../components/admin/kit';
+import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, Field, Loading, MoneyInput, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { PagedSheet } from '../../components/admin/PagedSheet';
 import { PurchaseSheet } from '../../components/admin/PurchaseSheet';
 import { ReturnSheet } from '../../components/admin/ReturnSheet';
@@ -94,11 +96,26 @@ function Page({ item, reload }: { item: Detail; reload: () => void }) {
 
   const [amount, setAmount] = useState<Minor | ''>('');
   const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const accounts = useAsync(() => listMoneyAccounts().catch(() => [] as MoneyAccount[]), []);
+  const liveAccounts = (accounts.data ?? []).filter((a) => !a.archivedAt);
+  const [accountId, setAccountId] = useState('');
+  const pickedAccount = liveAccounts.find((a) => a.id === accountId) ?? liveAccounts[0] ?? null;
   const [payNote, setPayNote] = useState('');
 
   const pay = () => {
     if (!amount || amount > item.owed) return;
-    void run('pay', () => paySupplier({ supplier: item.name, amount, method, note: payNote.trim() }), `${formatMoney(amount, currency)} paid to ${item.name}`).then((ok) => {
+    void run(
+      'pay',
+      () =>
+        paySupplier({
+          supplier: item.name,
+          amount,
+          method: pickedAccount ? (pickedAccount.type === 'CASH' ? 'CASH' : 'CARD') : method,
+          ...(pickedAccount ? { accountId: pickedAccount.id } : {}),
+          note: payNote.trim(),
+        }),
+      `${formatMoney(amount, currency)} paid to ${item.name}`,
+    ).then((ok) => {
       if (!ok) return;
       setAmount('');
       setPayNote('');
@@ -229,15 +246,25 @@ function Page({ item, reload }: { item: Detail; reload: () => void }) {
                 <button type="button" className="justify-self-start text-[12.5px] font-semibold text-flame-1" onClick={() => setAmount(item.owed)}>
                   Pay all {formatMoney(item.owed, currency)}
                 </button>
-                <Segmented
-                  label="Paid with"
-                  value={method}
-                  onChange={setMethod}
-                  options={[
-                    { value: 'CASH', label: 'Cash' },
-                    { value: 'CARD', label: 'Bank' },
-                  ]}
-                />
+                {liveAccounts.length > 0 ? (
+                  <Field label="From account">
+                    <Select
+                      value={pickedAccount?.id ?? ''}
+                      onChange={setAccountId}
+                      options={liveAccounts.map((a) => ({ value: a.id, label: `${a.name} · ${MONEY_ACCOUNT_TYPE_LABEL[a.type]}` }))}
+                    />
+                  </Field>
+                ) : (
+                  <Segmented
+                    label="Paid with"
+                    value={method}
+                    onChange={setMethod}
+                    options={[
+                      { value: 'CASH', label: 'Cash' },
+                      { value: 'CARD', label: 'Bank' },
+                    ]}
+                  />
+                )}
                 <Field label="Note (optional)">
                   <TextInput value={payNote} onChange={setPayNote} maxLength={200} placeholder="Bill number, cheque…" />
                 </Field>

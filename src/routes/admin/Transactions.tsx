@@ -7,6 +7,8 @@ import type { Transaction, TransactionType } from '../../api/finance';
 import { recordSettlement } from '../../api/delivery';
 import { getPayment } from '../../api/staff';
 import { fetchSuppliers, paySupplier } from '../../api/suppliers';
+import { listMoneyAccounts, MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
+import type { MoneyAccount } from '../../api/moneyAccounts';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, Field, Loading, MoneyInput, PageTitle, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { METHOD_LABEL, SettleForm, StatusChip } from '../../components/admin/SaleSettle';
 import { cx } from '../../components/ui';
@@ -258,6 +260,10 @@ function PayBill({ tx, money, currency, onDone }: { tx: Transaction; money: (v: 
   const { run, busy } = useCommand();
   const [amount, setAmount] = useState<number>(tx.outstandingAmount);
   const [method, setMethod] = useState<PaymentMethod>('CARD');
+  const accounts = useAsync(() => listMoneyAccounts().catch(() => [] as MoneyAccount[]), []);
+  const liveAccounts = (accounts.data ?? []).filter((a) => !a.archivedAt);
+  const [accountId, setAccountId] = useState('');
+  const pickedAccount = liveAccounts.find((a) => a.id === accountId) ?? liveAccounts[0] ?? null;
   const [note, setNote] = useState('');
   const over = amount > tx.outstandingAmount;
   const supplier = tx.counterparty?.name ?? '';
@@ -266,7 +272,18 @@ function PayBill({ tx, money, currency, onDone }: { tx: Transaction; money: (v: 
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        void run(`pay-${tx.id}`, () => paySupplier({ supplier, amount, method, note }), `${money(amount)} paid to ${supplier}`).then((ok) => ok && onDone());
+        void run(
+          `pay-${tx.id}`,
+          () =>
+            paySupplier({
+              supplier,
+              amount,
+              method: pickedAccount ? (pickedAccount.type === 'CASH' ? 'CASH' : 'CARD') : method,
+              ...(pickedAccount ? { accountId: pickedAccount.id } : {}),
+              note,
+            }),
+          `${money(amount)} paid to ${supplier}`,
+        ).then((ok) => ok && onDone());
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2">
@@ -277,7 +294,17 @@ function PayBill({ tx, money, currency, onDone }: { tx: Transaction; money: (v: 
           <TextInput value={note} onChange={setNote} placeholder="Cheque, transfer reference…" />
         </Field>
       </div>
-      <Segmented label="Paid from" value={method} onChange={setMethod} options={(Object.keys(METHOD_LABEL) as PaymentMethod[]).map((value) => ({ value, label: value === 'CARD' ? 'Bank' : METHOD_LABEL[value] }))} />
+      {liveAccounts.length > 0 ? (
+        <Field label="From account">
+          <Select
+            value={pickedAccount?.id ?? ''}
+            onChange={setAccountId}
+            options={liveAccounts.map((a) => ({ value: a.id, label: `${a.name} · ${MONEY_ACCOUNT_TYPE_LABEL[a.type]}` }))}
+          />
+        </Field>
+      ) : (
+        <Segmented label="Paid from" value={method} onChange={setMethod} options={(Object.keys(METHOD_LABEL) as PaymentMethod[]).map((value) => ({ value, label: value === 'CARD' ? 'Bank' : METHOD_LABEL[value] }))} />
+      )}
       <div>
         <button type="submit" className={ADMIN_PRIMARY} disabled={busy || amount <= 0 || over}>
           {busy ? 'Paying…' : `Pay ${money(amount)}`}

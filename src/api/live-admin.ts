@@ -1421,10 +1421,14 @@ export async function completePayment(
   split?: SplitLine[],
   /** Tells two identical shares apart (same lines, same method) so a retry of one never answers for the other. */
   shareId?: string,
+  /** The configured payment method the guest chose. The server routes the money by it, and `method` stays for the cash book. */
+  paymentMethodConfigId?: string,
+  /** Override destination account when the chosen method allows it. */
+  accountId?: string,
 ): Promise<Payment> {
   // One key per distinct bill, kept until it lands: a retry after a dropped response (or a double-tap) sends the same key and
   // gets the first bill back, where a fresh key per call would bill again.
-  const fingerprint = JSON.stringify([sessionId, orderId, items, credit ? 'CREDIT' : method, paidNow, discount, endSession, redeemPoints, customerId, split, shareId]);
+  const fingerprint = JSON.stringify([sessionId, orderId, items, credit ? 'CREDIT' : method, paymentMethodConfigId, accountId, paidNow, discount, endSession, redeemPoints, customerId, split, shareId]);
   const idempotencyKey = pendingBillKeys.get(fingerprint) ?? randomId();
   pendingBillKeys.set(fingerprint, idempotencyKey);
   const payment = await apiRequest<ApiPayment>('/restaurant/payments', {
@@ -1436,9 +1440,11 @@ export async function completePayment(
       items: split ? undefined : items,
       split,
       method: credit ? undefined : method,
+      paymentMethodConfigId: credit ? undefined : paymentMethodConfigId,
+      accountId: credit ? undefined : accountId,
       credit: credit || undefined,
       dueDate: credit && dueInDays ? new Date(Date.now() + dueInDays * 86_400_000).toISOString() : undefined,
-      tenders: credit && paidNow > 0 ? [{ method, amount: paidNow }] : undefined,
+      tenders: credit && paidNow > 0 ? [{ method, paymentMethodConfigId, accountId, amount: paidNow }] : undefined,
       discount,
       endSession,
       redeemPoints: redeemPoints || undefined,
@@ -1602,7 +1608,7 @@ export async function deliverOrder(orderId: string): Promise<Order> {
  * Settles a delivered order, in one step on the server: books the payment, takes the courier's cash, pays their fee
  * now or leaves it owed, posts it all to the cash book and completes the order.
  */
-export async function settleDeliveryOrder(orderId: string, input: { payFee: boolean; feeMethod: 'CASH' | 'BANK' }): Promise<Order> {
+export async function settleDeliveryOrder(orderId: string, input: { payFee: boolean; feeMethod: 'CASH' | 'BANK'; payFromAccountId?: string }): Promise<Order> {
   const order = await apiRequest<ApiOrder>(`/restaurant/delivery/orders/${encodeURIComponent(orderId)}/settle`, {
     method: 'POST',
     headers: authHeaders(),

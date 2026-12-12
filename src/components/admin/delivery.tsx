@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { IS_LIVE_API } from '../../api/http';
 import { assignDelivery, completeDelivery, fetchDispatchBook, recordSettlement } from '../../api/delivery';
 import type { DispatchDraft, PartnerDraft, RiderDraft, SettleOrderInput } from '../../api/delivery';
+import { flowOf, listMoneyAccounts, listPaymentMethods } from '../../api/moneyAccounts';
 import { formatMoney } from '../../domain/money';
 import {
   RIDER_KIND_LABEL,
@@ -18,7 +19,7 @@ import type { Account, Balance, DeliveryAssignment, DeliveryData, DeliveryPartne
 import type { Minor, Order } from '../../domain/types';
 import { useAsync } from '../../state/useAsync';
 import { DISPLAY, cx } from '../ui';
-import { Bike, Handshake, X } from '../icons';
+import { Bike, Check, Handshake, X } from '../icons';
 import { ADMIN_GHOST, Field, MoneyInput, PercentInput, Segmented, Select, TextInput, Toggle, useCommand } from './kit';
 import { MapLink } from './MapLink';
 import { FOOT_PRIMARY, SHEET_FOOT, Sheet } from './Sheet';
@@ -291,6 +292,20 @@ export function RiderFields({ draft, onChange, currency, partners }: { draft: Ri
   );
 }
 
+/** Which account a payout leaves: the cash drawers for cash, the banks and wallets otherwise. One to pick from needs no picker. */
+function AccountPick({ method, value, onChange, label = 'From account' }: { method: 'CASH' | 'BANK'; value: string; onChange: (id: string) => void; label?: string }) {
+  const accounts = useAsync(() => listMoneyAccounts(), []);
+  const fits = (accounts.data ?? []).filter((a) => !a.archivedAt && (method === 'CASH') === (a.type === 'CASH'));
+  if (fits.length < 2) return null;
+  const selected = fits.find((a) => a.id === value) ?? fits.find((a) => a.isDefault) ?? fits[0];
+  return (
+    <div className="grid gap-1.5">
+      <span className="block text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-4">{label}</span>
+      <Segmented label="Account" value={selected.id} onChange={onChange} options={fits.map((a) => ({ value: a.id, label: a.name }))} />
+    </div>
+  );
+}
+
 /* ── Paying a courier ──────────────────────────────────────────────── */
 
 /**
@@ -318,6 +333,7 @@ export function SettleSheet({
   const owed = Math.max(balance.feesOwed, 0);
   const [amount, setAmount] = useState<Minor>(owed);
   const [method, setMethod] = useState<'CASH' | 'BANK'>('CASH');
+  const [accountId, setAccountId] = useState('');
   const [note, setNote] = useState('');
   const over = amount > owed;
   const rest = owed - amount;
@@ -337,7 +353,7 @@ export function SettleSheet({
             onSubmit={(e) => {
               e.preventDefault();
               if (amount <= 0 || over) return;
-              void run('settle', () => recordSettlement(branchId, account, { direction: 'PAYOUT', amount, offset: 0, method, note }), 'Payment recorded').then((ok) => {
+              void run('settle', () => recordSettlement(branchId, account, { direction: 'PAYOUT', amount, offset: 0, method, note, payFromAccountId: accountId || undefined }), 'Payment recorded').then((ok) => {
                 if (!ok) return;
                 onDone();
                 close();
@@ -352,13 +368,17 @@ export function SettleSheet({
               <Segmented
                 label="Method"
                 value={method}
-                onChange={setMethod}
+                onChange={(m) => {
+                  setMethod(m);
+                  setAccountId('');
+                }}
                 options={[
                   { value: 'CASH', label: 'Cash from the drawer' },
                   { value: 'BANK', label: 'Bank or wallet' },
                 ]}
               />
             </div>
+            <AccountPick method={method} value={accountId} onChange={setAccountId} />
             <Field label="Note" hint="Optional. A statement reference, or who was paid.">
               <TextInput value={note} onChange={setNote} maxLength={120} />
             </Field>
@@ -560,9 +580,22 @@ export function HandoverSheet({
 }) {
   const { pending, busy, run } = useCommand();
   const [cash, setCash] = useState<Minor>(assignment.cashToCollect);
-  const short = assignment.cashToCollect - cash;
+  const [methodId, setMethodId] = useState('');
+  const [accountId, setAccountId] = useState('');
+  const methods = useAsync(() => listPaymentMethods().then((all) => all.filter((m) => m.enabled && !m.archivedAt)), []);
+  // Only a run that was to take payment at the door has one to record; one paid up front has nothing to pick.
+  const list = assignment.cashToCollect > 0 ? (methods.data ?? []) : [];
+  // Nothing is preselected: the cashier says how the customer paid.
+  const picked = list.find((m) => m.id === methodId) ?? null;
+  const choosing = list.length > 0 && !picked;
+  // Card or QR goes straight to the restaurant, so nothing comes back through the rider.
+  const viaRider = !picked || flowOf(picked.kind) === 'cash';
+  const collected = viaRider ? cash : 0;
+  const overridable = picked?.allowAccountOverride ?? false;
+  const short = viaRider ? assignment.cashToCollect - cash : 0;
   const currency = order.currency;
-  const submit = () => void run('deliver', async () => { await completeDelivery(order.id, cash); await onDelivered(); }, `${order.reference} delivered`);
+  const submit = () =>
+    void run('deliver', async () => { await completeDelivery(order.id, collected, picked?.id, overridable && accountId ? accountId : undefined); await onDelivered(); }, `${order.reference} delivered`);
 
   return (
     <Sheet label={`Delivered ${order.reference}`} onClose={onClose}>
@@ -577,18 +610,51 @@ export function HandoverSheet({
               close();
             }}
           >
-            <Field label="Cash collected at the door" hint={`The order was ${formatMoney(assignment.cashToCollect, currency)}.`}>
-              <MoneyInput value={cash} onChange={setCash} currency={currency} />
-            </Field>
-            <Outcome>
-              {short > 0
+            {list.length > 0 && (
+              <div className="grid gap-1.5">
+                <span className="block text-[12px] font-semibold uppercase tracking-[0.08em] text-ink-4">Paid by</span>
+                <div role="group" aria-label="Paid by" className="flex flex-wrap gap-2">
+                  {list.map((m) => {
+                    const on = picked?.id === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => {
+                          setMethodId(m.id);
+                          setAccountId('');
+                        }}
+                        className={cx(
+                          'inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[13.5px] font-semibold ring-1 ring-inset transition-[background-color,box-shadow] duration-150',
+                          on ? 'bg-flame/15 text-ink ring-[2px] ring-flame-2' : 'bg-surface-2/50 text-ink-2 ring-hairline hover:bg-surface-2',
+                        )}
+                      >
+                        {on && <Check size={14} />}
+                        {m.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            {picked && overridable && <AccountPick label="Into account" method={viaRider ? 'CASH' : 'BANK'} value={accountId} onChange={setAccountId} />}
+            {!choosing && viaRider && (
+              <Field label="Cash collected at the door" hint={`The order was ${formatMoney(assignment.cashToCollect, currency)}.`}>
+                <MoneyInput value={cash} onChange={setCash} currency={currency} />
+              </Field>
+            )}
+            {!choosing && <Outcome>
+              {!viaRider && picked
+                ? `Paid by ${picked.name}, ${formatMoney(assignment.cashToCollect, currency)} in full. The rider holds no cash from this order.`
+                : short > 0
                 ? `${formatMoney(short, currency)} short. It is recorded as collected, so the rider's balance shows what they actually hold.`
                 : short < 0
                   ? `${formatMoney(-short, currency)} more than the order total — a tip, or a change error. Check before you settle.`
                   : 'The full amount came back.'}
-            </Outcome>
+            </Outcome>}
             <div className={SHEET_FOOT}>
-              <button type="submit" disabled={busy} className={FOOT_PRIMARY}>
+              <button type="submit" disabled={busy || choosing} className={FOOT_PRIMARY}>
                 {pending === 'deliver' ? 'Saving…' : 'Mark delivered'}
               </button>
               <button type="button" className={cx(ADMIN_GHOST, 'h-11')} onClick={() => close()}>
@@ -635,18 +701,23 @@ export function SettleOrderSheet({
   const { pending, busy, run: command } = useCommand();
   const fee = run?.courierFee ?? 0;
   const cash = run?.cashCollected ?? 0;
-  const short = run ? run.cashToCollect - cash : 0;
+  const methods = useAsync(() => listPaymentMethods(), []);
+  // What the customer paid with, as picked when the run was marked delivered. A card or QR payment never went through the rider.
+  const chosen = methods.data?.find((m) => m.id === run?.paymentMethodConfigId) ?? null;
+  const viaRider = !chosen || flowOf(chosen.kind) === 'cash';
+  const short = run && viaRider ? run.cashToCollect - cash : 0;
   const [payFee, setPayFee] = useState(canPayFee && fee > 0);
   const [feeMethod, setFeeMethod] = useState<'CASH' | 'BANK'>('CASH');
+  const [feeAccountId, setFeeAccountId] = useState('');
   const currency = order.currency;
   const money = (m: Minor) => formatMoney(m, currency);
   const courier = run ? (run.riderName ?? run.partnerName ?? 'the courier') : null;
   const first = courier?.split(' ')[0] ?? '';
   const paidUpFront = run !== null && run.cashToCollect === 0;
-  const method = paidUpFront ? 'card' : 'cash';
+  const method = chosen ? chosen.name : paidUpFront ? 'card' : 'cash';
 
   const submit = () =>
-    void command('settle', () => onSettle({ payFee: payFee && fee > 0, feeMethod }), `${order.reference} settled`);
+    void command('settle', () => onSettle({ payFee: payFee && fee > 0, feeMethod, payFromAccountId: payFee && feeAccountId ? feeAccountId : undefined }), `${order.reference} settled`);
 
   return (
     <Sheet label={`Settle ${order.reference}`} onClose={onClose}>
@@ -673,7 +744,7 @@ export function SettleOrderSheet({
                   {money(order.total)}
                 </SettleLine>
                 <SettleLine label="Recorded as">
-                    {paidUpFront ? 'Card payment, paid up front' : short > 0 ? `Part payment, ${money(short)} owed by the customer` : 'Cash payment'}
+                    {chosen && !viaRider ? `${chosen.name} payment, paid in full` : paidUpFront ? 'Card payment, paid up front' : short > 0 ? `Part payment, ${money(short)} owed by the customer` : 'Cash payment'}
                   </SettleLine>
               </dl>
             </section>
@@ -687,7 +758,7 @@ export function SettleOrderSheet({
                 </div>
                 <dl>
                   <SettleLine label={`${first} hands over`}>
-                    {cash > 0 ? money(cash) : 'Nothing, it was paid up front'}
+                    {cash > 0 ? money(cash) : `Nothing, ${chosen && !viaRider ? `it was paid by ${chosen.name}` : 'it was paid up front'}`}
                     {short > 0 && <Chip tone="warn">{money(short)} short</Chip>}
                   </SettleLine>
                   <SettleLine label="Delivery fee">{fee > 0 ? money(fee) : 'None'}</SettleLine>
@@ -707,15 +778,21 @@ export function SettleOrderSheet({
                     />
                     {!canPayFee && <p className="text-[12.5px] leading-snug text-ink-3">Only a manager can pay a fee. It stays owed until one does.</p>}
                     {payFee && (
-                      <Segmented
-                        label="Fee method"
-                        value={feeMethod}
-                        onChange={setFeeMethod}
-                        options={[
-                          { value: 'CASH', label: 'Cash from the drawer' },
-                          { value: 'BANK', label: 'Bank or wallet' },
-                        ]}
-                      />
+                      <>
+                        <Segmented
+                          label="Fee method"
+                          value={feeMethod}
+                          onChange={(m) => {
+                            setFeeMethod(m);
+                            setFeeAccountId('');
+                          }}
+                          options={[
+                            { value: 'CASH', label: 'Cash from the drawer' },
+                            { value: 'BANK', label: 'Bank or wallet' },
+                          ]}
+                        />
+                        <AccountPick method={feeMethod} value={feeAccountId} onChange={setFeeAccountId} />
+                      </>
                     )}
                   </div>
                 )}

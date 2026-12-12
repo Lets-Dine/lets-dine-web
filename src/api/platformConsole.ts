@@ -890,6 +890,21 @@ export async function setTenantClaimed(id: string, claimed: boolean): Promise<vo
   log('restaurant', claimed ? 'Marked restaurant claimed' : 'Marked restaurant unclaimed', t);
 }
 
+export async function resetTenant(id: string): Promise<{ orders: number; payments: number; expenses: number; closes: number }> {
+  if (IS_LIVE_API) {
+    return apiRequest<{ orders: number; payments: number; expenses: number; closes: number }>(
+      `/platform/restaurants/${encodeURIComponent(id)}/reset`,
+      { method: 'POST', headers: platformHeaders() },
+    );
+  }
+  await latency();
+  const t = need(id);
+  t.ordersThisMonth = 0;
+  t.firstOrderAt = null;
+  log('restaurant', 'Reset orders & finances', t);
+  return { orders: 0, payments: 0, expenses: 0, closes: 0 };
+}
+
 export async function changeTenantPlan(id: string, planKey: PlanKey, interval: BillingInterval): Promise<void> {
   await latency();
   const t = need(id);

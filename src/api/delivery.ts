@@ -371,6 +371,8 @@ export interface SettlementDraft {
   offset: Minor;
   method: Settlement['method'];
   note: string;
+  /** The money account a payout is paid from. Without one, the branch default for the method. */
+  payFromAccountId?: string;
 }
 
 async function localRecordSettlement(branchId: string, account: Account, draft: SettlementDraft): Promise<Settlement> {
@@ -450,8 +452,10 @@ export function assignDelivery(
 }
 
 /** Closes a run. `cashCollected` is what really came back — short cash is recorded, never refused. */
-export function completeDelivery(orderId: string, cashCollected: Minor): Promise<DeliveryAssignment | null> {
-  return IS_LIVE_API ? call<DeliveryAssignment | null>('POST', `/orders/${orderId}/complete`, { cashCollected }) : localCompleteDelivery(orderId, cashCollected);
+export function completeDelivery(orderId: string, cashCollected: Minor, paymentMethodConfigId?: string, paymentAccountId?: string): Promise<DeliveryAssignment | null> {
+  return IS_LIVE_API
+    ? call<DeliveryAssignment | null>('POST', `/orders/${orderId}/complete`, { cashCollected, paymentMethodConfigId, paymentAccountId })
+    : localCompleteDelivery(orderId, cashCollected);
 }
 
 export function recordSettlement(branchId: string, account: Account, draft: SettlementDraft): Promise<Settlement> {
@@ -467,6 +471,8 @@ export interface SettleOrderInput {
   payFee: boolean;
   /** How the fee is paid, when it is. */
   feeMethod: 'CASH' | 'BANK';
+  /** The money account the fee is paid from. Without one, the branch default for the method. */
+  payFromAccountId?: string;
 }
 
 /**

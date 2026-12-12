@@ -131,6 +131,7 @@ export interface CustomerProfile {
   tags: string[];
   notes: string;
   offersOk: boolean;
+  loyaltyEnabled: boolean;
   /** Their most-ordered dishes, worked out from their orders. */
   favourites: string[];
   /** Where a delivery to them went last. Live only; the offline sample has none. */
@@ -159,5 +160,5 @@ export async function fetchPendingOrder(customerId: string): Promise<PendingOrde
 
 export const fetchCustomerProfile = (id: string) => apiRequest<CustomerProfile>(`/restaurant/customers/${encodeURIComponent(id)}`, { headers: authHeaders() });
 
-export const updateCustomerProfile = (id: string, patch: Partial<Pick<CustomerProfile, 'email' | 'birthday' | 'tags' | 'notes' | 'offersOk'>>) =>
+export const updateCustomerProfile = (id: string, patch: Partial<Pick<CustomerProfile, 'email' | 'birthday' | 'tags' | 'notes' | 'offersOk' | 'loyaltyEnabled'>>) =>
   apiRequest<CustomerProfile>(`/restaurant/customers/${encodeURIComponent(id)}`, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify(patch) });

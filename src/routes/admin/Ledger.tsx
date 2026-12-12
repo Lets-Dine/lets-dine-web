@@ -1,8 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { addExpense, closeLedger, deleteExpense, fetchCloses, fetchEntries, fetchLedger, reopenLedger } from '../../api/ledger';
-import type {  LedgerEntry } from '../../api/ledger';
+import type { CSSProperties, ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import { fetchCashBook } from '../../api/finance';
+import type { CashBook, CashBookAccount } from '../../api/finance';
+import { addExpense, closeLedger, deleteExpense, fetchEntries, fetchLedger, reopenLedger } from '../../api/ledger';
+import type { AccountCount, LedgerEntry } from '../../api/ledger';
+import { listMoneyAccounts, MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
+import type { MoneyAccount } from '../../api/moneyAccounts';
 import { ADMIN_GHOST, ADMIN_PRIMARY, ADMIN_TINY, Confirm, DOCKET_CARD, Field, Loading, MoneyInput, PageTitle, Panel, Perforation, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { cx } from '../../components/ui';
 import { X } from '../../components/icons';
@@ -47,7 +51,7 @@ export type Flow = 'in' | 'out';
 
 /** What a line is grouped under in the breakdown: sales by how they were paid, anything else by its category. */
 function sourceOf(e: LedgerEntry): string {
-  return e.kind === 'sale' ? `Sales · ${e.method === 'CASH' ? 'Cash' : 'Bank'}` : e.label;
+  return e.kind === 'sale' ? `Sales · ${e.accountName ?? (e.method === 'CASH' ? 'Cash' : 'Bank')}` : e.label;
 }
 
 function breakdown(lines: LedgerEntry[]): { name: string; total: Minor; count: number }[] {
@@ -82,34 +86,55 @@ export function Ledger() {
   const staff = useStaff();
 
   const summary = useAsync(fetchLedger, []);
-  const entries = useAsync(fetchEntries, []);
-  const closes = useAsync(() => fetchCloses(), []);
+  const periodStart = summary.data?.periodStart ?? null;
+  const entries = useAsync(fetchEntries, [periodStart]);
+  // Reading accounts needs settings access, which a cashier may not have. Without it the cash-up falls back to Drawer/Bank.
+  const accounts = useAsync(() => listMoneyAccounts().catch(() => [] as MoneyAccount[]), []);
+  // Per-account figures for the open period. If the open period is wider than 31 days the book endpoint refuses it, and we fall back to Drawer/Bank.
+  const periodBook = useAsync(
+    () => (periodStart ? fetchCashBook({ from: periodStart, to: new Date().toISOString() }).catch(() => null as CashBook | null) : Promise.resolve(null as CashBook | null)),
+    [periodStart],
+  );
   const reload = () => {
     summary.reload();
     entries.reload();
-    closes.reload();
+    periodBook.reload();
   };
 
   const [panel, setPanel] = useState<Panel>(null);
-  const navigate = useNavigate();
   const [flow, setFlow] = useState<Flow | null>(null);
   const [amount, setAmount] = useState<Minor>(0);
   const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const [accountId, setAccountId] = useState('');
+  const [fromAccountId, setFromAccountId] = useState('');
+  const [toAccountId, setToAccountId] = useState('');
   const [category, setCategory] = useState('');
   const [note, setNote] = useState('');
   const [direction, setDirection] = useState<'DEPOSIT' | 'WITHDRAWAL'>('DEPOSIT');
   const [counted, setCounted] = useState<Minor>(0);
   const [bankCounted, setBankCounted] = useState<Minor>(0);
+  // Per-account counts when accounts are available. Blank reads as 0 (not counted this time).
+  const [accountCounts, setAccountCounts] = useState<Record<string, Minor>>({});
   const [closeNote, setCloseNote] = useState('');
   // Remounts MoneyInput, which keeps its own text, after a submit.
   const [formKey, setFormKey] = useState(0);
 
-  // Running drawer and bank balance after each line.
+  // Running drawer, bank, and per-account balances after each line.
   const tape = useMemo(
     () =>
-      (entries.data ?? []).reduce<{ entry: LedgerEntry; cash: Minor; bank: Minor }[]>((lines, entry) => {
+      (entries.data ?? []).reduce<{ entry: LedgerEntry; cash: Minor; bank: Minor; accountBalances: Record<string, Minor | null> }[]>((lines, entry) => {
         const prev = lines.at(-1);
-        lines.push({ entry, cash: (prev?.cash ?? 0) + entry.cashDelta, bank: (prev?.bank ?? 0) + entry.bankDelta });
+        const accountBalances: Record<string, Minor | null> = { ...(prev?.accountBalances ?? {}) };
+        if (entry.kind === 'opening') {
+          for (const [id, val] of Object.entries(entry.accountDeltas ?? {})) accountBalances[id] = val;
+        } else if (entry.accountDeltas) {
+          for (const [id, delta] of Object.entries(entry.accountDeltas)) {
+            if (accountBalances[id] !== undefined && accountBalances[id] !== null) {
+              accountBalances[id] = (accountBalances[id] as Minor) + delta;
+            }
+          }
+        }
+        lines.push({ entry, cash: (prev?.cash ?? 0) + entry.cashDelta, bank: (prev?.bank ?? 0) + entry.bankDelta, accountBalances });
         return lines;
       }, []),
     [entries.data],
@@ -119,17 +144,57 @@ export function Ledger() {
   if (!s) return summary.error ? <p className="text-[13px] text-berry">{summary.error.message}</p> : <Loading />;
   const variance = counted - s.closingExpected;
   const bankVariance = bankCounted - s.bankExpected;
+
+  const allAccounts = accounts.data ?? [];
+  const live = allAccounts.filter((a) => !a.archivedAt);
+  const cashAccounts = live.filter((a) => a.type === 'CASH');
+  const offCashAccounts = live.filter((a) => a.type !== 'CASH');
+  const periodAccounts: CashBookAccount[] = (periodBook.data?.accounts ?? []).filter(
+    (a) => !a.archived || a.receipts || a.payments || a.transfersIn || a.transfersOut || a.opening !== null || a.closing !== null,
+  );
+  const tapeAccounts: TapeAccount[] =
+    periodAccounts.length > 0
+      ? periodAccounts.map((a) => ({ id: a.accountId, name: a.name }))
+      : live.map((a) => ({ id: a.id, name: a.name }));
+  const expectedByAccount = new Map(periodAccounts.map((a) => [a.accountId, a.closing]));
+
+  // When actual accounts are loaded, the close form counts each account once and derives the drawer/bank totals from them.
+  const usePerAccountClose = live.length > 0;
+  const derivedCashCounted = cashAccounts.reduce((n, a) => n + (accountCounts[a.id] ?? 0), 0);
+  const derivedBankCounted = offCashAccounts.reduce((n, a) => n + (accountCounts[a.id] ?? 0), 0);
+  const submittedCounts: AccountCount[] = live.filter((a) => accountCounts[a.id]).map((a) => ({ accountId: a.id, counted: accountCounts[a.id] }));
+
   // Cash and bank together — what the period took in and paid out, whatever the drawer holds. Transfers only move money between the two.
   const totalIn = s.cashSales + s.cardSales + s.cashIncome + s.cardIncome;
   const totalOut = s.cashExpenses + s.cardExpenses;
   const flowLines = flow ? (entries.data ?? []).filter((e) => (flow === 'in' ? e.kind === 'sale' || e.kind === 'income' : e.kind === 'expense' || e.kind === 'refund')) : [];
 
+  const pickedAccount = live.find((a) => a.id === accountId) ?? live[0] ?? null;
+  const transferFromList = direction === 'DEPOSIT' ? cashAccounts : offCashAccounts;
+  const transferToList = direction === 'DEPOSIT' ? offCashAccounts : cashAccounts;
+  const pickedFrom = transferFromList.find((a) => a.id === fromAccountId) ?? transferFromList[0] ?? null;
+  const pickedTo = transferToList.find((a) => a.id === toAccountId) ?? transferToList[0] ?? null;
+
   const submitExpense = async () => {
     if (panel !== 'INCOME' && panel !== 'EXPENSE' && panel !== 'TRANSFER') return;
     const draft =
       panel === 'TRANSFER'
-        ? { kind: direction, amount, method: 'CASH' as const, category: 'Transfer', note: note.trim() }
-        : { kind: panel, amount, method, category: category.trim(), note: note.trim() };
+        ? {
+            kind: direction,
+            amount,
+            method: 'CASH' as const,
+            category: 'Transfer',
+            note: note.trim(),
+            ...(pickedFrom && pickedTo ? { accountId: pickedFrom.id, toAccountId: pickedTo.id } : {}),
+          }
+        : {
+            kind: panel,
+            amount,
+            method: pickedAccount ? (pickedAccount.type === 'CASH' ? ('CASH' as const) : ('CARD' as const)) : method,
+            category: category.trim(),
+            note: note.trim(),
+            ...(pickedAccount ? { accountId: pickedAccount.id } : {}),
+          };
     const ok = await run('expense', () => addExpense(draft), panel === 'INCOME' ? 'Income recorded' : panel === 'EXPENSE' ? 'Expense recorded' : 'Transfer recorded');
     if (!ok) return;
     setPanel(null);
@@ -154,16 +219,20 @@ export function Ledger() {
     setPanel(null);
     setCounted(0);
     setBankCounted(0);
+    setAccountCounts({});
     setCloseNote('');
     setFormKey((k) => k + 1);
   };
 
   const submitClose = async () => {
-    const ok = await run('close', () => closeLedger(counted, bankCounted, closeNote.trim()), s.needsOpening ? 'Opening balances saved' : 'Books closed');
+    const cashTotal = usePerAccountClose ? derivedCashCounted : counted;
+    const bankTotal = usePerAccountClose ? derivedBankCounted : bankCounted;
+    const ok = await run('close', () => closeLedger(cashTotal, bankTotal, closeNote.trim(), submittedCounts), s.needsOpening ? 'Opening balances saved' : 'Books closed');
     if (!ok) return;
     setPanel(null);
     setCounted(0);
     setBankCounted(0);
+    setAccountCounts({});
     setCloseNote('');
     setFormKey((k) => k + 1);
     reload();
@@ -178,20 +247,42 @@ export function Ledger() {
   /** The counting form. `onCancel` is passed only when it is in the dialog: the first-run opening screen has nowhere to go back to. */
   const closeForm = (onCancel?: () => void) => (
     <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Field label={s.needsOpening ? 'Cash in the drawer' : 'Counted cash'}>
-            <MoneyInput key={`c${formKey}`} value={counted || ''} onChange={setCounted} currency={currency} />
-          </Field>
-          {!s.needsOpening && readout(variance, counted, s.closingExpected, 'Drawer')}
+      {usePerAccountClose ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {live.map((a) => {
+            const expected = expectedByAccount.get(a.id) ?? null;
+            const entered = accountCounts[a.id] ?? 0;
+            return (
+              <div key={a.id} className="space-y-1.5">
+                <Field label={a.name} hint={MONEY_ACCOUNT_TYPE_LABEL[a.type]}>
+                  <MoneyInput
+                    key={`a${a.id}${formKey}`}
+                    value={entered || ''}
+                    onChange={(v) => setAccountCounts((c) => ({ ...c, [a.id]: v }))}
+                    currency={currency}
+                  />
+                </Field>
+                {!s.needsOpening && expected !== null && readout(entered - expected, entered, expected, a.name)}
+              </div>
+            );
+          })}
         </div>
-        <div className="space-y-1.5">
-          <Field label={s.needsOpening ? 'Bank balance' : 'Bank balance now'} hint={s.needsOpening ? 'Card and online money, as the bank shows it' : undefined}>
-            <MoneyInput key={`b${formKey}`} value={bankCounted || ''} onChange={setBankCounted} currency={currency} />
-          </Field>
-          {!s.needsOpening && readout(bankVariance, bankCounted, s.bankExpected, 'Bank')}
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Field label={s.needsOpening ? 'Cash in the drawer' : 'Counted cash'}>
+              <MoneyInput key={`c${formKey}`} value={counted || ''} onChange={setCounted} currency={currency} />
+            </Field>
+            {!s.needsOpening && readout(variance, counted, s.closingExpected, 'Drawer')}
+          </div>
+          <div className="space-y-1.5">
+            <Field label={s.needsOpening ? 'Bank balance' : 'Bank balance now'} hint={s.needsOpening ? 'Card and online money, as the bank shows it' : undefined}>
+              <MoneyInput key={`b${formKey}`} value={bankCounted || ''} onChange={setBankCounted} currency={currency} />
+            </Field>
+            {!s.needsOpening && readout(bankVariance, bankCounted, s.bankExpected, 'Bank')}
+          </div>
         </div>
-      </div>
+      )}
       <Field label="Note">
         <TextInput value={closeNote} onChange={setCloseNote} maxLength={300} placeholder="Optional" />
       </Field>
@@ -201,7 +292,12 @@ export function Ledger() {
             Cancel
           </button>
         )}
-        <button type="button" className={ADMIN_PRIMARY} disabled={busy || (s.needsOpening && counted + bankCounted <= 0)} onClick={submitClose}>
+        <button
+          type="button"
+          className={ADMIN_PRIMARY}
+          disabled={busy || (s.needsOpening && (usePerAccountClose ? derivedCashCounted + derivedBankCounted : counted + bankCounted) <= 0)}
+          onClick={submitClose}
+        >
           {s.needsOpening ? 'Open the day' : 'Close & start next period'}
         </button>
       </div>
@@ -231,16 +327,18 @@ export function Ledger() {
         {entries.loading && !entries.data ? (
           <Loading label="Reading the tape…" />
         ) : (
-          <>
-            <TapeHeader balances />
+          <div className="overflow-x-auto">
+            <TapeHeader balances accounts={tapeAccounts} />
             <ol>
-              {tape.map(({ entry: e, cash, bank }, i) => (
+              {tape.map(({ entry: e, cash, bank, accountBalances }, i) => (
                 <li key={e.id} className="animate-rise" style={{ animationDelay: `${160 + Math.min(i, 10) * 40}ms` }}>
                   {i > 0 && <Perforation />}
                   <TapeLine
                     entry={e}
                     cash={cash}
                     bank={bank}
+                    accounts={tapeAccounts}
+                    accountBalances={accountBalances}
                     money={money}
                     busy={busy}
                     onRemove={() => run(`del${e.id}`, () => deleteExpense(e.id), 'Line removed').then((ok) => ok && reload())}
@@ -254,7 +352,7 @@ export function Ledger() {
                 </li>
               )}
             </ol>
-          </>
+          </div>
         )}
 
         <Perforation thick />
@@ -266,19 +364,40 @@ export function Ledger() {
         <div className="py-3">
           <Perforation />
         </div>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 px-6 text-[13px] sm:grid-cols-4">
-          <Sum label="Cash in" value={money(s.cashSales + s.cashIncome)} />
-          <Sum label="Cash out" value={money(s.cashExpenses)} />
-          <Sum label="Bank in" value={money(s.cardSales + s.cardIncome)} />
-          <Sum label="Bank out" value={money(s.cardExpenses)} />
-        </dl>
+        {periodAccounts.length > 0 ? (
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 px-6 text-[13px] sm:grid-cols-3">
+            {periodAccounts.map((a) => (
+              <div key={a.accountId} className="min-w-0">
+                <dt className="truncate font-semibold text-docket-ink">{a.name}</dt>
+                <dd className="text-[12px] text-docket-inksoft tnum">
+                  +{money(a.receipts)} · −{money(a.payments)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 px-6 text-[13px] sm:grid-cols-4">
+            <Sum label="Cash in" value={money(s.cashSales + s.cashIncome)} />
+            <Sum label="Cash out" value={money(s.cashExpenses)} />
+            <Sum label="Bank in" value={money(s.cardSales + s.cardIncome)} />
+            <Sum label="Bank out" value={money(s.cardExpenses)} />
+          </dl>
+        )}
         <div className="mt-3">
           <Perforation />
         </div>
         <dl className="grid gap-y-1 px-6 pt-3 text-[13.5px]">
           <Held label="Opened with" value={money(s.opening + s.bankOpening)} />
-          <Held label="Drawer should hold" value={money(s.closingExpected)} />
-          <Held label="Bank should hold" value={money(s.bankExpected)} />
+          {periodAccounts.length > 0 ? (
+            periodAccounts.map((a) => (
+              <Held key={a.accountId} label={a.name} value={a.closing === null ? 'Not counted' : money(a.closing)} />
+            ))
+          ) : (
+            <>
+              <Held label="Drawer should hold" value={money(s.closingExpected)} />
+              <Held label="Bank should hold" value={money(s.bankExpected)} />
+            </>
+          )}
         </dl>
         <div className="flex items-baseline justify-between px-6 py-4">
           <span className="font-display text-[13px] font-bold tracking-[0.1em] uppercase">Total on hand</span>
@@ -304,6 +423,9 @@ export function Ledger() {
         <Link to="transactions" className={`${ADMIN_TINY} text-ink-3 hover:text-ink`}>
           Transactions by day
         </Link>
+        <Link to="closes" className={`${ADMIN_TINY} text-ink-3 hover:text-ink`}>
+          Past closes
+        </Link>
         <span className="flex-1" />
         {s.closedToday ? (
           <span className="px-2 text-[12.5px] text-ink-3">Closed today at {s.periodStart ? clockTime(s.periodStart) : ''}</span>
@@ -319,6 +441,12 @@ export function Ledger() {
               // Start from what the books say; the cashier only edits if the real count differs.
               setCounted(s.closingExpected);
               setBankCounted(s.bankExpected);
+              const initial: Record<string, Minor> = {};
+              for (const a of live) {
+                const expected = expectedByAccount.get(a.id);
+                if (expected !== null && expected !== undefined) initial[a.id] = expected;
+              }
+              setAccountCounts(initial);
               setFormKey((k) => k + 1);
               setPanel('close');
             }}
@@ -345,9 +473,27 @@ export function Ledger() {
       </div>
 
       {panel === 'TRANSFER' && (
-        <Panel className="mt-3 animate-rise" variant="subtle" title="Move money" hint="Deposit cash into the bank, or withdraw from the bank into the drawer. It isn't income or spend.">
+        <Panel className="mt-3 animate-rise" variant="subtle" title="Move money" hint="Deposit cash into a bank or wallet, or withdraw back into a drawer. It isn't income or spend.">
           <div className="space-y-3">
             <Segmented label="Direction" value={direction} onChange={setDirection} options={DIRECTIONS} />
+            {transferFromList.length > 0 && transferToList.length > 0 && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="From account">
+                  <Select
+                    value={pickedFrom?.id ?? ''}
+                    onChange={setFromAccountId}
+                    options={transferFromList.map((a) => ({ value: a.id, label: `${a.name} · ${MONEY_ACCOUNT_TYPE_LABEL[a.type]}` }))}
+                  />
+                </Field>
+                <Field label="To account">
+                  <Select
+                    value={pickedTo?.id ?? ''}
+                    onChange={setToAccountId}
+                    options={transferToList.map((a) => ({ value: a.id, label: `${a.name} · ${MONEY_ACCOUNT_TYPE_LABEL[a.type]}` }))}
+                  />
+                </Field>
+              </div>
+            )}
             <div className="grid gap-3 sm:grid-cols-[11rem_1fr]">
               <Field label="Amount">
                 <MoneyInput key={`t${formKey}`} value={amount || ''} onChange={setAmount} currency={currency} />
@@ -387,7 +533,17 @@ export function Ledger() {
             <Field label="Note">
               <TextInput value={note} onChange={setNote} maxLength={300} placeholder="Optional" />
             </Field>
-            <Segmented label={panel === 'INCOME' ? 'Received as' : 'Paid with'} value={method} onChange={setMethod} options={METHODS} />
+            {live.length > 0 ? (
+              <Field label={panel === 'INCOME' ? 'Into account' : 'From account'}>
+                <Select
+                  value={pickedAccount?.id ?? ''}
+                  onChange={setAccountId}
+                  options={live.map((a) => ({ value: a.id, label: `${a.name} · ${MONEY_ACCOUNT_TYPE_LABEL[a.type]}` }))}
+                />
+              </Field>
+            ) : (
+              <Segmented label={panel === 'INCOME' ? 'Received as' : 'Paid with'} value={method} onChange={setMethod} options={METHODS} />
+            )}
             <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
               <button type="button" className={ADMIN_GHOST} onClick={cancelComposer}>
                 Cancel
@@ -405,54 +561,6 @@ export function Ledger() {
           {closeForm(closeDialog)}
         </LedgerDialog>
       )}
-
-      <Panel className="mt-5 animate-rise [animation-delay:360ms]" title="Past closes" bare>
-        {(closes.data ?? []).length <= 1 ? (
-          <p className="p-5 text-[13px] text-ink-3">No closed periods yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-[13.5px]">
-              <thead className="text-[12px] text-ink-3">
-                <tr>
-                  {['Closed', 'Opened with', 'In', 'Out', 'Drawer', 'Drawer diff', 'Bank', 'Bank diff', ''].map((h) => (
-                    <th key={h} className="px-4 py-2.5 font-medium whitespace-nowrap">
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline tnum">
-                {(closes.data ?? []).slice(0, 30).map((c, i) => (
-                  <tr key={c.id} className="animate-rise" style={{ animationDelay: `${420 + Math.min(i, 10) * 40}ms` }}>
-                    <td className="px-4 py-2.5 whitespace-nowrap">{relativeTime(c.closedAt)}</td>
-                    <td className="px-4 py-2.5">{money(c.opening + c.bankOpening)}</td>
-                    <td className="px-4 py-2.5">{money(c.cashSales + c.cardSales + c.cashIncome + c.cardIncome)}</td>
-                    <td className="px-4 py-2.5">{money(c.cashExpenses + c.cardExpenses)}</td>
-                    <td className="px-4 py-2.5">{money(c.closingCounted)}</td>
-                    <td className={`px-4 py-2.5 ${c.variance < 0 ? 'text-berry' : ''}`}>{money(c.variance)}</td>
-                    <td className="px-4 py-2.5">{money(c.bankCounted)}</td>
-                    <td className={`px-4 py-2.5 ${c.bankVariance < 0 ? 'text-berry' : ''}`}>{money(c.bankVariance)}</td>
-                    <td className="px-4 py-2.5">
-                      {/* The oldest close only sets the opening float — there is no period before it to read. */}
-                      {closes.data?.[i + 1] && (
-                        <button
-                          type="button"
-                          className="font-semibold text-ink-3 underline underline-offset-2 hover:text-ink"
-                          onClick={() =>
-                            navigate(`transactions?${new URLSearchParams({ from: closes.data![i + 1].closedAt, to: c.closedAt, label: `Period closed ${relativeTime(c.closedAt)}`, cash: String(c.opening), bank: String(c.bankOpening) })}`)
-                          }
-                        >
-                          Lines
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Panel>
     </>
   );
 }
@@ -658,7 +766,7 @@ export function FlowDialog({ flow, lines, total, money, onClose }: { flow: Flow;
                     </time>
                     <div className="min-w-0">
                       <div className="truncate font-medium">{e.label}</div>
-                      <div className="truncate text-[12px] text-ink-3">{[e.method === 'CASH' ? 'Cash' : 'Bank', e.detail].filter(Boolean).join(' · ')}</div>
+                      <div className="truncate text-[12px] text-ink-3">{[e.accountName ?? (e.method === 'CASH' ? 'Cash' : 'Bank'), e.detail].filter(Boolean).join(' · ')}</div>
                     </div>
                     <span className="font-semibold tnum">
                       {flow === 'in' ? '+' : '−'}
@@ -693,22 +801,42 @@ function Held({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** One line of the tape: when, what, the amount, and where the drawer and the bank stand after it. */
-/** Desktop columns for the tape and its header: time, line, amount, then drawer and bank only when balances are known. */
-const tapeCols = (balances: boolean) => (balances ? 'sm:grid-cols-[4.5rem_minmax(0,1fr)_8rem_8rem_8rem]' : 'sm:grid-cols-[4.5rem_minmax(0,1fr)_8rem]');
+export interface TapeAccount {
+  id: string;
+  name: string;
+}
 
-export function TapeHeader({ balances }: { balances: boolean }) {
+/** Desktop columns for the tape and its header: time, line, amount, then one column per account (or Drawer + Bank fallback) when balances are shown. */
+const tapeCols = (balances: boolean, accountCount: number) =>
+  !balances
+    ? 'sm:grid-cols-[4.5rem_minmax(0,1fr)_9rem]'
+    : accountCount > 0
+      ? 'sm:grid-cols-[4.5rem_minmax(12rem,1fr)_9rem_repeat(var(--acct-cols),8.5rem)]'
+      : 'sm:grid-cols-[4.5rem_minmax(0,1fr)_9rem_8.5rem_8.5rem]';
+
+export function TapeHeader({ balances, accounts = [] }: { balances: boolean; accounts?: TapeAccount[] }) {
+  const showAccounts = balances && accounts.length > 0;
   return (
-    <div className={cx('hidden gap-x-3 px-6 pt-4 pb-2 text-[10px] font-bold tracking-[0.1em] text-docket-inksoft uppercase sm:grid', tapeCols(balances))}>
+    <div
+      style={showAccounts ? ({ '--acct-cols': accounts.length } as CSSProperties) : undefined}
+      className={cx('hidden gap-x-3 px-6 pt-4 pb-2 text-[10px] font-bold tracking-[0.1em] text-docket-inksoft uppercase sm:grid', tapeCols(balances, accounts.length))}
+    >
       <span>Time</span>
       <span>Line</span>
       <span className="text-right">Amount</span>
-      {balances && (
-        <>
-          <span className="text-right">Drawer</span>
-          <span className="text-right">Bank</span>
-        </>
-      )}
+      {balances &&
+        (showAccounts ? (
+          accounts.map((a) => (
+            <span key={a.id} className="truncate text-right" title={a.name}>
+              {a.name}
+            </span>
+          ))
+        ) : (
+          <>
+            <span className="text-right">Drawer</span>
+            <span className="text-right">Bank</span>
+          </>
+        ))}
     </div>
   );
 }
@@ -717,6 +845,8 @@ export function TapeLine({
   entry: e,
   cash,
   bank,
+  accounts = [],
+  accountBalances,
   money,
   busy,
   onRemove,
@@ -726,6 +856,8 @@ export function TapeLine({
   /** Running balances after this line; absent when the window has no known starting point. */
   cash?: Minor;
   bank?: Minor;
+  accounts?: TapeAccount[];
+  accountBalances?: Record<string, Minor | null>;
   money: (v: Minor) => string;
   busy: boolean;
   onRemove?: () => void;
@@ -735,16 +867,36 @@ export function TapeLine({
   const expense = e.kind === 'expense' || e.kind === 'refund';
   const transfer = e.kind === 'transfer';
   const removable = !readOnly && (expense || e.kind === 'income' || transfer) && !e.locked;
+  const showAccounts = accounts.length > 0 && accountBalances !== undefined;
+  const balances = showAccounts || cash !== undefined || bank !== undefined;
   // Where the money went — implied for the opening and for a transfer, whose label already says it.
-  const via = opening || transfer ? '' : e.method === 'CASH' ? 'Cash' : 'Bank';
-  const detail = [via, opening ? `Drawer ${money(e.cashDelta)} · Bank ${money(e.bankDelta)}` : '', e.reference ? `Ref ${e.reference}` : '', e.detail, e.sourceType === 'DELIVERY_SETTLEMENT' ? 'Delivery settlement' : e.sourceType === 'SUPPLIER_PAYMENT' ? 'Supplier payment' : e.kind === 'refund' ? 'Refund' : ''].filter(Boolean).join(' · ');
-  const balances = cash !== undefined || bank !== undefined;
+  const via = opening || transfer ? '' : e.accountName ?? (e.method === 'CASH' ? 'Cash' : 'Bank');
+  const openingSummary = opening
+    ? showAccounts
+      ? accounts
+          .filter((a) => e.accountDeltas?.[a.id] !== undefined)
+          .map((a) => `${a.name} ${money(e.accountDeltas![a.id])}`)
+          .join(' · ')
+      : `Drawer ${money(e.cashDelta)} · Bank ${money(e.bankDelta)}`
+    : '';
+  const detail = [
+    via,
+    openingSummary,
+    e.reference ? `Ref ${e.reference}` : '',
+    e.detail,
+    e.sourceType === 'DELIVERY_SETTLEMENT' ? 'Delivery settlement' : e.sourceType === 'SUPPLIER_PAYMENT' ? 'Supplier payment' : e.kind === 'refund' ? 'Refund' : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
-    <div className={cx('grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 px-6 py-3.5 sm:items-baseline', tapeCols(balances))}>
-      <time className="text-[12.5px] font-semibold text-docket-inksoft tnum" dateTime={e.at}>
+    <div
+      style={showAccounts ? ({ '--acct-cols': accounts.length } as CSSProperties) : undefined}
+      className={cx('grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 px-6 py-3.5 sm:items-baseline', tapeCols(balances, showAccounts ? accounts.length : 0))}
+    >
+      <time className="text-[12.5px] font-semibold whitespace-nowrap text-docket-inksoft tnum sm:col-start-1 sm:row-start-1" dateTime={e.at}>
         <Stamp at={e.at} />
       </time>
-      <div className="min-w-0">
+      <div className="min-w-0 sm:col-start-2 sm:row-start-1">
         <div className={opening ? 'font-display text-[16px] font-black' : 'text-[14.5px] font-semibold'}>{e.label}</div>
         {(detail || removable || (e.sourceType === 'PAYMENT' && e.sourceId)) && (
           <div className="text-[12.5px] text-docket-inksoft">
@@ -762,22 +914,55 @@ export function TapeLine({
           </div>
         )}
       </div>
-      <span className={`col-start-3 row-start-1 text-right text-[15px] font-bold tnum sm:col-start-3 ${expense ? 'text-berry' : ''}`}>
+      <span
+        className={cx(
+          'col-start-3 row-start-1 text-right text-[15px] font-bold whitespace-nowrap tnum sm:col-start-3',
+          expense ? 'text-berry' : !opening && !transfer && 'text-mint-ink',
+        )}
+      >
         {opening || transfer ? '' : expense ? '−' : '+'}
         {money(e.amount)}
       </span>
-      {balances && (
-        <>
-          <span className="col-start-2 row-start-3 text-[12px] text-docket-inksoft tnum sm:col-start-4 sm:row-start-1 sm:text-right">
-            <span className="sm:hidden">{cash === undefined ? '' : 'Drawer '}</span>
-            {cash === undefined ? '' : money(cash)}
-          </span>
-          <span className="col-start-2 row-start-4 text-[12px] text-docket-inksoft tnum sm:col-start-5 sm:row-start-1 sm:text-right">
-            <span className="sm:hidden">{bank === undefined ? '' : 'Bank '}</span>
-            {bank === undefined ? '' : money(bank)}
-          </span>
-        </>
-      )}
+      {balances &&
+        (showAccounts ? (
+          accounts.map((a) => {
+            const val = accountBalances?.[a.id];
+            const delta = !opening ? (e.accountDeltas?.[a.id] ?? 0) : 0;
+            return (
+              <span
+                key={a.id}
+                className={cx(
+                  'col-start-2 text-[12px] whitespace-nowrap tnum sm:col-start-auto sm:row-start-1 sm:text-right',
+                  delta > 0 ? 'font-semibold text-mint-ink' : delta < 0 ? 'font-semibold text-berry' : 'text-docket-inksoft',
+                )}
+              >
+                <span className="sm:hidden">{`${a.name} `}</span>
+                {val === undefined || val === null ? '—' : money(val)}
+              </span>
+            );
+          })
+        ) : (
+          <>
+            <span
+              className={cx(
+                'col-start-2 row-start-3 text-[12px] tnum sm:col-start-4 sm:row-start-1 sm:text-right',
+                !opening && e.cashDelta > 0 ? 'font-semibold text-mint-ink' : !opening && e.cashDelta < 0 ? 'font-semibold text-berry' : 'text-docket-inksoft',
+              )}
+            >
+              <span className="sm:hidden">{cash === undefined ? '' : 'Drawer '}</span>
+              {cash === undefined ? '' : money(cash)}
+            </span>
+            <span
+              className={cx(
+                'col-start-2 row-start-4 text-[12px] tnum sm:col-start-5 sm:row-start-1 sm:text-right',
+                !opening && e.bankDelta > 0 ? 'font-semibold text-mint-ink' : !opening && e.bankDelta < 0 ? 'font-semibold text-berry' : 'text-docket-inksoft',
+              )}
+            >
+              <span className="sm:hidden">{bank === undefined ? '' : 'Bank '}</span>
+              {bank === undefined ? '' : money(bank)}
+            </span>
+          </>
+        ))}
     </div>
   );
 }

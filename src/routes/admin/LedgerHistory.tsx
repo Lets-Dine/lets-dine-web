@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { fetchCashBook } from '../../api/finance';
+import type { CashBookAccount } from '../../api/finance';
 import type { LedgerEntry } from '../../api/ledger';
+import { MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
 import { Empty, Loading, Perforation, DOCKET_CARD, ADMIN_GHOST, Segmented } from '../../components/admin/kit';
 import { Block, Num } from '../../components/admin/profile';
 import { ChevronLeft } from '../../components/icons';
@@ -49,23 +51,48 @@ export function LedgerHistory() {
   const range = given ?? span(addDays(today, -(preset?.days ?? 0)), preset?.key === 'yesterday' ? addDays(today, -1) : today);
   const label = given ? (params.get('label') ?? 'Chosen days') : (preset?.label ?? 'Today');
   const book = useAsync(() => fetchCashBook(range), [range.from, range.to]);
-  // The book knows what the drawer and bank held when the window opened, so the tape's running balances never depend on a link carrying them.
+  // The book knows what each account (and drawer/bank) held when the window opened.
   const base = book.data ? book.data.opening : null;
+  const shownAccounts = useMemo(
+    () =>
+      (book.data?.accounts ?? []).filter(
+        (a) => !a.archived || a.receipts || a.payments || a.transfersIn || a.transfersOut || a.opening !== null || a.closing !== null,
+      ),
+    [book.data?.accounts],
+  );
+  const tapeAccounts = useMemo(() => shownAccounts.map((a) => ({ id: a.accountId, name: a.name })), [shownAccounts]);
   const lines = { data: book.data?.entries, error: book.error, reload: book.reload };
   const [flow, setFlow] = useState<Flow | null>(null);
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
   const [over, setOver] = useState(false);
 
-  const tape = useMemo(
-    () =>
-      (lines.data ?? []).reduce<{ entry: LedgerEntry; cash?: Minor; bank?: Minor }[]>((acc, entry) => {
+  const tape = useMemo(() => {
+    const initialBalances: Record<string, Minor | null> = {};
+    for (const a of shownAccounts) initialBalances[a.accountId] = a.opening;
+    return (lines.data ?? []).reduce<{ entry: LedgerEntry; cash?: Minor; bank?: Minor; accountBalances?: Record<string, Minor | null> }[]>(
+      (acc, entry) => {
         const prev = acc.at(-1);
-        acc.push(base ? { entry, cash: (prev?.cash ?? base.cash) + entry.cashDelta, bank: (prev?.bank ?? base.bank) + entry.bankDelta } : { entry });
+        const accountBalances =
+          shownAccounts.length > 0
+            ? Object.fromEntries(
+                shownAccounts.map((a) => {
+                  const cur = prev?.accountBalances ? prev.accountBalances[a.accountId] : initialBalances[a.accountId];
+                  const delta = entry.accountDeltas?.[a.accountId] ?? 0;
+                  return [a.accountId, cur === null || cur === undefined ? null : cur + delta];
+                }),
+              )
+            : undefined;
+        acc.push(
+          base
+            ? { entry, cash: (prev?.cash ?? base.cash) + entry.cashDelta, bank: (prev?.bank ?? base.bank) + entry.bankDelta, accountBalances }
+            : { entry, accountBalances },
+        );
         return acc;
-      }, []),
-    [lines.data, base],
-  );
+      },
+      [],
+    );
+  }, [lines.data, base, shownAccounts]);
 
   const ins = (lines.data ?? []).filter((e) => e.kind === 'sale' || e.kind === 'income');
   const outs = (lines.data ?? []).filter((e) => e.kind === 'expense' || e.kind === 'refund');
@@ -123,20 +150,29 @@ export function LedgerHistory() {
 
       <div className="mt-8 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <Block title="Statement" hint={label} delay={200}>
-          {book.data && <Statement book={book.data} money={money} />}
+          {book.data &&
+            (book.data.accounts.length > 0 ? (
+              <AccountsStatement accounts={book.data.accounts} money={money} />
+            ) : (
+              <Statement book={book.data} money={money} />
+            ))}
           <div className="my-4 border-t border-hairline" />
           <dl className="grid gap-y-4">
             <Total label="In" value={money(totalIn)} active={flow === 'in'} onClick={() => setFlow(flow === 'in' ? null : 'in')} />
             <Total label="Out" value={money(totalOut)} active={flow === 'out'} onClick={() => setFlow(flow === 'out' ? null : 'out')} />
             <Total label="Net" value={money(totalIn - totalOut)} />
           </dl>
-          <div className="my-4 border-t border-hairline" />
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px]">
-            <Sum label="Cash in" value={money(sum(ins, 'CASH'))} />
-            <Sum label="Cash out" value={money(sum(outs, 'CASH'))} />
-            <Sum label="Bank in" value={money(sum(ins, 'BANK'))} />
-            <Sum label="Bank out" value={money(sum(outs, 'BANK'))} />
-          </dl>
+          {(!book.data || book.data.accounts.length === 0) && (
+            <>
+              <div className="my-4 border-t border-hairline" />
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px]">
+                <Sum label="Cash in" value={money(sum(ins, 'CASH'))} />
+                <Sum label="Cash out" value={money(sum(outs, 'CASH'))} />
+                <Sum label="Bank in" value={money(sum(ins, 'BANK'))} />
+                <Sum label="Bank out" value={money(sum(outs, 'BANK'))} />
+              </dl>
+            </>
+          )}
         </Block>
 
         <section className="animate-rise lg:col-start-1 lg:row-start-1 [animation-delay:260ms]">
@@ -145,16 +181,16 @@ export function LedgerHistory() {
           ) : !loaded ? (
             <Loading label="Reading the tape…" />
           ) : (
-            <div className={cx(DOCKET_CARD, 'min-h-56')}>
-              <TapeHeader balances={Boolean(base)} />
+            <div className={cx(DOCKET_CARD, 'min-h-56 overflow-x-auto')}>
+              <TapeHeader balances={Boolean(base) || tapeAccounts.length > 0} accounts={tapeAccounts} />
               {tape.length === 0 ? (
                 <p className="px-6 py-8 text-[13.5px] text-docket-inksoft">No money moved in or out in these days. Try a wider range.</p>
               ) : (
                 <ol>
-                  {tape.map(({ entry, cash, bank }, i) => (
+                  {tape.map(({ entry, cash, bank, accountBalances }, i) => (
                     <li key={entry.id}>
                       {i > 0 && <Perforation />}
-                      <TapeLine entry={entry} cash={cash} bank={bank} money={money} busy readOnly />
+                      <TapeLine entry={entry} cash={cash} bank={bank} accounts={tapeAccounts} accountBalances={accountBalances} money={money} busy readOnly />
                     </li>
                   ))}
                 </ol>
@@ -166,6 +202,60 @@ export function LedgerHistory() {
 
       {flow && <FlowDialog flow={flow} lines={flow === 'in' ? ins : outs} total={flow === 'in' ? totalIn : totalOut} money={money} onClose={() => setFlow(null)} />}
     </div>
+  );
+}
+
+/**
+ * Each configured account's part of the window. Active accounts always appear; archived ones appear when they had activity
+ * or a balance in this window. An account never counted shows only its movements until a cash-up counts it.
+ */
+function AccountsStatement({ accounts, money }: { accounts: CashBookAccount[]; money: (v: Minor) => string }) {
+  const shown = accounts.filter(
+    (a) => !a.archived || a.receipts || a.payments || a.transfersIn || a.transfersOut || a.opening !== null || a.closing !== null,
+  );
+  if (shown.length === 0) return null;
+  return (
+    <ul className="divide-y divide-hairline">
+      {shown.map((a) => {
+        const moved = a.transfersIn - a.transfersOut;
+        return (
+          <li key={a.accountId} className={cx('py-2.5 first:pt-0 last:pb-0', a.archived && 'opacity-70')}>
+            <div className="flex items-baseline justify-between gap-3">
+              <div className="min-w-0">
+                <div className="truncate text-[13.5px] font-semibold text-ink">{a.name}</div>
+                <div className="text-[11.5px] text-ink-3">
+                  {MONEY_ACCOUNT_TYPE_LABEL[a.type]}
+                  {a.isDefault ? ' · default' : ''}
+                  {a.archived ? ' · archived' : ''}
+                </div>
+              </div>
+              <div className="shrink-0 text-right tnum">
+                <div className="text-[14px] font-semibold text-ink">
+                  {a.closing === null ? <span className="text-[12.5px] font-normal text-ink-4">Not counted</span> : money(a.closing)}
+                </div>
+                {a.opening !== null && <div className="text-[11.5px] text-ink-3">Opened {money(a.opening)}</div>}
+              </div>
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] text-ink-3 tnum">
+              <span>In +{money(a.receipts)}</span>
+              <span>Out −{money(a.payments)}</span>
+              {moved !== 0 && (
+                <span>
+                  Moved {moved < 0 ? '−' : '+'}
+                  {money(Math.abs(moved))}
+                </span>
+              )}
+              {a.adjustment !== null && a.adjustment !== 0 && (
+                <span>
+                  Counted {a.adjustment < 0 ? '−' : '+'}
+                  {money(Math.abs(a.adjustment))}
+                </span>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 

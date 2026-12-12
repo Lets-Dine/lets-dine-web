@@ -915,7 +915,7 @@ export function useCommand() {
   const [pending, setPending] = useState<string | null>(null);
 
   const run = useCallback(
-    async (key: string, action: () => Promise<unknown>, success?: string): Promise<boolean> => {
+    async (key: string, action: () => Promise<unknown>, success?: string, onError?: (message: string) => void): Promise<boolean> => {
       setPending(key);
       try {
         // A payment the person at the till may not make alone comes back asking for a manager. Ask, then try the same thing
@@ -945,8 +945,10 @@ export function useCommand() {
       } catch (error) {
         haptic.warn();
         const message = error instanceof ApiError ? error.message : 'That did not go through. Try again.';
+        // A form that shows the failure itself asks for it here, so it stays up long enough to read.
+        if (onError) onError(message);
         // A refusal because of the plan (a limit, a locked feature, a restriction) has an answer on the Plan page.
-        if (isPlanError(error)) push(message, <Alert size={16} />, { label: 'See plan', onAction: () => navigate('/admin/plan') });
+        else if (isPlanError(error)) push(message, <Alert size={16} />, { label: 'See plan', onAction: () => navigate('/admin/plan') });
         else push(message, '⚠️');
         return false;
       } finally {

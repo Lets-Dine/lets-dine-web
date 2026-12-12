@@ -38,7 +38,7 @@ export const updateIngredient = (id: string, patch: Partial<Pick<Ingredient, 'na
   apiRequest<Ingredient>(`${BASE}/ingredients/${id}`, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify(patch) });
 
 /** `receivedAt` (ISO) is for a delivery entered after the day it arrived; left out, it is now. */
-export const receiveDelivery = (id: string, draft: { quantity: number; supplier: string; cost: Minor; method: PaymentMethod; receivedAt?: string; onCredit?: boolean; expiresOn?: string }) =>
+export const receiveDelivery = (id: string, draft: { quantity: number; supplier: string; cost: Minor; method: PaymentMethod; accountId?: string; receivedAt?: string; onCredit?: boolean; expiresOn?: string }) =>
   apiRequest<Ingredient>(`${BASE}/ingredients/${id}/delivery`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(draft) });
 
 export type WasteReason = 'SPOILED' | 'EXPIRED' | 'SPILLED' | 'TRIM' | 'RETURNED' | 'OTHER';

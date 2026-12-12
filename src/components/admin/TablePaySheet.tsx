@@ -77,7 +77,7 @@ export function TablePaySheet({
       onSettle={(c) =>
         run(
           table.id,
-          () => completePayment(staff, order.sessionId, c.items, c.method, c.discount, c.endSession, c.redeemPoints, c.customerId, c.credit, c.paidNow, c.dueInDays, c.split, c.shareId),
+          () => completePayment(staff, order.sessionId, c.items, c.method, c.discount, c.endSession, c.redeemPoints, c.customerId, c.credit, c.paidNow, c.dueInDays, c.split, c.shareId, c.paymentMethodConfigId, c.accountId),
           c.split ? 'Share paid' : `${table.name} paid up`,
         ).then((ok) => {
           if (ok) settled();

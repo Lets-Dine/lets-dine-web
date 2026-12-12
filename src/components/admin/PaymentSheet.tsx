@@ -7,7 +7,8 @@ import { randomId } from '../../api/store';
 import { lastSettledPayment } from '../../api/staff';
 import { setBuyer } from '../../api/buyer';
 import { fetchCustomerLoyalty, listCustomers } from '../../api/customers';
-import { STATIC_QR_ENABLED, getStaticQr } from '../../api/staticQr';
+import { flowOf, listMoneyAccounts, listPaymentMethods } from '../../api/moneyAccounts';
+import type { MoneyAccount, PaymentMethodConfig } from '../../api/moneyAccounts';
 import { STATUS_LABEL } from '../../domain/orderStatus';
 import type { BilledItem, BillLine, Dish, Order, OrderStatus, PaymentMethod, SplitLine } from '../../domain/types';
 import { formatMoney, percentOf, symbolFor } from '../../domain/money';
@@ -86,6 +87,10 @@ interface PendingBillChanges {
   /** Fresh per share, so retrying one never answers for another that looks the same. */
   shareId?: string;
   method: PaymentMethod;
+  /** The configured payment method the guest paid with. Absent for credit, which takes no method of its own. */
+  paymentMethodConfigId?: string;
+  /** Destination account override when the method allows routing into another account. */
+  accountId?: string;
   /** The cashier's own discount only. Points are sent as points, never folded in here: the server prices them. */
   discount: number;
   redeemPoints: number;
@@ -219,20 +224,28 @@ export function PaymentSheet({
     setDismissed(true);
     onCloseProp();
   };
-  const [method, setMethod] = useState<'cash' | 'qr' | 'credit' | null>(null);
+  const [method, setMethod] = useState<'cash' | 'card' | 'qr' | 'credit' | null>(null);
+  // The configured method picked on the method step; its id goes with the bill so the server routes the money.
+  const [chosen, setChosen] = useState<PaymentMethodConfig | null>(null);
   const [committed, setCommitted] = useState<CommittedBill | null>(null);
   const [qrPayload, setQrPayload] = useState<string | null>(null);
   const [qrProgress, setQrProgress] = useState(false);
   // Credit with part paid up front: the amount (minor units), its text, and how it was taken.
   const [paidNow, setPaidNow] = useState(0);
   const [paidNowText, setPaidNowText] = useState('');
-  const [paidNowQr, setPaidNowQr] = useState(false);
+  const [paidNowConfigId, setPaidNowConfigId] = useState<string | null>(null);
   const [dueInDays, setDueInDays] = useState<number | null>(14);
   // Who the invoice is made out to. Name with a PAN makes a full tax invoice; a name alone, or nothing, an abbreviated one.
   const [buyerName, setBuyerName] = useState('');
   const [buyerPan, setBuyerPan] = useState('');
-  const staticQr = useAsync(() => (STATIC_QR_ENABLED ? getStaticQr() : Promise.resolve(null)), [table?.id]);
-  const qrImage = staticQr.data?.enabled ? staticQr.data.imageUrl : null;
+  // The methods the till offers: enabled and not archived, in the order they were set up.
+  const methods = useAsync(() => listPaymentMethods().then((all) => all.filter((m) => m.enabled && !m.archivedAt)), []);
+  const accounts = useAsync(() => listMoneyAccounts().then((all) => all.filter((a) => !a.archivedAt)).catch(() => [] as MoneyAccount[]), []);
+  const [pendingMethod, setPendingMethod] = useState<PaymentMethodConfig | null>(null);
+  const [overrideAccountId, setOverrideAccountId] = useState<string | null>(null);
+  const qrImageFor = (m: PaymentMethodConfig | null | undefined) => m?.qrImageUrl ?? null;
+  const eligibleAccounts = (m: PaymentMethodConfig | null | undefined) =>
+    !m ? [] : (accounts.data ?? []).filter((a) => (m.kind === 'CASH' ? a.type === 'CASH' : a.type !== 'CASH'));
 
   // The customer the server will spend points for: the most recent order that has one (it reads the session's orders newest first).
   const orderCustomerId = [...orders].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).find((o) => o.customerId)?.customerId ?? null;
@@ -267,12 +280,15 @@ export function PaymentSheet({
     setPointsText('');
     setStep('bill');
     setMethod(null);
+    setChosen(null);
+    setPendingMethod(null);
+    setOverrideAccountId(null);
     setCommitted(null);
     setQrPayload(null);
     setQrProgress(false);
     setPaidNow(0);
     setPaidNowText('');
-    setPaidNowQr(false);
+    setPaidNowConfigId(null);
     setDueInDays(14);
     setBuyerName('');
     setBuyerPan('');
@@ -287,20 +303,38 @@ export function PaymentSheet({
     }
   }, [table?.id]);
 
+  const enabledMethods = methods.data ?? [];
+  const paidNowConfig = enabledMethods.find((m) => m.id === paidNowConfigId) ?? enabledMethods[0] ?? null;
+  const paidNowIsQr = paidNowConfig ? flowOf(paidNowConfig.kind) === 'qr' : false;
+
   // `onSettle` runs the real mutation and is closed over freshly every render — a ref keeps the
   // QR auto-advance timer below from needing it in its dependency array (same trick as useAsync).
-  const finalize = async (chosenMethod: 'cash' | 'qr' | 'credit') => {
+  const finalize = async (
+    flow: 'cash' | 'card' | 'qr' | 'credit',
+    config: PaymentMethodConfig | null = chosen,
+    targetAccountId: string | null = overrideAccountId,
+  ) => {
     if (!committed) return;
-    setMethod(chosenMethod);
+    setMethod(flow);
     setBuyer(buyerName.trim() || buyerPan ? { buyerName: effectiveBuyer, buyerPan: buyerPan || undefined } : null);
+    const activeConfig = flow === 'credit' ? paidNowConfig : config;
+    const activeFlow = flow === 'credit' ? (paidNowConfig ? flowOf(paidNowConfig.kind) : 'cash') : flow;
+    const accountOverride =
+      flow === 'credit' && paidNow <= 0
+        ? undefined
+        : targetAccountId && activeConfig?.allowAccountOverride && targetAccountId !== activeConfig.accountId
+          ? targetAccountId
+          : undefined;
     const ok = await onSettle({
       items: committed.items,
       split: committed.split,
       shareId: committed.shareId,
-      method: chosenMethod === 'qr' || (chosenMethod === 'credit' && paidNowQr) ? 'QR' : 'CASH',
-      credit: chosenMethod === 'credit',
-      dueInDays: chosenMethod === 'credit' && dueInDays ? dueInDays : undefined,
-      paidNow: chosenMethod === 'credit' ? Math.min(paidNow, committed.totals.total - 1) : undefined,
+      method: activeFlow === 'qr' ? 'QR' : activeFlow === 'card' ? 'CARD' : 'CASH',
+      paymentMethodConfigId: flow === 'credit' && paidNow <= 0 ? undefined : (activeConfig?.id ?? undefined),
+      accountId: accountOverride,
+      credit: flow === 'credit',
+      dueInDays: flow === 'credit' && dueInDays ? dueInDays : undefined,
+      paidNow: flow === 'credit' ? Math.min(paidNow, committed.totals.total - 1) : undefined,
       discount: committed.manualDiscount,
       redeemPoints: committed.redeemPoints,
       endSession: true,
@@ -308,7 +342,7 @@ export function PaymentSheet({
     }).finally(() => setBuyer(null));
     // A refusal may mean the balance moved: read it again so the next try starts from what is true.
     if (!ok) loyalty.reload();
-    setStep(ok ? 'done' : chosenMethod === 'credit' ? 'credit' : 'method');
+    setStep(ok ? 'done' : flow === 'credit' ? 'credit' : 'method');
   };
   const finalizeRef = useRef(finalize);
   finalizeRef.current = finalize;
@@ -330,11 +364,12 @@ export function PaymentSheet({
   const onCustomerQrRef = useRef(onCustomerQr);
   onCustomerQrRef.current = onCustomerQr;
   const scanAmount = step === 'credit' ? paidNow : (committed?.totals.total ?? 0);
-  const showingQr = Boolean(qrImage) && (step === 'static' || (step === 'credit' && paidNowQr && paidNow > 0));
+  const activeQrImage = step === 'credit' ? qrImageFor(paidNowConfig) : qrImageFor(chosen);
+  const showingQr = Boolean(activeQrImage) && (step === 'static' || (step === 'credit' && paidNowIsQr && paidNow > 0));
   useEffect(() => {
-    onCustomerQrRef.current?.(showingQr && qrImage ? { url: qrImage, amount: scanAmount } : null);
+    onCustomerQrRef.current?.(showingQr && activeQrImage ? { url: activeQrImage, amount: scanAmount } : null);
     return () => onCustomerQrRef.current?.(null);
-  }, [showingQr, qrImage, scanAmount]);
+  }, [showingQr, activeQrImage, scanAmount]);
 
   if (!table) return null;
 
@@ -1074,56 +1109,118 @@ export function PaymentSheet({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-3">
+              <div>
+                <p className="mb-2 text-[12.5px] font-bold text-[oklch(0.463_0.031_74)]">Pay with</p>
+                <div className="max-h-[12rem] overflow-y-auto p-0.5">
+                  <div className="flex flex-wrap gap-2">
+                    {(methods.data ?? []).map((m) => {
+                      const flowOfMethod = flowOf(m.kind);
+                      const methodQr = qrImageFor(m);
+                      const isProcessing = busy && method === flowOfMethod && chosen?.id === m.id;
+                      // Same colour code as the payment-modes setup: cash mint, QR blue (matching wallet), card neutral.
+                      // The chip text is black; only the icon keeps the setup colour.
+                      const tone =
+                        m.kind === 'CASH'
+                          ? 'bg-mint/12 text-black ring-mint/25 hover:bg-mint/20 hover:ring-mint/45'
+                          : m.kind === 'DYNAMIC_QR' || m.kind === 'STATIC_QR'
+                            ? 'bg-[oklch(0.62_0.13_250)]/12 text-black ring-[oklch(0.62_0.13_250)]/25 hover:bg-[oklch(0.62_0.13_250)]/20 hover:ring-[oklch(0.62_0.13_250)]/45'
+                            : 'bg-surface text-ink-2 ring-hairline hover:bg-surface-2 hover:ring-hairline-strong';
+                      const iconTone =
+                        m.kind === 'CASH'
+                          ? 'text-mint-ink'
+                          : m.kind === 'DYNAMIC_QR' || m.kind === 'STATIC_QR'
+                            ? 'text-[oklch(0.62_0.13_250)]'
+                            : 'text-ink-2';
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          disabled={busy || buyerBad}
+                          onClick={() => {
+                            setChosen(m);
+                            const eligible = eligibleAccounts(m);
+                            const canPickAccount = m.allowAccountOverride && eligible.length > 1;
+                            if (m.kind === 'STATIC_QR' && methodQr) {
+                              setPendingMethod(null);
+                              setOverrideAccountId(m.accountId);
+                              setStep('static');
+                            } else {
+                              // Choosing a method only selects it; the cashier confirms below, so a mis-tap never takes a payment.
+                              setPendingMethod(m);
+                              setOverrideAccountId(canPickAccount ? m.accountId : null);
+                            }
+                          }}
+                          aria-pressed={pendingMethod?.id === m.id}
+                          className={cx(
+                            'inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-bold ring-1 ring-inset transition-move active:scale-[0.97] disabled:opacity-40',
+                            pendingMethod?.id === m.id
+                              ? 'bg-[oklch(0.232_0.019_70)] text-[oklch(0.943_0.024_85)] ring-[oklch(0.232_0.019_70)]'
+                              : tone,
+                          )}
+                        >
+                          <span className={cx('shrink-0', pendingMethod?.id === m.id ? 'text-[oklch(0.943_0.024_85)]' : iconTone)}>
+                            {m.kind === 'CASH' || m.kind === 'MANUAL' ? <Cash size={15} /> : <Qr size={15} />}
+                          </span>
+                          <span>{isProcessing ? 'Processing…' : m.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+              {pendingMethod?.allowAccountOverride && eligibleAccounts(pendingMethod).length > 1 && (
+                <div>
+                  <p className="mb-2 text-[12.5px] font-bold text-[oklch(0.463_0.031_74)]">Into account</p>
+                  <div className="flex flex-wrap gap-2 p-0.5">
+                    {eligibleAccounts(pendingMethod).map((a) => {
+                      const active = (overrideAccountId ?? pendingMethod.accountId) === a.id;
+                      return (
+                        <button
+                          key={a.id}
+                          type="button"
+                          disabled={busy}
+                          aria-pressed={active}
+                          onClick={() => setOverrideAccountId(a.id)}
+                          className={cx(
+                            'rounded-full px-3.5 py-2 text-[13px] font-bold ring-1 ring-inset transition-move active:scale-[0.97] disabled:opacity-40',
+                            active
+                              ? 'bg-[oklch(0.232_0.019_70)] text-[oklch(0.943_0.024_85)] ring-[oklch(0.232_0.019_70)]'
+                              : 'bg-surface text-ink-2 ring-hairline hover:bg-surface-2 hover:ring-hairline-strong',
+                          )}
+                        >
+                          {a.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              {/* Picking a method only selects it; this is the one place a payment is taken. */}
               <button
                 type="button"
-                disabled={busy || buyerBad}
-                onClick={() => void finalize('cash')}
-                className="flex flex-col items-center gap-2 rounded-2xl bg-[oklch(0.879_0.033_85)] py-6 text-[oklch(0.232_0.019_70)] ring-2 ring-transparent transition-move active:scale-[0.97] disabled:opacity-40"
+                disabled={busy || buyerBad || !pendingMethod}
+                onClick={() => pendingMethod && void finalize(flowOf(pendingMethod.kind), pendingMethod, overrideAccountId)}
+                className={BILL_PRIMARY}
               >
-                <Cash size={26} />
-                <span className="text-[13px] font-bold tracking-wide uppercase">
-                  {busy && method === 'cash' ? 'Processing…' : 'Paid in cash'}
-                </span>
+                {busy
+                  ? 'Processing…'
+                  : pendingMethod
+                    ? `Take ${formatMoney(committed.totals.total, committed.totals.currency)} by ${pendingMethod.name}`
+                    : 'Choose how they are paying'}
               </button>
-              {/* QR: the guest paid by scanning the restaurant's own QR; staff just record it, and it settles as a card payment. */}
-              <button
-                type="button"
-                disabled={busy || buyerBad || (STATIC_QR_ENABLED && staticQr.loading)}
-                onClick={() => (qrImage ? setStep('static') : void finalize('qr'))}
-                className="flex flex-col items-center gap-2 rounded-2xl bg-[oklch(0.879_0.033_85)] py-6 text-[oklch(0.232_0.019_70)] ring-2 ring-transparent transition-move active:scale-[0.97] disabled:opacity-40"
-              >
-                <Qr size={26} />
-                <span className="text-[13px] font-bold tracking-wide uppercase">
-                  {busy && method === 'qr' ? 'Processing…' : qrImage ? 'Pay by QR' : 'Paid by QR'}
-                </span>
-              </button>
+              {methods.error && <p className="text-[13px] text-[oklch(0.539_0.163_36)]">Couldn't load the payment methods. Try again in a moment.</p>}
               {/* Credit has its own step: the cashier either settles now (above) or leaves some of it owed (next screen). */}
               <button
                 type="button"
                 disabled={busy || buyerBad || !owedBy}
                 onClick={() => setStep('credit')}
-                className="col-span-2 flex items-center justify-center gap-2 rounded-2xl py-4 text-[oklch(0.232_0.019_70)] ring-1 ring-[oklch(0.232_0.019_70)]/25 transition-move active:scale-[0.98] disabled:opacity-40"
+                className="flex items-center justify-center gap-2 rounded-2xl py-3.5 text-[oklch(0.232_0.019_70)] ring-1 ring-[oklch(0.232_0.019_70)]/25 transition-move active:scale-[0.98] disabled:opacity-40"
               >
-                <Receipt size={20} />
+                <Receipt size={18} />
                 <span className="text-[13px] font-bold tracking-wide uppercase">Pay later / on credit</span>
               </button>
-              {!owedBy && <p className="col-span-2 -mt-1 text-center text-[13px] text-[oklch(0.463_0.031_74)]">Credit needs a customer — go back and add one to the bill.</p>}
-              {/* Scan to pay (generated QR with a waiting step), off for now:
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  setQrPayload(paymentQrPayload(table, committed.totals.total, committed.totals.currency));
-                  setQrProgress(false);
-                  setStep('qr');
-                }}
-                className="flex flex-col items-center gap-2 rounded-2xl bg-[oklch(0.879_0.033_85)] py-6 text-[oklch(0.232_0.019_70)] ring-2 ring-transparent transition-move active:scale-[0.97] disabled:opacity-40"
-              >
-                <Qr size={26} />
-                <span className="text-[13px] font-bold tracking-wide uppercase">Scan to pay</span>
-              </button>
-              */}
+              {!owedBy && <p className="-mt-1 text-center text-[13px] text-[oklch(0.463_0.031_74)]">Credit needs a customer — go back and add one to the bill.</p>}
             </div>
           </div>
         )}
@@ -1171,20 +1268,20 @@ export function PaymentSheet({
                   className="w-full rounded-full bg-[oklch(0.879_0.033_85)] py-3 pr-3 pl-9 text-[14px] font-bold tnum text-[oklch(0.232_0.019_70)] outline-none placeholder:font-normal placeholder:text-[oklch(0.463_0.031_74)]/70 disabled:opacity-40"
                 />
               </label>
-              <div role="radiogroup" aria-label="Paid now by" className="flex shrink-0 rounded-full bg-[oklch(0.879_0.033_85)] p-1">
-                {(['Cash', 'QR'] as const).map((m) => {
-                  const on = (m === 'QR') === paidNowQr;
+              <div role="radiogroup" aria-label="Paid now by" className="flex shrink-0 flex-wrap rounded-full bg-[oklch(0.879_0.033_85)] p-1">
+                {enabledMethods.map((m) => {
+                  const on = paidNowConfig?.id === m.id;
                   return (
                     <button
-                      key={m}
+                      key={m.id}
                       type="button"
                       role="radio"
                       aria-checked={on}
                       disabled={busy}
-                      onClick={() => setPaidNowQr(m === 'QR')}
+                      onClick={() => setPaidNowConfigId(m.id)}
                       className={cx('rounded-full px-3.5 py-2 text-[12px] font-bold disabled:opacity-40', on ? 'bg-[oklch(0.232_0.019_70)] text-[oklch(0.943_0.024_85)]' : 'text-[oklch(0.463_0.031_74)]')}
                     >
-                      {m}
+                      {m.name}
                     </button>
                   );
                 })}
@@ -1209,12 +1306,12 @@ export function PaymentSheet({
                 );
               })}
             </div>
-            {paidNowQr && qrImage && paidNow > 0 && (
-              <img src={qrImage} alt="Payment QR" className="mx-auto size-40 rounded-2xl bg-white object-contain p-2" />
+            {paidNowIsQr && activeQrImage && paidNow > 0 && (
+              <img src={activeQrImage} alt="Payment QR" className="mx-auto size-40 rounded-2xl bg-white object-contain p-2" />
             )}
             <dl className="space-y-1 text-[12px] text-[oklch(0.463_0.031_74)]">
               <div className="flex items-baseline justify-between">
-                <dt>Paid now{paidNow > 0 ? ` by ${paidNowQr ? 'QR' : 'cash'}` : ''}</dt>
+                <dt>Paid now{paidNow > 0 && paidNowConfig ? ` by ${paidNowConfig.name}` : ''}</dt>
                 <dd className="tnum font-bold text-[oklch(0.232_0.019_70)]">{formatMoney(paidNow, committed.totals.currency)}</dd>
               </div>
               <div className="flex items-baseline justify-between">
@@ -1237,7 +1334,7 @@ export function PaymentSheet({
           </div>
         )}
 
-        {step === 'static' && committed && qrImage && (
+        {step === 'static' && committed && activeQrImage && (
           <div className="flex flex-col items-center gap-4 py-2">
             <button
               type="button"
@@ -1250,12 +1347,35 @@ export function PaymentSheet({
             <span className={cx(DISPLAY, 'text-[28px] leading-none font-black tnum text-[oklch(0.232_0.019_70)]')}>
               {formatMoney(committed.totals.total, committed.totals.currency)}
             </span>
-            <img src={qrImage} alt="Payment QR" className="size-64 rounded-2xl bg-white object-contain p-3" />
+            <img src={activeQrImage} alt="Payment QR" className="size-64 rounded-2xl bg-white object-contain p-3" />
             <p className="text-[13px] text-[oklch(0.463_0.031_74)]">Customer scans this, then you mark it paid.</p>
+            {chosen?.allowAccountOverride && eligibleAccounts(chosen).length > 1 && (
+              <div className="flex flex-wrap items-center justify-center gap-1.5">
+                {eligibleAccounts(chosen).map((a) => {
+                  const active = (overrideAccountId ?? chosen.accountId) === a.id;
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => setOverrideAccountId(a.id)}
+                      className={cx(
+                        'rounded-full px-3 py-1 text-[12px] font-bold ring-1 ring-inset transition-move active:scale-[0.97]',
+                        active
+                          ? 'bg-[oklch(0.232_0.019_70)] text-[oklch(0.943_0.024_85)] ring-[oklch(0.232_0.019_70)]'
+                          : 'bg-[oklch(0.879_0.033_85)] text-[oklch(0.232_0.019_70)] ring-[oklch(0.232_0.019_70)]/20',
+                      )}
+                    >
+                      {a.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <button
               type="button"
               disabled={busy}
-              onClick={() => void finalize('qr')}
+              onClick={() => void finalize('qr', chosen, overrideAccountId)}
               className="rounded-full px-5 py-2 text-[12px] font-bold tracking-wide text-[oklch(0.539_0.163_36)] uppercase ring-1 ring-[oklch(0.539_0.163_36)]/40 active:translate-y-px disabled:opacity-40"
             >
               {busy ? 'Confirming…' : 'Mark as paid'}

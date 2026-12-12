@@ -47,6 +47,15 @@ export interface Expense {
   createdByName: string | null;
 }
 
+export interface CashCloseAccountSummary {
+  accountId: string;
+  name: string;
+  type: 'CASH' | 'BANK' | 'WALLET';
+  expected: Minor;
+  counted: Minor;
+  variance: Minor;
+}
+
 export interface CashClose extends Omit<LedgerSummary, 'needsOpening' | 'periodStart'> {
   id: string;
   closingCounted: Minor;
@@ -57,6 +66,7 @@ export interface CashClose extends Omit<LedgerSummary, 'needsOpening' | 'periodS
   note: string;
   closedAt: string;
   closedByName: string | null;
+  accounts?: CashCloseAccountSummary[];
 }
 
 /** One line of the open period's tape, oldest first. */
@@ -80,6 +90,10 @@ export interface LedgerEntry {
   sourceId: string | null;
   /** Receipt or wallet reference on a collection. */
   reference: string;
+  /** Signed movement per configured account, keyed by accountId. */
+  accountDeltas?: Record<string, Minor>;
+  /** Configured account name for this line. */
+  accountName?: string;
 }
 
 /** No range reads the open period (with its opening line); `from` is exclusive, `to` inclusive — the same edges a close uses. */
@@ -92,13 +106,26 @@ export const fetchCloses = (limit = 31) => apiRequest<Paginated<CashClose>>(`${B
 
 export const fetchExpenses = () => apiRequest<Paginated<Expense>>(`${BASE}/expenses`, { headers: authHeaders() }).then((p) => p.rows);
 
-export const addExpense = (draft: { kind: ExpenseKind; amount: Minor; method: PaymentMethod; category: string; note: string }) =>
-  apiRequest<Expense>(`${BASE}/expenses`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(draft) });
+export const addExpense = (draft: {
+  kind: ExpenseKind;
+  amount: Minor;
+  method: PaymentMethod;
+  category: string;
+  note: string;
+  accountId?: string;
+  toAccountId?: string;
+}) => apiRequest<Expense>(`${BASE}/expenses`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(draft) });
 
 export const deleteExpense = (id: string) => apiRequest<null>(`${BASE}/expenses/${id}`, { method: 'DELETE', headers: authHeaders() });
 
-export const closeLedger = (closingCounted: Minor, bankCounted: Minor, note: string) =>
-  apiRequest<CashClose>(`${BASE}/close`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ closingCounted, bankCounted, note }) });
+/** One account counted in a cash-up. Accounts not listed keep showing movements only until they are counted. */
+export interface AccountCount {
+  accountId: string;
+  counted: Minor;
+}
+
+export const closeLedger = (closingCounted: Minor, bankCounted: Minor, note: string, accounts: AccountCount[] = []) =>
+  apiRequest<CashClose>(`${BASE}/close`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ closingCounted, bankCounted, note, accounts }) });
 
 /** Owner only: deletes the latest close, so everything recorded since folds back into that period. */
 export const reopenLedger = () => apiRequest<CashClose>(`${BASE}/reopen`, { method: 'POST', headers: authHeaders() });

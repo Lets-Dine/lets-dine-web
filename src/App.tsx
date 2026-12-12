@@ -54,6 +54,7 @@ import { Inventory } from './routes/admin/Inventory';
 import { Suppliers } from './routes/admin/Suppliers';
 import { SupplierDetail } from './routes/admin/SupplierDetail';
 import { Ledger } from './routes/admin/Ledger';
+import { LedgerCloses } from './routes/admin/LedgerCloses';
 import { LedgerHistory } from './routes/admin/LedgerHistory';
 import { PaymentModes } from './routes/admin/PaymentModes';
 import { Payments } from './routes/admin/Payments';
@@ -300,6 +301,7 @@ function AppRoutes() {
                 <Route path="transactions" element={<Transactions />} />
                 <Route path="payment-modes" element={<PaymentModes />} />
                 <Route path="ledger" element={<Ledger />} />
+                <Route path="ledger/closes" element={<LedgerCloses />} />
                 <Route path="ledger/transactions" element={<LedgerHistory />} />
                 <Route path="inventory" element={<Inventory />} />
                 <Route path="inventory/count" element={<StockTake />} />

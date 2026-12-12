@@ -264,6 +264,21 @@ export const Cash = ({ size = 16, className }: IconProps) => (
   </svg>
 );
 
+export const Bank = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M3 10h18L12 4 3 10z" />
+    <path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 18h18M2 21h20" />
+  </svg>
+);
+
+export const Wallet = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2" />
+    <rect x="3" y="7" width="18" height="13" rx="2" />
+    <path d="M16 12h5v3h-5a1.5 1.5 0 0 1 0-3z" />
+  </svg>
+);
+
 export const RupeeCoin = ({ size = 16, className }: IconProps) => (
   <svg {...base(size)} className={className}>
     <circle cx="12" cy="12" r="9.5" />

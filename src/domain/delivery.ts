@@ -74,6 +74,10 @@ export interface DeliveryAssignment {
   cashToCollect: Minor;
   /** What actually came back. Null until delivered. */
   cashCollected: Minor | null;
+  /** The configured payment method the customer paid with at the door, when one was picked. */
+  paymentMethodConfigId?: string | null;
+  /** The account that payment went into, when the method let it go to another one. */
+  paymentAccountId?: string | null;
 }
 
 export interface Settlement {

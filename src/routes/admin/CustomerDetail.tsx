@@ -304,6 +304,7 @@ function Page({ item: base, profile, reloadProfile }: { item: CustomerListItem; 
                 key="edit"
                 detail={{ ...detail, name: item.name, phone: item.phone }}
                 lockIdentity={!!profile}
+                programEnabled={loyalty?.program.enabled ?? true}
                 onCancel={() => setEditing(false)}
                 onSave={(patch) => {
                   const done = () => {
@@ -316,7 +317,7 @@ function Page({ item: base, profile, reloadProfile }: { item: CustomerListItem; 
                     done();
                     return;
                   }
-                  updateCustomerProfile(item.id, { email: patch.email, birthday: patch.birthday, tags: patch.tags, offersOk: patch.offersOk })
+                  updateCustomerProfile(item.id, { email: patch.email, birthday: patch.birthday, tags: patch.tags, offersOk: patch.offersOk, loyaltyEnabled: patch.loyaltyEnabled })
                     .then(() => {
                       reloadProfile();
                       done();
@@ -340,6 +341,16 @@ function Page({ item: base, profile, reloadProfile }: { item: CustomerListItem; 
                   <Line k="Email" v={detail.email || '—'} />
                   <Line k="Birthday" v={detail.birthday ? new Date(detail.birthday + 'T00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }) : '—'} />
                   <Line k="Offers" v={detail.offersOk ? 'Okay to send' : 'Do not send'} />
+                  <Line
+                    k="Loyalty"
+                    v={
+                      loyalty && !loyalty.program.enabled
+                        ? 'Off (restaurant program is disabled)'
+                        : detail.loyaltyEnabled === false
+                          ? 'Disabled'
+                          : 'Enabled'
+                    }
+                  />
                 </dl>
               </>
             )}
@@ -716,13 +727,14 @@ function TabBlock({ customer, sample, currency, canSettle, onSettled }: { custom
 
 
 /** Edits everything about the person that isn't visit history. Inline, so the page stays in view while you change it. */
-function EditForm({ detail, lockIdentity, onSave, onCancel }: { detail: Customer; lockIdentity: boolean; onSave: (patch: Partial<NewCustomer>) => void; onCancel: () => void }) {
+function EditForm({ detail, lockIdentity, programEnabled, onSave, onCancel }: { detail: Customer; lockIdentity: boolean; programEnabled: boolean; onSave: (patch: Partial<NewCustomer>) => void; onCancel: () => void }) {
   const [name, setName] = useState(detail.name);
   const [phone, setPhone] = useState(detail.phone);
   const [email, setEmail] = useState(detail.email);
   const [birthday, setBirthday] = useState(detail.birthday);
   const [tags, setTags] = useState(detail.tags);
   const [offersOk, setOffersOk] = useState(detail.offersOk);
+  const [loyaltyEnabled, setLoyaltyEnabled] = useState(detail.loyaltyEnabled !== false);
   const ok = name.trim().length >= 2 && phone.replace(/\D/g, '').length >= 9;
   const toggle = (tag: string) => setTags((cur) => (cur.includes(tag) ? cur.filter((t) => t !== tag) : [...cur, tag]));
 
@@ -731,7 +743,7 @@ function EditForm({ detail, lockIdentity, onSave, onCancel }: { detail: Customer
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (ok) onSave({ name: name.trim(), phone: phone.trim(), email: email.trim(), birthday, tags, offersOk });
+        if (ok) onSave({ name: name.trim(), phone: phone.trim(), email: email.trim(), birthday, tags, offersOk, loyaltyEnabled });
       }}
     >
       {!lockIdentity && (
@@ -761,6 +773,16 @@ function EditForm({ detail, lockIdentity, onSave, onCancel }: { detail: Customer
         </div>
       </fieldset>
       <Toggle checked={offersOk} onChange={setOffersOk} label="Okay to send offers" hint="They agreed to hear about new dishes and events." />
+      <Toggle
+        checked={loyaltyEnabled}
+        onChange={setLoyaltyEnabled}
+        label="Loyalty program"
+        hint={
+          programEnabled
+            ? 'Earn points on orders and reviews, and redeem points at checkout.'
+            : 'Loyalty is currently switched off for the whole restaurant. This setting applies once the program is turned on.'
+        }
+      />
       <div className="flex gap-2">
         <button type="submit" className={cx(ADMIN_PRIMARY, 'flex-1')} disabled={!ok}>
           Save changes

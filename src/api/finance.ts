@@ -70,7 +70,26 @@ export interface CashBook {
   /** What a cash-up inside the window counted beyond what the books expected. */
   adjustment: { cash: Minor; bank: Minor };
   closing: { cash: Minor; bank: Minor };
+  /** Every account of the branch, with its own part of the window. */
+  accounts: CashBookAccount[];
   entries: LedgerEntry[];
+}
+
+/** One account's part of the statement. `opening`/`closing` are null until the account has been counted. */
+export interface CashBookAccount {
+  accountId: string;
+  name: string;
+  type: 'CASH' | 'BANK' | 'WALLET';
+  isDefault: boolean;
+  archived: boolean;
+  opening: Minor | null;
+  receipts: Minor;
+  payments: Minor;
+  transfersIn: Minor;
+  transfersOut: Minor;
+  /** What a cash-up inside the window counted beyond what the movements explain. */
+  adjustment: Minor | null;
+  closing: Minor | null;
 }
 
 /** `from` exclusive, `to` inclusive, at most 31 days — the same edges a close uses. */
@@ -81,10 +100,10 @@ export const fetchCashBook = (range: { from: string; to: string }) =>
  * Takes money against what a sale still owes. `idempotencyKey` is made once per attempt by the caller, so a
  * double-tap or a retry after a dropped response collects once.
  */
-export const collectPayment = (paymentId: string, body: { amount: Minor; method: PaymentMethod; reference: string; idempotencyKey: string }) =>
+export const collectPayment = (paymentId: string, body: { amount: Minor; method: PaymentMethod; paymentMethodConfigId?: string; reference: string; idempotencyKey: string }) =>
   apiRequest<ApiPayment>(`/restaurant/payments/${encodeURIComponent(paymentId)}/collections`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) }).then(toPayment);
 
-export const refundPayment = (paymentId: string, body: { amount: Minor; method: PaymentMethod; reason: string; idempotencyKey: string }) =>
+export const refundPayment = (paymentId: string, body: { amount: Minor; method: PaymentMethod; paymentMethodConfigId?: string; reason: string; idempotencyKey: string }) =>
   apiRequest<ApiPayment>(`/restaurant/payments/${encodeURIComponent(paymentId)}/refunds`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(body) }).then(toPayment);
 
 export type { Payment };

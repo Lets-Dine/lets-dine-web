@@ -21,6 +21,8 @@ import {
   updateIngredient,
 } from '../../api/inventory';
 import type { Ingredient, IngredientSummary, StockState, WasteReason } from '../../api/inventory';
+import { listMoneyAccounts, MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
+import type { MoneyAccount } from '../../api/moneyAccounts';
 import { Block } from '../../components/admin/profile';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Confirm, Field, INPUT_BOX, MoneyInput, Panel, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { Num } from '../../components/admin/profile';
@@ -873,7 +875,7 @@ export function IngredientSheet({
   dishes: { id: string; name: string }[];
   busy: boolean;
   onClose: () => void;
-  onReceive: (d: { quantity: number; supplier: string; cost: Minor; method: PaymentMethod; receivedAt?: string; onCredit?: boolean; expiresOn?: string }) => void;
+  onReceive: (d: { quantity: number; supplier: string; cost: Minor; method: PaymentMethod; accountId?: string; receivedAt?: string; onCredit?: boolean; expiresOn?: string }) => void;
   onConsume: (d: { quantity: number; dishId?: string; note?: string; usedAt?: string }) => void;
   onWaste: (d: { quantity: number; reason: WasteReason; note?: string }) => void;
   onRecount: (quantity: number) => void;
@@ -889,6 +891,10 @@ export function IngredientSheet({
   const [supplier, setSupplier] = useState('');
   const [cost, setCost] = useState<Minor>(0);
   const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const accounts = useAsync(() => listMoneyAccounts().catch(() => [] as MoneyAccount[]), []);
+  const liveAccounts = (accounts.data ?? []).filter((a) => !a.archivedAt);
+  const [accountId, setAccountId] = useState('');
+  const pickedAccount = liveAccounts.find((a) => a.id === accountId) ?? liveAccounts[0] ?? null;
   const [onCredit, setOnCredit] = useState(false);
   const returnable = useAsync(() => fetchReturnableLots(ing.id).catch(() => []), [ing.id]);
   const [lotId, setLotId] = useState(initialLot ?? '');
@@ -1041,7 +1047,8 @@ export function IngredientSheet({
                           quantity: qty,
                           supplier: supplier.trim(),
                           cost,
-                          method,
+                          method: pickedAccount ? (pickedAccount.type === 'CASH' ? 'CASH' : 'CARD') : method,
+                          ...(pickedAccount ? { accountId: pickedAccount.id } : {}),
                           onCredit: onCredit && cost > 0 && supplier.trim() !== '',
                           expiresOn: expiresOn || undefined,
                           // Today means now; an earlier day is filed at midday, so it lands inside that day.
@@ -1096,17 +1103,26 @@ export function IngredientSheet({
                         ]}
                       />
                     )}
-                    {cost > 0 && !(onCredit && supplier.trim() !== '') && (
-                      <Segmented
-                        label="Paid with"
-                        value={method}
-                        onChange={setMethod}
-                        options={[
-                          { value: 'CASH', label: 'Cash' },
-                          { value: 'CARD', label: 'Bank' },
-                        ]}
-                      />
-                    )}
+                    {cost > 0 && !(onCredit && supplier.trim() !== '') &&
+                      (liveAccounts.length > 0 ? (
+                        <Field label="From account">
+                          <Select
+                            value={pickedAccount?.id ?? ''}
+                            onChange={setAccountId}
+                            options={liveAccounts.map((a) => ({ value: a.id, label: `${a.name} · ${MONEY_ACCOUNT_TYPE_LABEL[a.type]}` }))}
+                          />
+                        </Field>
+                      ) : (
+                        <Segmented
+                          label="Paid with"
+                          value={method}
+                          onChange={setMethod}
+                          options={[
+                            { value: 'CASH', label: 'Cash' },
+                            { value: 'CARD', label: 'Bank' },
+                          ]}
+                        />
+                      ))}
                     {qty ? (
                       <Outcome>
                         {ing.name} goes from {formatQty(ing.quantity, ing.unit)} to {formatQty(ing.quantity + qty, ing.unit)}.{' '}

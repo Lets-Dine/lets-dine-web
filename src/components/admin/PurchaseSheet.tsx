@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { fetchAllSupplierPrices, priceLabel } from '../../api/suppliers';
 import { fetchIngredients, formatQty, receiveDelivery } from '../../api/inventory';
+import { listMoneyAccounts, MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
+import type { MoneyAccount } from '../../api/moneyAccounts';
 import { cx } from '../ui';
 import { formatMoney } from '../../domain/money';
 import type { Minor, PaymentMethod } from '../../domain/types';
@@ -22,6 +24,7 @@ export function PurchaseSheet({ supplier, currency, ingredientId: preselected, o
   const { busy, run } = useCommand();
   const ingredients = useAsync(fetchIngredients, []);
   const prices = useAsync(() => fetchAllSupplierPrices(supplier).catch(() => []), [supplier]);
+  const accounts = useAsync(() => listMoneyAccounts().catch(() => [] as MoneyAccount[]), []);
   const [ingredientId, setIngredientId] = useState(preselected ?? '');
   const [qty, setQty] = useState<number | ''>('');
   const [cost, setCost] = useState<Minor>(0);
@@ -29,6 +32,7 @@ export function PurchaseSheet({ supplier, currency, ingredientId: preselected, o
   const [priceTyped, setPriceTyped] = useState(false);
   const [onCredit, setOnCredit] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const [accountId, setAccountId] = useState('');
   const today = localDay();
   const [arrivedOn, setArrivedOn] = useState(today);
   const [expiresOn, setExpiresOn] = useState('');
@@ -39,6 +43,8 @@ export function PurchaseSheet({ supplier, currency, ingredientId: preselected, o
   const [bought, setBought] = useState(0);
 
   const list = ingredients.data ?? [];
+  const liveAccounts = (accounts.data ?? []).filter((a) => !a.archivedAt);
+  const pickedAccount = liveAccounts.find((a) => a.id === accountId) ?? liveAccounts[0] ?? null;
   const ing = list.find((i) => i.id === (ingredientId || list[0]?.id));
   const unitCost = prices.data?.find((p) => p.ingredientId === ing?.id)?.latestUnitCost;
   const suggested = unitCost && qty ? Math.round(unitCost * qty) : 0;
@@ -64,7 +70,8 @@ export function PurchaseSheet({ supplier, currency, ingredientId: preselected, o
           quantity: qty,
           supplier,
           cost,
-          method,
+          method: pickedAccount ? (pickedAccount.type === 'CASH' ? 'CASH' : 'CARD') : method,
+          ...(pickedAccount ? { accountId: pickedAccount.id } : {}),
           onCredit: credit,
           expiresOn: expiresOn || undefined,
           // Today means now; an earlier day is filed at midday, so it lands inside that day.
@@ -168,17 +175,26 @@ export function PurchaseSheet({ supplier, currency, ingredientId: preselected, o
                   />
                   {onCredit && cost === 0 && <p className="text-[12.5px] text-ink-3">Enter the total price above so we know how much you owe.</p>}
                 </div>
-                {cost > 0 && !credit && (
-                  <Segmented
-                    label="Paid with"
-                    value={method}
-                    onChange={setMethod}
-                    options={[
-                      { value: 'CASH', label: 'Cash' },
-                      { value: 'CARD', label: 'Bank' },
-                    ]}
-                  />
-                )}
+                {cost > 0 && !credit &&
+                  (liveAccounts.length > 0 ? (
+                    <Field label="From account">
+                      <Select
+                        value={pickedAccount?.id ?? ''}
+                        onChange={setAccountId}
+                        options={liveAccounts.map((a) => ({ value: a.id, label: `${a.name} · ${MONEY_ACCOUNT_TYPE_LABEL[a.type]}` }))}
+                      />
+                    </Field>
+                  ) : (
+                    <Segmented
+                      label="Paid with"
+                      value={method}
+                      onChange={setMethod}
+                      options={[
+                        { value: 'CASH', label: 'Cash' },
+                        { value: 'CARD', label: 'Bank' },
+                      ]}
+                    />
+                  ))}
 
                 {ing && qty ? (
                   <p className="max-w-[62ch] rounded-xl bg-surface-2/60 px-3.5 py-2.5 text-[13px] leading-relaxed text-ink-2 ring-1 ring-hairline ring-inset" aria-live="polite">

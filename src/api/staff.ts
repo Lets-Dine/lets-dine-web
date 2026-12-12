@@ -292,9 +292,11 @@ export function completePayment(
   dueInDays?: number,
   split?: SplitLine[],
   shareId?: string,
+  paymentMethodConfigId?: string,
+  accountId?: string,
 ): Promise<Payment> {
   return IS_LIVE_API
-    ? live.completePayment(sessionId, items, method, discount, endSession, undefined, redeemPoints, customerId, credit, paidNow, dueInDays, split, shareId)
+    ? live.completePayment(sessionId, items, method, discount, endSession, undefined, redeemPoints, customerId, credit, paidNow, dueInDays, split, shareId, paymentMethodConfigId, accountId)
     : mock.completePayment(actor, sessionId, items, method, discount, endSession);
 }
 
@@ -320,9 +322,11 @@ export function completeOrderPayment(
   credit = false,
   paidNow = 0,
   dueInDays?: number,
+  paymentMethodConfigId?: string,
+  accountId?: string,
 ): Promise<Payment> {
   return IS_LIVE_API
-    ? live.completePayment(order.sessionId, items, method, discount, false, order.id, redeemPoints, customerId, credit, paidNow, dueInDays)
+    ? live.completePayment(order.sessionId, items, method, discount, false, order.id, redeemPoints, customerId, credit, paidNow, dueInDays, undefined, undefined, paymentMethodConfigId, accountId)
     : mock.completeOrderPayment(actor, order.id, items, method, discount);
 }
 

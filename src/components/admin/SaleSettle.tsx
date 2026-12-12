@@ -1,16 +1,28 @@
 import { useRef, useState } from 'react';
+import { flowOf, listPaymentMethods } from '../../api/moneyAccounts';
+import type { PaymentMethodConfig } from '../../api/moneyAccounts';
 import { randomId } from '../../api/store';
 import { collectPayment, refundPayment } from '../../api/finance';
 import { formatMoney } from '../../domain/money';
 import { can } from '../../domain/permissions';
 import type { Payment, PaymentMethod, PaymentStatus } from '../../domain/types';
 import { useStaff } from '../../state/AuthContext';
+import { useAsync } from '../../state/useAsync';
 import { CHIP, CHIP_OFF, CHIP_ON, cx } from '../ui';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Field, MoneyInput, Segmented, TextInput, useCommand } from './kit';
 
 export const STATUS_LABEL: Record<PaymentStatus, string> = { UNPAID: 'Unpaid', PARTIALLY_PAID: 'Part paid', PAID: 'Paid' };
 export const METHOD_LABEL: Record<PaymentMethod, string> = { CASH: 'Cash', CARD: 'Card', QR: 'QR' };
 const METHODS = (Object.keys(METHOD_LABEL) as PaymentMethod[]).map((value) => ({ value, label: METHOD_LABEL[value] }));
+
+const legacyOf = (m: PaymentMethodConfig): PaymentMethod => {
+  const f = flowOf(m.kind);
+  return f === 'qr' ? 'QR' : f === 'card' ? 'CARD' : 'CASH';
+};
+
+function useEnabledMethods() {
+  return useAsync(() => listPaymentMethods().then((all) => all.filter((m) => m.enabled && !m.archivedAt)), []);
+}
 
 /** What the customer still owes on a sale. */
 // A payment saved before collections existed has no `paidAmount`: it was taken in full.
@@ -59,19 +71,29 @@ export function Collections({ payment }: { payment: Payment }) {
 export function SettleForm({ payment, onDone }: { payment: Payment; onDone: (next: Payment) => void }) {
   const owed = owedOn(payment);
   const { run, busy } = useCommand();
+  const configured = useEnabledMethods();
+  const list = configured.data ?? [];
   const [amount, setAmount] = useState<number>(owed);
   const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const [configId, setConfigId] = useState<string>('');
   const [reference, setReference] = useState('');
   const key = useRef(randomId());
   const money = (v: number) => formatMoney(v, payment.currency);
   const over = amount > owed;
+  const selected = list.find((m) => m.id === configId) ?? list[0] ?? null;
 
   const submit = async () => {
     let saved: Payment | null = null;
     const ok = await run(
       `settle-${payment.id}`,
       async () => {
-        saved = await collectPayment(payment.id, { amount, method, reference, idempotencyKey: key.current });
+        saved = await collectPayment(payment.id, {
+          amount,
+          method: selected ? legacyOf(selected) : method,
+          paymentMethodConfigId: selected?.id,
+          reference,
+          idempotencyKey: key.current,
+        });
       },
       `${money(amount)} collected`,
     );
@@ -97,7 +119,11 @@ export function SettleForm({ payment, onDone }: { payment: Payment; onDone: (nex
           <TextInput value={reference} onChange={setReference} placeholder="Receipt or wallet reference" />
         </Field>
       </div>
-      <Segmented label="Method" value={method} onChange={setMethod} options={METHODS} />
+      {list.length > 0 ? (
+        <Segmented label="Method" value={selected?.id ?? ''} onChange={setConfigId} options={list.map((m) => ({ value: m.id, label: m.name }))} />
+      ) : (
+        <Segmented label="Method" value={method} onChange={setMethod} options={METHODS} />
+      )}
       <div className="flex gap-2">
         <button type="submit" className={ADMIN_PRIMARY} disabled={busy || amount <= 0 || over}>
           {busy ? 'Recording…' : `Collect ${money(amount)}`}
@@ -116,19 +142,29 @@ export function SettleForm({ payment, onDone }: { payment: Payment; onDone: (nex
 export function RefundForm({ payment, onDone }: { payment: Payment; onDone: (next: Payment) => void }) {
   const refundable = Math.max(0, payment.paidAmount - payment.refundedAmount);
   const { run, busy } = useCommand();
+  const configured = useEnabledMethods();
+  const list = configured.data ?? [];
   const [amount, setAmount] = useState<number>(0);
   const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const [configId, setConfigId] = useState<string>('');
   const [reason, setReason] = useState('');
   const key = useRef(randomId());
   const money = (v: number) => formatMoney(v, payment.currency);
   const over = amount > refundable;
+  const selected = list.find((m) => m.id === configId) ?? list[0] ?? null;
 
   const submit = async () => {
     let saved: Payment | null = null;
     const ok = await run(
       `refund-${payment.id}`,
       async () => {
-        saved = await refundPayment(payment.id, { amount, method, reason, idempotencyKey: key.current });
+        saved = await refundPayment(payment.id, {
+          amount,
+          method: selected ? legacyOf(selected) : method,
+          paymentMethodConfigId: selected?.id,
+          reason,
+          idempotencyKey: key.current,
+        });
       },
       `${money(amount)} refunded`,
     );
@@ -156,7 +192,11 @@ export function RefundForm({ payment, onDone }: { payment: Payment; onDone: (nex
           <TextInput value={reason} onChange={setReason} placeholder="Why it is being refunded" />
         </Field>
       </div>
-      <Segmented label="Paid back by" value={method} onChange={setMethod} options={METHODS} />
+      {list.length > 0 ? (
+        <Segmented label="Paid back by" value={selected?.id ?? ''} onChange={setConfigId} options={list.map((m) => ({ value: m.id, label: m.name }))} />
+      ) : (
+        <Segmented label="Paid back by" value={method} onChange={setMethod} options={METHODS} />
+      )}
       <div>
         <button type="submit" className={ADMIN_GHOST} disabled={busy || amount <= 0 || over}>
           {busy ? 'Refunding…' : `Refund ${money(amount)}`}

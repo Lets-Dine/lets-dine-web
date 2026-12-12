@@ -37,6 +37,7 @@ export interface Customer {
   tags: string[];
   notes: string;
   offersOk: boolean;
+  loyaltyEnabled?: boolean;
   /** One entry per visit, in days before today. Visit count, last visit and the weekly tally all derive from this. */
   visitDaysAgo: number[];
   spend: Minor;
@@ -153,7 +154,7 @@ let store: Customer[] = SEED;
 
 export const listCustomers = (): Customer[] => store;
 
-export type NewCustomer = Pick<Customer, 'name' | 'phone' | 'email' | 'birthday' | 'tags' | 'notes' | 'offersOk'>;
+export type NewCustomer = Pick<Customer, 'name' | 'phone' | 'email' | 'birthday' | 'tags' | 'notes' | 'offersOk' | 'loyaltyEnabled'>;
 
 export function addCustomer(input: NewCustomer): Customer {
   const created: Customer = {
