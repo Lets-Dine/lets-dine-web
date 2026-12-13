@@ -24,7 +24,7 @@ import { imageForUpload, readQr } from '../../domain/readQr';
 import { formatMoney } from '../../domain/money';
 import type { Branch, Minor } from '../../domain/types';
 import { ADMIN_DANGER, ADMIN_GHOST, ADMIN_PRIMARY, ADMIN_TINY, Confirm, Field, MoneyInput, PageTitle, Panel, Select, TextInput, Toggle, useCommand } from '../../components/admin/kit';
-import { Bank, Cash, MethodKindIcon, Qr, Wallet, X } from '../../components/icons';
+import { Bank, Cash, MethodKindIcon, Wallet, X } from '../../components/icons';
 import { cx } from '../../components/ui';
 import { useAuth } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';

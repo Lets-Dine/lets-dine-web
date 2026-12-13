@@ -15,7 +15,7 @@ import { formatMoney, percentOf, symbolFor } from '../../domain/money';
 import { can } from '../../domain/permissions';
 import { useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
-import { Cash, Check, ChevronLeft, Contact, MethodKindIcon, Qr, Receipt, Search, X } from '../icons';
+import { Check, ChevronLeft, Contact, MethodKindIcon, Receipt, Search, X } from '../icons';
 import { DISPLAY, cx } from '../ui';
 import { QrImage } from './QrCard';
 import { useDiscardBack } from './useDiscardBack';
