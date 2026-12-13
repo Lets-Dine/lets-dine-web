@@ -6,6 +6,7 @@ import { useToast } from '../../state/ToastContext';
 import { cx } from '../ui';
 import { TORN_FOOT } from './docket';
 import { ItemRow } from './OrderLines';
+import { Tip } from './Tip';
 import { stamp } from './OrderSheet';
 
 /** Where a slip stands, read off its own timestamps — the furthest it has got wins. The ink is the stamp's. */
@@ -15,6 +16,18 @@ function ticketState(t: OrderTicket): { label: string; at: string; ink: string }
   if (t.printError) return { label: 'Print failed', at: t.createdAt, ink: 'text-docket-berry' };
   if (t.printedAt) return { label: 'Printed', at: t.printedAt, ink: 'text-gold-ink' };
   return { label: 'Sent', at: t.createdAt, ink: 'text-pending-ink' };
+}
+
+const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+
+/** Every step a slip has taken, with its time: sent, then printed (or the print failing), seen, ready. */
+function trailOf(t: OrderTicket): { label: string; at: string | null; failed?: boolean }[] {
+  return [
+    { label: 'Sent', at: t.createdAt },
+    t.printedAt ? { label: 'Printed', at: t.printedAt } : t.printError ? { label: 'Print failed', at: null, failed: true } : null,
+    t.acknowledgedAt ? { label: 'Seen', at: t.acknowledgedAt } : null,
+    t.readyAt ? { label: 'Ready', at: t.readyAt } : null,
+  ].filter((step) => step !== null);
 }
 
 interface Round {
@@ -138,7 +151,22 @@ export function OrderRounds({
                     <span className="font-sans text-[16px] font-semibold tracking-normal">{title}</span>
                   )}
                 </h3>
-                <p className="mt-2 text-[12px] text-docket-inksoft tnum">{state ? stamp(state.at) : waiting ? 'Goes to the kitchen on accept' : ''}</p>
+                {t ? (
+                  <ul aria-label="Slip history" className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[11.5px] text-docket-inksoft tnum">
+                    {trailOf(t).map((step) => (
+                      <li key={step.label} className={cx(step.failed && 'text-docket-berry')}>
+                        <Tip label={step.label} tip={step.at ? stamp(step.at) : (t.printError ?? 'The printer gave up on this slip')} align="left">
+                          <span className="font-mono">
+                            {step.label}
+                            {step.at && <span className="ml-1 text-docket-ink">{clock(step.at)}</span>}
+                          </span>
+                        </Tip>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-2 text-[12px] text-docket-inksoft tnum">{waiting ? 'Goes to the kitchen on accept' : ''}</p>
+                )}
               </div>
               {state && (
                 <div className="flex shrink-0 flex-col items-end gap-2">

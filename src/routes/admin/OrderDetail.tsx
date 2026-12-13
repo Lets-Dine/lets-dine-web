@@ -111,14 +111,17 @@ function stopsOf(order: Order): Stop[] {
   }));
 }
 
-/** Where the order is on its way, said once: one line of stops, the current one lit. */
+/**
+ * Where the order is on its way, said once: one line of stops, the current one lit, each stamped with its time where the
+ * order records one. On a phone only the stop the order is at keeps its name, but every stop keeps its time.
+ */
 function StageLine({ order }: { order: Order }) {
   const stops = stopsOf(order);
   return (
     <ol aria-label="Order stages" className="grid" style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}>
       {stops.map((s, i) => {
         const now = s.state === 'now';
-        // On a phone only the stop the order is at keeps its words; a finished order is at its last stop.
+        // A finished order is at its last stop.
         const speaks = now || s.state === 'void' || (order.status === 'COMPLETED' && i === stops.length - 1);
         return (
           <li key={s.key} aria-current={now ? 'step' : undefined} className="relative min-w-0 pt-6">
@@ -146,7 +149,7 @@ function StageLine({ order }: { order: Order }) {
             >
               {s.label}
             </p>
-            {s.at && <p className={cx('mt-0.5 font-mono text-[11.5px] text-ink-4 tnum', !speaks && 'max-sm:sr-only')}>{clock(s.at)}</p>}
+            {s.at && <p className="mt-0.5 truncate font-mono text-[10.5px] text-ink-4 tnum sm:text-[11.5px]">{clock(s.at)}</p>}
           </li>
         );
       })}
@@ -211,7 +214,7 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
     },
     {
       moveClass:
-        'inline-flex h-14 items-center gap-2 rounded-full px-7 text-[16.5px] font-semibold transition-move active:scale-[0.98] disabled:pointer-events-none disabled:opacity-35',
+        'inline-flex h-12 items-center gap-2 rounded-full px-6 text-[15px] font-semibold transition-move active:scale-[0.98] disabled:pointer-events-none disabled:opacity-35',
       cancelLabel: 'Cancel order',
       // A round being written owns the page's one solid button ("Send to kitchen"); the move steps back to a tint meanwhile.
       solid: draft.length === 0,
@@ -312,12 +315,15 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
       type="button"
       className={cx(
         'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-move active:scale-[0.98]',
-        big ? 'h-14 bg-flame px-7 text-[16.5px] text-white shadow-flame hover:brightness-110' : 'h-12 w-full bg-mint/14 text-[15px] text-mint-ink ring-1 ring-mint/35 ring-inset hover:bg-mint/22',
+        big ? 'h-12 bg-flame px-6 text-[15px] text-white shadow-flame hover:brightness-110' : 'h-11 w-full bg-mint/14 px-5 text-[14px] text-mint-ink ring-1 ring-mint/35 ring-inset hover:bg-mint/22',
       )}
       onClick={() => setPayingId(order.id)}
     >
       <RupeeCoin size={16} />
-      Pay or split · {money(due)}
+      <span>
+        <span className="sm:hidden">Pay</span>
+        <span className="max-sm:hidden">Pay or split</span> · {money(due)}
+      </span>
     </button>
   );
   const canPayHere = payAtTable && !order.paidAt;
