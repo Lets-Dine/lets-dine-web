@@ -201,9 +201,9 @@ export function PurchaseSheet({ supplier, currency, ingredientId: preselected, o
                     {ing.name} goes from {formatQty(ing.quantity, ing.unit)} to {formatQty(ing.quantity + qty, ing.unit)}.{' '}
                     {cost > 0
                       ? credit
-                        ? `${formatMoney(cost, currency)} is added to what you owe ${supplier}. The cash book records it when you pay.`
-                        : `${formatMoney(cost, currency)} is filed in the cash book as a stock expense.`
-                      : 'No price entered, so nothing is filed in the cash book.'}
+                        ? `${formatMoney(cost, currency)} is added to what you owe ${supplier}. The daybook records it when you pay.`
+                        : `${formatMoney(cost, currency)} is filed in the daybook as a stock expense.`
+                      : 'No price entered, so nothing is filed in the daybook.'}
                   </p>
                 ) : null}
 

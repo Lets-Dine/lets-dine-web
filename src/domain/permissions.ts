@@ -128,7 +128,7 @@ export const PERMISSION_GROUPS: { label: string; items: { permission: Permission
   {
     label: 'The books',
     items: [
-      { permission: 'ledger:view', label: 'See expenses and the cash book', hint: 'Also shows the Finance menu' },
+      { permission: 'ledger:view', label: 'See expenses and the daybook', hint: 'Also shows the Finance menu' },
       { permission: 'ledger:manage', label: 'Record expenses, refunds and cash-ups' },
       { permission: 'ledger:reopen', label: 'Reopen a closed cash-up', hint: 'Undoes a manager’s count' },
       { permission: 'inventory:view', label: 'See stock' },

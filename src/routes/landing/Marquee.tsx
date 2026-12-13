@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-const ITEMS = ['QR ordering', 'POS and billing', 'Kitchen display', 'Stock and recipes', 'Dish margins', 'Cash book', 'Profit and loss', 'Delivery riders', 'Branches and floors', 'Staff roles', 'Fonepay QR'];
+const ITEMS = ['QR ordering', 'POS and billing', 'Kitchen display', 'Stock and recipes', 'Dish margins', 'Daybook', 'Profit and loss', 'Delivery riders', 'Branches and floors', 'Staff roles', 'Fonepay QR'];
 
 /**
  * A running band of what the system covers, and a hard colour break between the

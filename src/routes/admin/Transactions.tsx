@@ -44,19 +44,19 @@ const TYPE_LABEL: Record<TransactionType, string> = { SALE: 'Sale', PURCHASE: 'P
 const dayStart = (v: string) => new Date(`${v}T00:00`).toISOString();
 const dayEnd = (v: string) => new Date(`${v}T23:59:59.999`).toISOString();
 
-/** Where a row came from — the sale, the supplier, the cash-book statement — so every figure traces back to its record. */
+/** Where a row came from — the sale, the supplier, the daybook statement — so every figure traces back to its record. */
 function sourceLink(t: Transaction): { to: string; label: string } {
   if (t.type === 'SALE') return { to: `/admin/sales?sale=${t.source.id}`, label: 'Open sale' };
   if (t.type === 'REFUND') return { to: `/admin/sales?sale=${t.saleId}`, label: 'Original sale' };
   if (t.type === 'DELIVERY_FEE') return { to: `/admin/delivery/${t.counterparty?.kind === 'PARTNER' ? 'partners' : 'riders'}/${t.counterparty?.id}`, label: 'Open courier' };
   if (t.type === 'PURCHASE') return { to: `/admin/suppliers/${encodeURIComponent(t.counterparty?.name ?? '')}`, label: 'Open supplier' };
-  return { to: '/admin/ledger/transactions', label: 'Cash book' };
+  return { to: '/admin/ledger/transactions', label: 'Daybook' };
 }
 
 /**
  * Every financial activity, paid or not. A credit sale or credit purchase is listed the moment it happens, with
  * what is paid and what is still owed; paying it later changes that row's figures and adds no new one. Money
- * movements (cash and bank) live in the Cash book, not here.
+ * movements (cash and bank) live in the Daybook, not here.
  */
 export function Transactions() {
   const staff = useStaff();
@@ -225,7 +225,7 @@ function SaleSettle({ saleId, onDone }: { saleId: string; onDone: () => void }) 
   return <SettleForm payment={sale.data} onDone={onDone} />;
 }
 
-/** Pays a courier what they are owed. It settles their oldest unpaid delivery first, and the cash-book outflow is posted by the settlement. */
+/** Pays a courier what they are owed. It settles their oldest unpaid delivery first, and the daybook outflow is posted by the settlement. */
 function PayCourier({ tx, money, currency, branchId, onDone }: { tx: Transaction; money: (v: number) => string; currency: string; branchId: string; onDone: () => void }) {
   const { run, busy } = useCommand();
   const [amount, setAmount] = useState<number>(tx.outstandingAmount);

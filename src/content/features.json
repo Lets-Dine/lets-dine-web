@@ -351,9 +351,9 @@
     "slug": "restaurant-accounting",
     "name": "Accounts",
     "title": "Restaurant Accounting and Cash Book Software · FeastoX",
-    "description": "Sales, receivables, a cash book, recurring expenses and profit and loss for restaurants, kept in the same system as your orders.",
+    "description": "Sales, receivables, a daybook, recurring expenses and profit and loss for restaurants, kept in the same system as your orders.",
     "h1": "Restaurant accounts that update as you sell",
-    "intro": "Sales are recorded as bills are settled, so the books are not a separate chore. See sales, what customers owe you, a cash book and profit and loss in one place.",
+    "intro": "Sales are recorded as bills are settled, so the books are not a separate chore. See sales, what customers owe you, a daybook and profit and loss in one place.",
     "sections": [
       {
         "h": "Sales and payments",
@@ -364,7 +364,7 @@
         "p": "Track customers who run a tab and what each one owes."
       },
       {
-        "h": "Cash book and recurring costs",
+        "h": "Daybook and recurring costs",
         "p": "Record money in and out, and list rent, salaries and other recurring costs so each one is due on time. Due items are posted by hand."
       },
       {
@@ -380,7 +380,7 @@
     ],
     "keywords": [
       "restaurant accounting software",
-      "restaurant cash book",
+      "restaurant daybook",
       "restaurant profit and loss",
       "restaurant expense manager",
       "daily sales report restaurant",

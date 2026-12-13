@@ -6,7 +6,7 @@ import type { ApiPayment } from './live-admin';
 import { authHeaders } from './live-admin';
 import type { LedgerEntry } from './ledger';
 
-/** Receivables, payables and the cash book over a window. Live backend only — the offline demo keeps no books. */
+/** Receivables, payables and the daybook over a window. Live backend only — the offline demo keeps no books. */
 export const FINANCE_ENABLED = IS_LIVE_API;
 
 export type TransactionType = 'SALE' | 'PURCHASE' | 'EXPENSE' | 'INCOME' | 'TRANSFER' | 'REFUND' | 'DELIVERY_FEE';
@@ -193,6 +193,6 @@ export const updateRecurringExpense = (id: string, patch: Partial<Omit<Recurring
 
 export const deleteRecurringExpense = (id: string) => apiRequest<null>(`${RECURRING}/${id}`, { method: 'DELETE', headers: authHeaders() });
 
-/** Handles the oldest waiting date: `post` writes it to the cash book now, `skip` moves past it, `skip-all` clears every date waiting. */
+/** Handles the oldest waiting date: `post` writes it to the daybook now, `skip` moves past it, `skip-all` clears every date waiting. */
 export const settleRecurringExpense = (id: string, dueOn: string, action: 'post' | 'skip' | 'skip-all') =>
   apiRequest<RecurringExpense>(`${RECURRING}/${id}/settle`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ dueOn, action }) });

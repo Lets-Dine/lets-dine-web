@@ -23,7 +23,7 @@ export function LedgerCloses() {
     <>
       <div className="animate-rise">
         <Link to="/admin/ledger" className="mb-2 inline-flex items-center gap-1 text-[13px] font-medium text-ink-3 transition-colors hover:text-ink">
-          <ChevronLeft size={14} /> Cash book
+          <ChevronLeft size={14} /> Daybook
         </Link>
         <PageTitle title="Past closes" subtitle="Every closed period and what each account held at the count." />
       </div>

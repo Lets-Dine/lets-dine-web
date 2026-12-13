@@ -125,8 +125,8 @@ export function BooksPanel({ className }: { className?: string }): ReactNode {
     ['Payment received · Hotel Annapurna', '+ 12,500', 'text-ink'],
   ] as const;
   return (
-    <Panel className={className} label="Cash book">
-      <PanelBar title="Cash book · this week" right={<span className="label text-ink-4">Sample data</span>} />
+    <Panel className={className} label="Daybook">
+      <PanelBar title="Daybook · this week" right={<span className="label text-ink-4">Sample data</span>} />
       <ul className="divide-y divide-hairline px-4 text-[13px]">
         {rows.map(([n, v, c]) => (
           <li key={n} className="flex justify-between gap-3 py-2.5 text-ink-2">

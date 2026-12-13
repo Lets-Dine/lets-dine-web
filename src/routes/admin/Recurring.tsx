@@ -42,7 +42,7 @@ const at = (block: number, n: number) => block + 140 + Math.min(n, 12) * 45;
 
 /**
  * Costs that come round on a schedule — rent, wages, utilities. Nothing posts by itself: a due date waits here until
- * someone posts it to the cash book or skips it, so the books never change unseen.
+ * someone posts it to the daybook or skips it, so the books never change unseen.
  */
 export function Recurring() {
   const staff = useStaff();
@@ -81,7 +81,7 @@ export function Recurring() {
     });
 
   const settle = (r: RecurringExpense, action: 'post' | 'skip' | 'skip-all') =>
-    run(`${action}-${r.id}`, () => settleRecurringExpense(r.id, r.due[0], action), action === 'post' ? `${r.category} posted to the cash book` : action === 'skip' ? `${pretty(r.due[0])} skipped` : `${r.due.length} dates skipped`).then((ok) => {
+    run(`${action}-${r.id}`, () => settleRecurringExpense(r.id, r.due[0], action), action === 'post' ? `${r.category} posted to the daybook` : action === 'skip' ? `${pretty(r.due[0])} skipped` : `${r.due.length} dates skipped`).then((ok) => {
       if (!ok) return;
       // The last waiting date leaves with a collapse; one of several just reloads to show the next.
       if (action === 'skip-all' || r.due.length === 1) {
@@ -144,7 +144,7 @@ export function Recurring() {
             {waiting.length > 0 && (
               <Collapse gone={allLeaving}>
               <div className="pb-6">
-              <Block title="Due now" hint="Post it to the cash book, or skip it" delay={200}>
+              <Block title="Due now" hint="Post it to the daybook, or skip it" delay={200}>
                 <ul>
                   {waiting.map((r, n) => (
                     <li key={r.id} style={{ animationDelay: `${at(200, n)}ms` }} className="animate-rise">
@@ -222,7 +222,7 @@ export function Recurring() {
             <Block title="How this works" delay={320}>
               <ul className="list-disc space-y-3 pl-5 text-[14px] leading-relaxed text-ink-3">
                 <li>Nothing posts by itself. On the due date it waits under "Due now" until you post it or skip it.</li>
-                <li>Posting adds the expense to the cash book at that moment, from the drawer or the bank as you chose, and it counts in that period's profit and loss.</li>
+                <li>Posting adds the expense to the daybook at that moment, from the drawer or the bank as you chose, and it counts in that period's profit and loss.</li>
                 <li>If you miss a month, each missed date waits in order, oldest first, so you can post or skip each one.</li>
                 <li>Editing or pausing never changes what was already posted.</li>
               </ul>

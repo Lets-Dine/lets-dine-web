@@ -205,7 +205,7 @@ function DetailsBlock({ tenant, onChange }: { tenant: Tenant; onChange: () => vo
         </button>
       </div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4">
-        <p className="max-w-[30ch] text-[13px] text-ink-3">Remove all orders and finances (payments, cash book, closes). Menu, tables, staff, and accounts stay.</p>
+        <p className="max-w-[30ch] text-[13px] text-ink-3">Remove all orders and finances (payments, daybook, closes). Menu, tables, staff, and accounts stay.</p>
         <Confirm
           label="Reset restaurant"
           question={`Delete all orders and finances for ${tenant.name}? This cannot be undone.`}

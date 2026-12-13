@@ -477,8 +477,8 @@ export interface SettleOrderInput {
 
 /**
  * Settles a delivered order (`SETTLE -> COMPLETED`): the sale is booked as a payment, the courier's cash comes in,
- * their fee is paid now or left owed, and the cash book follows. The server does all of it in one transaction.
- * Offline there is no cash book, so the demo does the two halves it has — the order and its payment, and the
+ * their fee is paid now or left owed, and the daybook follows. The server does all of it in one transaction.
+ * Offline there is no daybook, so the demo does the two halves it has — the order and its payment, and the
  * courier's side of the delivery book.
  */
 export async function settleDelivery(actor: StaffMember, branchId: string, order: Order, input: SettleOrderInput): Promise<Order> {

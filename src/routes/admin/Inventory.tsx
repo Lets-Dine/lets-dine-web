@@ -77,7 +77,7 @@ export const TOOLS: Record<Tool, { short: string; title: string; blurb: string; 
     title: 'Delivery arrived',
     blurb: 'Add stock that just arrived',
     Icon: Box,
-    detail: 'Add stock that just arrived. If you enter what you paid, it is filed in the cash book for you.',
+    detail: 'Add stock that just arrived. If you enter what you paid, it is filed in the daybook for you.',
   },
   consume: {
     short: 'Use',
@@ -761,7 +761,7 @@ function AddIngredientSheet({
             {qty ? (
               <Field
                 label="What did that cost you?"
-                hint="Optional, the total for what is on the shelf. It lets us work out what each dish costs to make. This is not added to the cash book, because you already paid for it."
+                hint="Optional, the total for what is on the shelf. It lets us work out what each dish costs to make. This is not added to the daybook, because you already paid for it."
               >
                 <MoneyInput value={cost} onChange={setCost} currency={currency} />
               </Field>
@@ -1128,9 +1128,9 @@ export function IngredientSheet({
                         {ing.name} goes from {formatQty(ing.quantity, ing.unit)} to {formatQty(ing.quantity + qty, ing.unit)}.{' '}
                         {cost > 0
                           ? onCredit && supplier.trim() !== ''
-                            ? `${formatMoney(cost, currency)} (${pricePer(cost, qty, ing.unit, currency)}) is added to what you owe ${supplier.trim()}. The cash book records it when you pay.`
-                            : `${formatMoney(cost, currency)} (${pricePer(cost, qty, ing.unit, currency)}) is filed in the cash book as a stock expense.`
-                          : 'No price entered, so nothing is filed in the cash book.'}
+                            ? `${formatMoney(cost, currency)} (${pricePer(cost, qty, ing.unit, currency)}) is added to what you owe ${supplier.trim()}. The daybook records it when you pay.`
+                            : `${formatMoney(cost, currency)} (${pricePer(cost, qty, ing.unit, currency)}) is filed in the daybook as a stock expense.`
+                          : 'No price entered, so nothing is filed in the daybook.'}
                       </Outcome>
                     ) : null}
                     <div className={SHEET_FOOT}>
@@ -1316,7 +1316,7 @@ export function IngredientSheet({
                             lot.cost
                               ? lot.onCredit
                                 ? `It comes off what you still owe ${lot.supplier} first; anything beyond that is money back, recorded as income.`
-                                : 'Money back, recorded in the cash book as income. Leave it at 0 if you are waiting for a replacement.'
+                                : 'Money back, recorded in the daybook as income. Leave it at 0 if you are waiting for a replacement.'
                               : 'No price was entered for this delivery, so there is nothing to refund.'
                           }
                         >
@@ -1351,7 +1351,7 @@ export function IngredientSheet({
                               : refund > share
                                 ? `They can't give back more than ${formatMoney(share, currency)} for this much.`
                                 : `${ing.name} goes from ${formatQty(ing.quantity, ing.unit)} to ${formatQty(ing.quantity - qty, ing.unit)}. ${
-                                    refund > 0 ? (lot.onCredit ? `${formatMoney(refund, currency)} comes off what you owe ${lot.supplier}, and any of it you have already paid for comes back as money, filed as income.` : `${formatMoney(refund, currency)} is filed in the cash book as income.`) : 'No money is expected back.'
+                                    refund > 0 ? (lot.onCredit ? `${formatMoney(refund, currency)} comes off what you owe ${lot.supplier}, and any of it you have already paid for comes back as money, filed as income.` : `${formatMoney(refund, currency)} is filed in the daybook as income.`) : 'No money is expected back.'
                                   }`}
                           </Outcome>
                         ) : null}

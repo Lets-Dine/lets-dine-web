@@ -85,7 +85,7 @@ export function ReturnSheet({ supplier, delivery, currency, onClose, onSaved }: 
                   cost
                     ? delivery.onCredit
                       ? `It comes off what you still owe ${supplier} first; anything beyond that is money back, recorded as income.`
-                      : 'Money back, recorded in the cash book as income. Leave it at 0 if you are waiting for a replacement.'
+                      : 'Money back, recorded in the daybook as income. Leave it at 0 if you are waiting for a replacement.'
                     : 'No price was entered for this delivery, so there is nothing to refund.'
                 }
               >
@@ -123,7 +123,7 @@ export function ReturnSheet({ supplier, delivery, currency, onClose, onSaved }: 
                     : refund > share
                       ? `They can't give back more than ${formatMoney(share, currency)} for this much.`
                       : refund > 0
-                        ? `${formatMoney(refund, currency)} ${delivery.onCredit ? `comes off what you owe ${supplier}; any of it you have already paid for comes back as money, filed as income.` : 'is filed in the cash book as income.'}`
+                        ? `${formatMoney(refund, currency)} ${delivery.onCredit ? `comes off what you owe ${supplier}; any of it you have already paid for comes back as money, filed as income.` : 'is filed in the daybook as income.'}`
                         : 'No money is expected back.'}
                 </p>
               ) : null}

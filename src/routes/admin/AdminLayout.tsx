@@ -103,7 +103,7 @@ const NAV: NavItem[] = [
   { to: '/admin/receivables', label: 'Receivables', icon: Contact, permission: 'finance:view', liveOnly: true, group: 'Finance' },
   { to: '/admin/payments', label: 'Payments', icon: Cash, permission: 'finance:view', group: 'Finance' },
   { to: '/admin/transactions', label: 'Transactions', icon: History, permission: 'finance:view', liveOnly: true, group: 'Finance' },
-  { to: '/admin/ledger', label: 'Cash book', icon: Cash, permission: 'finance:view', end: true, liveOnly: true, group: 'Finance' },
+  { to: '/admin/ledger', label: 'Daybook', icon: Cash, permission: 'finance:view', end: true, liveOnly: true, group: 'Finance' },
   { to: '/admin/ledger/transactions', label: 'Statement', icon: History, permission: 'finance:view', liveOnly: true, group: 'Finance' },
   { to: '/admin/recurring', label: 'Recurring', icon: History, permission: 'finance:view', liveOnly: true, group: 'Finance' },
   { to: '/admin/profit-loss', label: 'Profit & loss', icon: TrendUp, permission: 'finance:view', liveOnly: true, group: 'Finance' },

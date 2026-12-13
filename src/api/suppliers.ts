@@ -107,7 +107,7 @@ export const addSupplier = (draft: { name: string; phone: string; note: string }
 export const updateSupplier = (id: string, patch: { phone?: string; note?: string; isArchived?: boolean }) =>
   apiRequest<{ id: string }>(`${BASE}/${id}`, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify(patch) });
 
-/** Pays down what is owed, and the cash book records the money going out. More than is owed is refused. */
+/** Pays down what is owed, and the daybook records the money going out. More than is owed is refused. */
 export const paySupplier = (draft: { supplier: string; amount: Minor; method: PaymentMethod; accountId?: string; note?: string }) =>
   apiRequest<{ id: string }>(`${BASE}/payments`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(draft) });
 

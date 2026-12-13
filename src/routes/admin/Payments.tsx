@@ -202,7 +202,7 @@ export function Payments() {
   return (
     <>
       <div className="animate-rise">
-        <PageTitle title="Payments" subtitle="Money taken against sales — how each bill was paid, in as many collections as it took. Figures follow each sale's date; the Cash book follows the day money moved. Unpaid balances are settled from Sales." />
+        <PageTitle title="Payments" subtitle="Money taken against sales — how each bill was paid, in as many collections as it took. Figures follow each sale's date; the Daybook follows the day money moved. Unpaid balances are settled from Sales." />
       </div>
 
       {can(staff.role, 'ledger:manage') && (

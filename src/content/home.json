@@ -18,7 +18,7 @@
     },
     {
       "h": "Accounts and delivery",
-      "p": "Sales, receivables, a cash book and profit and loss, plus delivery partners and riders with their balances."
+      "p": "Sales, receivables, a daybook and profit and loss, plus delivery partners and riders with their balances."
     },
     {
       "h": "Branches, floors and staff",
@@ -40,7 +40,7 @@
     },
     {
       "q": "Can FeastoX replace my POS?",
-      "a": "Staff take and settle orders from the POS, the kitchen sees tickets on its own display, and guest receipts can be printed. Sales, receivables, a cash book and profit and loss are kept in the same system. Receipts are guest copies, not IRD tax invoices, so check your VAT billing requirements."
+      "a": "Staff take and settle orders from the POS, the kitchen sees tickets on its own display, and guest receipts can be printed. Sales, receivables, a daybook and profit and loss are kept in the same system. Receipts are guest copies, not IRD tax invoices, so check your VAT billing requirements."
     },
     {
       "q": "Does it track inventory and food cost?",

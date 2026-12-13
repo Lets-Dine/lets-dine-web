@@ -7,7 +7,7 @@ import { addExpense, closeLedger, deleteExpense, fetchEntries, fetchLedger, reop
 import type { AccountCount, LedgerEntry } from '../../api/ledger';
 import { listMoneyAccounts, MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
 import type { MoneyAccount } from '../../api/moneyAccounts';
-import { ADMIN_GHOST, ADMIN_PRIMARY, ADMIN_TINY, Confirm, DOCKET_CARD, Field, Loading, MoneyInput, PageTitle, Panel, Perforation, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
+import { ADMIN_BTN, ADMIN_GHOST, ADMIN_PRIMARY, ADMIN_QUIET, ADMIN_TINY, Confirm, DOCKET_CARD, Field, Loading, MoneyInput, PageTitle, Panel, Perforation, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { cx } from '../../components/ui';
 import { X } from '../../components/icons';
 import { clockTime, relativeTime } from '../../components/time';
@@ -26,16 +26,11 @@ const DIRECTIONS: { value: 'DEPOSIT' | 'WITHDRAWAL'; label: string }[] = [
   { value: 'DEPOSIT', label: 'Drawer → Bank' },
   { value: 'WITHDRAWAL', label: 'Bank → Drawer' },
 ];
-/**
- * The three ways to put a line on the tape, each wearing what it does to the money. Mint for money in and berry for
- * money out are the tape's own language — an expense already prints in berry a few lines up — so the button that
- * records one is the same colour as the line it will make. A transfer stays in plain ink on purpose: it moves money
- * between the drawer and the bank and changes neither total, and a third colour would claim a meaning it hasn't got.
- */
+/** The three ways to put a line on the tape, coloured by what they do to the money: mint in, berry out, plain ink for a transfer (it changes neither total). */
 const COMPOSERS = [
-  { key: 'INCOME', label: '+ Income', idle: 'text-mint-ink ring-mint/25 hover:bg-mint/10', on: 'bg-mint/15 text-mint-ink ring-mint/45' },
-  { key: 'EXPENSE', label: '+ Expense', idle: 'text-berry-ink ring-berry/25 hover:bg-berry/10', on: 'bg-berry/15 text-berry-ink ring-berry/45' },
-  { key: 'TRANSFER', label: 'Transfer', idle: 'text-ink-3 ring-hairline hover:text-ink hover:bg-surface-2', on: 'bg-surface-2 text-ink ring-hairline-strong' },
+  { key: 'INCOME', label: '+ Income', idle: 'bg-surface-2 text-mint-ink ring-mint/30 hover:bg-mint/10', on: 'bg-mint/15 text-mint-ink ring-mint/55' },
+  { key: 'EXPENSE', label: '+ Expense', idle: 'bg-surface-2 text-berry-ink ring-berry/30 hover:bg-berry/10', on: 'bg-berry/15 text-berry-ink ring-berry/55' },
+  { key: 'TRANSFER', label: 'Transfer', idle: 'bg-surface-2 text-ink ring-hairline hover:bg-surface-3', on: 'bg-surface-3 text-ink ring-hairline-strong' },
 ] as const satisfies readonly { key: Panel; label: string; idle: string; on: string }[];
 
 const CATEGORY_HINTS = {
@@ -308,7 +303,7 @@ export function Ledger() {
     return (
       <>
         <div className="animate-rise">
-          <PageTitle title="Cash book" subtitle="Start with what is in the drawer and the bank — every sale, expense and transfer after it is tracked line by line, against both." />
+          <PageTitle title="Daybook" subtitle="Start with what is in the drawer and the bank — every sale, expense and transfer after it is tracked line by line, against both." />
         </div>
         <Panel title="Open the day" className="max-w-md animate-rise [animation-delay:80ms]">
           {closeForm()}
@@ -320,156 +315,72 @@ export function Ledger() {
   return (
     <>
       <div className="animate-rise">
-        <PageTitle title="Cash book" subtitle={s.periodStart ? `This period · opened ${relativeTime(s.periodStart)}` : undefined} />
-      </div>
-
-      <div className={cx('animate-rise [animation-delay:80ms]', DOCKET_CARD)}>
-        {entries.loading && !entries.data ? (
-          <Loading label="Reading the tape…" />
-        ) : (
-          <div className="overflow-x-auto">
-            <TapeHeader balances accounts={tapeAccounts} />
-            <ol>
-              {tape.map(({ entry: e, cash, bank, accountBalances }, i) => (
-                <li key={e.id} className="animate-rise" style={{ animationDelay: `${160 + Math.min(i, 10) * 40}ms` }}>
-                  {i > 0 && <Perforation />}
-                  <TapeLine
-                    entry={e}
-                    cash={cash}
-                    bank={bank}
-                    accounts={tapeAccounts}
-                    accountBalances={accountBalances}
-                    money={money}
-                    busy={busy}
-                    onRemove={() => run(`del${e.id}`, () => deleteExpense(e.id), 'Line removed').then((ok) => ok && reload())}
-                  />
-                </li>
-              ))}
-              {tape.length === 1 && (
-                <li>
-                  <Perforation />
-                  <p className="px-6 py-6 text-[13px] text-docket-inksoft">Nothing yet. Sales land here as tables are settled; add income, expenses or a transfer below.</p>
-                </li>
-              )}
-            </ol>
-          </div>
-        )}
-
-        <Perforation thick />
-        <dl className="grid grid-cols-3 gap-x-6 px-6 pt-4">
-          <Total label="Total in" value={money(totalIn)} active={flow === 'in'} onClick={() => setFlow(flow === 'in' ? null : 'in')} />
-          <Total label="Total out" value={money(totalOut)} active={flow === 'out'} onClick={() => setFlow(flow === 'out' ? null : 'out')} />
-          <Total label="Net" value={money(totalIn - totalOut)} />
-        </dl>
-        <div className="py-3">
-          <Perforation />
-        </div>
-        {periodAccounts.length > 0 ? (
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-2 px-6 text-[13px] sm:grid-cols-3">
-            {periodAccounts.map((a) => (
-              <div key={a.accountId} className="min-w-0">
-                <dt className="truncate font-semibold text-docket-ink">{a.name}</dt>
-                <dd className="text-[12px] text-docket-inksoft tnum">
-                  +{money(a.receipts)} · −{money(a.payments)}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        ) : (
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 px-6 text-[13px] sm:grid-cols-4">
-            <Sum label="Cash in" value={money(s.cashSales + s.cashIncome)} />
-            <Sum label="Cash out" value={money(s.cashExpenses)} />
-            <Sum label="Bank in" value={money(s.cardSales + s.cardIncome)} />
-            <Sum label="Bank out" value={money(s.cardExpenses)} />
-          </dl>
-        )}
-        <div className="mt-3">
-          <Perforation />
-        </div>
-        <dl className="grid gap-y-1 px-6 pt-3 text-[13.5px]">
-          <Held label="Opened with" value={money(s.opening + s.bankOpening)} />
-          {periodAccounts.length > 0 ? (
-            periodAccounts.map((a) => (
-              <Held key={a.accountId} label={a.name} value={a.closing === null ? 'Not counted' : money(a.closing)} />
-            ))
-          ) : (
+        <PageTitle
+          title="Daybook"
+          subtitle={s.periodStart ? `This period · opened ${relativeTime(s.periodStart)}` : undefined}
+          action={
             <>
-              <Held label="Drawer should hold" value={money(s.closingExpected)} />
-              <Held label="Bank should hold" value={money(s.bankExpected)} />
-            </>
-          )}
-        </dl>
-        <div className="flex items-baseline justify-between px-6 py-4">
-          <span className="font-display text-[13px] font-bold tracking-[0.1em] uppercase">Total on hand</span>
-          <span className="font-display text-[30px] leading-none font-black tnum">{money(s.closingExpected + s.bankExpected)}</span>
-        </div>
-      </div>
-
-      {flow && <FlowDialog flow={flow} lines={flowLines} total={flow === 'in' ? totalIn : totalOut} money={money} onClose={() => setFlow(null)} />}
-
-      {/* Secondary: the cashier reads the tape first; adding a line or closing is one quiet step away. */}
-      <div className="mt-3 flex animate-rise flex-wrap items-center gap-1.5 [animation-delay:300ms]">
-        {COMPOSERS.map(({ key, label, idle, on }) => (
-          <button
-            key={key}
-            type="button"
-            aria-pressed={panel === key}
-            className={cx(ADMIN_TINY, 'ring-1 ring-inset transition-colors', panel === key ? on : idle)}
-            onClick={() => setPanel(panel === key ? null : key)}
-          >
-            {label}
-          </button>
-        ))}
-        <Link to="transactions" className={`${ADMIN_TINY} text-ink-3 hover:text-ink`}>
-          Transactions by day
-        </Link>
-        <Link to="closes" className={`${ADMIN_TINY} text-ink-3 hover:text-ink`}>
-          Past closes
-        </Link>
-        <span className="flex-1" />
-        {s.closedToday ? (
-          <span className="px-2 text-[12.5px] text-ink-3">Closed today at {s.periodStart ? clockTime(s.periodStart) : ''}</span>
-        ) : (
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={panel === 'close'}
-            // Flame, the one house primary, because ending the period is the only thing on this row that is not just
-            // another line on the tape — and it sits apart from the three that are.
-            className={cx(ADMIN_TINY, 'ring-1 ring-flame/30 ring-inset text-flame-3 transition-colors hover:bg-flame/10')}
-            onClick={() => {
-              // Start from what the books say; the cashier only edits if the real count differs.
-              setCounted(s.closingExpected);
-              setBankCounted(s.bankExpected);
-              const initial: Record<string, Minor> = {};
-              for (const a of live) {
-                const expected = expectedByAccount.get(a.id);
-                if (expected !== null && expected !== undefined) initial[a.id] = expected;
-              }
-              setAccountCounts(initial);
-              setFormKey((k) => k + 1);
-              setPanel('close');
-            }}
-          >
-            Close the books…
-          </button>
-        )}
-        {s.canReopen && can(staff.role, 'ledger:reopen') && (
-          <Confirm
-            label="Reopen last close"
-            question="Reopen it? Anything recorded since joins that period."
-            confirmLabel="Reopen"
-            disabled={busy}
-            onConfirm={() =>
-              run('reopen', reopenLedger, 'Last close reopened').then((ok) => {
-                if (ok) {
-                  setPanel(null);
-                  reload();
+            {COMPOSERS.map(({ key, label, idle, on }) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={panel === key}
+                className={cx(ADMIN_BTN, 'ring-1 ring-inset transition-colors', panel === key ? on : idle)}
+                onClick={() => setPanel(panel === key ? null : key)}
+              >
+                {label}
+              </button>
+            ))}
+            <Link to="transactions" className={ADMIN_QUIET}>
+              Transactions by day
+            </Link>
+            <Link to="closes" className={ADMIN_QUIET}>
+              Past closes
+            </Link>
+            {s.closedToday ? (
+              <span className="px-2 text-[12.5px] text-ink-3">Closed today at {s.periodStart ? clockTime(s.periodStart) : ''}</span>
+            ) : (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={panel === 'close'}
+                className={ADMIN_PRIMARY}
+                onClick={() => {
+                  // Start from what the books say; the cashier only edits if the real count differs.
+                  setCounted(s.closingExpected);
+                  setBankCounted(s.bankExpected);
+                  const initial: Record<string, Minor> = {};
+                  for (const a of live) {
+                    const expected = expectedByAccount.get(a.id);
+                    if (expected !== null && expected !== undefined) initial[a.id] = expected;
+                  }
+                  setAccountCounts(initial);
+                  setFormKey((k) => k + 1);
+                  setPanel('close');
+                }}
+              >
+                Close today's book…
+              </button>
+            )}
+            {s.canReopen && can(staff.role, 'ledger:reopen') && (
+              <Confirm
+                label="Reopen last close"
+                question="Reopen it? Anything recorded since joins that period."
+                confirmLabel="Reopen"
+                disabled={busy}
+                onConfirm={() =>
+                  run('reopen', reopenLedger, 'Last close reopened').then((ok) => {
+                    if (ok) {
+                      setPanel(null);
+                      reload();
+                    }
+                  })
                 }
-              })
-            }
-          />
-        )}
+              />
+            )}
+            </>
+          }
+        />
       </div>
 
       {panel === 'TRANSFER' && (
@@ -557,10 +468,95 @@ export function Ledger() {
       )}
 
       {panel === 'close' && (
-        <LedgerDialog title="Close the books" hint="Count the drawer and read the bank balance to end this period. The next one opens with what you enter." onClose={closeDialog}>
+        <LedgerDialog title="Close today's book" hint="Count the drawer and read the bank balance to end this period. The next one opens with what you enter." onClose={closeDialog}>
           {closeForm(closeDialog)}
         </LedgerDialog>
       )}
+
+      <div className={cx('animate-rise [animation-delay:80ms]', DOCKET_CARD)}>
+        {entries.loading && !entries.data ? (
+          <Loading label="Reading the tape…" />
+        ) : (
+          <div className="overflow-x-auto">
+            <TapeHeader balances accounts={tapeAccounts} />
+            <ol>
+              {tape.map(({ entry: e, cash, bank, accountBalances }, i) => (
+                <li key={e.id} className="animate-rise" style={{ animationDelay: `${160 + Math.min(i, 10) * 40}ms` }}>
+                  {i > 0 && <Perforation />}
+                  <TapeLine
+                    entry={e}
+                    cash={cash}
+                    bank={bank}
+                    accounts={tapeAccounts}
+                    accountBalances={accountBalances}
+                    money={money}
+                    busy={busy}
+                    onRemove={() => run(`del${e.id}`, () => deleteExpense(e.id), 'Line removed').then((ok) => ok && reload())}
+                  />
+                </li>
+              ))}
+              {tape.length === 1 && (
+                <li>
+                  <Perforation />
+                  <p className="px-6 py-6 text-[13px] text-docket-inksoft">Nothing yet. Sales land here as tables are settled; add income, expenses or a transfer below.</p>
+                </li>
+              )}
+            </ol>
+          </div>
+        )}
+
+        <Perforation thick />
+        <dl className="grid grid-cols-3 gap-x-6 px-6 pt-4">
+          <Total label="Total in" tone="in" value={money(totalIn)} active={flow === 'in'} onClick={() => setFlow(flow === 'in' ? null : 'in')} />
+          <Total label="Total out" tone="out" value={money(totalOut)} active={flow === 'out'} onClick={() => setFlow(flow === 'out' ? null : 'out')} />
+          <Total label="Net" value={money(totalIn - totalOut)} />
+        </dl>
+        <div className="py-3">
+          <Perforation />
+        </div>
+        {periodAccounts.length > 0 ? (
+          <dl className="flex flex-wrap gap-x-8 gap-y-2.5 px-6 text-[13px]">
+            {periodAccounts.map((a) => (
+              <div key={a.accountId} className="min-w-0">
+                <dt className="truncate font-semibold text-docket-ink">{a.name}</dt>
+                <dd className="text-[12px] whitespace-nowrap tnum">
+                  <span className="text-mint-ink">+{money(a.receipts)}</span> <span className="text-docket-inksoft">·</span> <span className="text-berry">−{money(a.payments)}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : (
+          <dl className="flex flex-wrap gap-x-8 gap-y-1.5 px-6 text-[13px]">
+            <Sum tone="in" label="Cash in" value={money(s.cashSales + s.cashIncome)} />
+            <Sum tone="out" label="Cash out" value={money(s.cashExpenses)} />
+            <Sum tone="in" label="Bank in" value={money(s.cardSales + s.cardIncome)} />
+            <Sum tone="out" label="Bank out" value={money(s.cardExpenses)} />
+          </dl>
+        )}
+        <div className="mt-3">
+          <Perforation />
+        </div>
+        <dl className="grid gap-y-1 px-6 pt-3 text-[13.5px]">
+          <Held label="Opened with" value={money(s.opening + s.bankOpening)} />
+          {periodAccounts.length > 0 ? (
+            periodAccounts.map((a) => (
+              <Held key={a.accountId} label={a.name} value={a.closing === null ? 'Not counted' : money(a.closing)} />
+            ))
+          ) : (
+            <>
+              <Held label="Drawer should hold" value={money(s.closingExpected)} />
+              <Held label="Bank should hold" value={money(s.bankExpected)} />
+            </>
+          )}
+        </dl>
+        <div className="flex items-baseline justify-between px-6 py-4">
+          <span className="font-display text-[13px] font-bold tracking-[0.1em] uppercase">Total on hand</span>
+          <span className="font-display text-[30px] leading-none font-black tnum">{money(s.closingExpected + s.bankExpected)}</span>
+        </div>
+      </div>
+
+      {flow && <FlowDialog flow={flow} lines={flowLines} total={flow === 'in' ? totalIn : totalOut} money={money} onClose={() => setFlow(null)} />}
+
     </>
   );
 }
@@ -630,11 +626,11 @@ export function Stamp({ at }: { at: string }) {
   );
 }
 
-export function Total({ label, value, active, onClick }: { label: string; value: string; active?: boolean; onClick?: () => void }) {
+export function Total({ label, value, active, onClick, tone }: { label: string; value: string; active?: boolean; onClick?: () => void; tone?: 'in' | 'out' }) {
   const body = (
     <>
       <dt className="text-[11px] font-bold tracking-wide text-docket-inksoft uppercase">{label}</dt>
-      <dd className="font-display mt-0.5 text-[18px] font-black tnum sm:text-[20px]">{value}</dd>
+      <dd className={cx('font-display mt-0.5 text-[18px] font-black tnum sm:text-[20px]', tone === 'in' && 'text-mint-ink', tone === 'out' && 'text-berry')}>{value}</dd>
       {onClick && <span className="mt-0.5 block text-[12px] text-docket-inksoft underline underline-offset-2">See breakdown</span>}
     </>
   );
@@ -783,11 +779,11 @@ export function FlowDialog({ flow, lines, total, money, onClose }: { flow: Flow;
   );
 }
 
-export function Sum({ label, value }: { label: string; value: string }) {
+export function Sum({ label, value, tone }: { label: string; value: string; tone?: 'in' | 'out' }) {
   return (
     <div className="flex items-baseline justify-between gap-2 sm:block">
       <dt className="text-docket-inksoft">{label}</dt>
-      <dd className="font-semibold tnum">{value}</dd>
+      <dd className={cx('font-semibold tnum', tone === 'in' && 'text-mint-ink', tone === 'out' && 'text-berry')}>{value}</dd>
     </div>
   );
 }
@@ -871,17 +867,8 @@ export function TapeLine({
   const balances = showAccounts || cash !== undefined || bank !== undefined;
   // Where the money went — implied for the opening and for a transfer, whose label already says it.
   const via = opening || transfer ? '' : e.accountName ?? (e.method === 'CASH' ? 'Cash' : 'Bank');
-  const openingSummary = opening
-    ? showAccounts
-      ? accounts
-          .filter((a) => e.accountDeltas?.[a.id] !== undefined)
-          .map((a) => `${a.name} ${money(e.accountDeltas![a.id])}`)
-          .join(' · ')
-      : `Drawer ${money(e.cashDelta)} · Bank ${money(e.bankDelta)}`
-    : '';
-  const detail = [
+  const detail = opening ? '' : [
     via,
-    openingSummary,
     e.reference ? `Ref ${e.reference}` : '',
     e.detail,
     e.sourceType === 'DELIVERY_SETTLEMENT' ? 'Delivery settlement' : e.sourceType === 'SUPPLIER_PAYMENT' ? 'Supplier payment' : e.kind === 'refund' ? 'Refund' : '',
@@ -891,12 +878,17 @@ export function TapeLine({
   return (
     <div
       style={showAccounts ? ({ '--acct-cols': accounts.length } as CSSProperties) : undefined}
-      className={cx('grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 px-6 py-3.5 sm:items-baseline', tapeCols(balances, showAccounts ? accounts.length : 0))}
+      className={cx(
+        'grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 px-6 py-3.5 sm:items-baseline',
+        opening && 'border-l-[3px] border-flame bg-docket-line/30 pl-[21px]',
+        tapeCols(balances, showAccounts ? accounts.length : 0),
+      )}
     >
       <time className="text-[12.5px] font-semibold whitespace-nowrap text-docket-inksoft tnum sm:col-start-1 sm:row-start-1" dateTime={e.at}>
         <Stamp at={e.at} />
       </time>
       <div className="min-w-0 sm:col-start-2 sm:row-start-1">
+        {opening && <div className="text-[10.5px] font-bold tracking-[0.12em] text-flame-3 uppercase">Day opened</div>}
         <div className={opening ? 'font-display text-[16px] font-black' : 'text-[14.5px] font-semibold'}>{e.label}</div>
         {(detail || removable || (e.sourceType === 'PAYMENT' && e.sourceId)) && (
           <div className="text-[12.5px] text-docket-inksoft">

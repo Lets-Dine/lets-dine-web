@@ -554,7 +554,7 @@ function AccountDialog({
           </div>
         )}
         {!archived && (
-          <Field label="Opening balance" hint="Starting balance used when the cash book opens for the first time.">
+          <Field label="Opening balance" hint="Starting balance used when the daybook opens for the first time.">
             <MoneyInput value={openingBalance ?? ''} onChange={setOpeningBalance} currency={currency} />
           </Field>
         )}

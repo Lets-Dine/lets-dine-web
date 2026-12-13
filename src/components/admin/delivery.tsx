@@ -345,7 +345,7 @@ export function SettleSheet({
         <>
           <SheetHeader
             title={`Pay ${first}`}
-            intro={`You owe ${first} ${formatMoney(owed, currency)} in delivery fees.${IS_LIVE_API ? ' The payment is entered in the cash book.' : ''}`}
+            intro={`You owe ${first} ${formatMoney(owed, currency)} in delivery fees.${IS_LIVE_API ? ' The payment is entered in the daybook.' : ''}`}
             onClose={() => close()}
           />
           <form
@@ -813,7 +813,7 @@ export function SettleOrderSheet({
               ) : (
                 ''
               )}
-              .{IS_LIVE_API ? ' It all goes into the cash book.' : ''}
+              .{IS_LIVE_API ? ' It all goes into the daybook.' : ''}
             </Outcome>
 
             <div className={SHEET_FOOT}>

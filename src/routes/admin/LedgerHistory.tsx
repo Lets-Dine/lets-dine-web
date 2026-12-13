@@ -116,7 +116,7 @@ export function LedgerHistory() {
   return (
     <div className="w-full">
       <Link to="/admin/ledger" className="mb-4 inline-flex items-center gap-1 text-[13px] font-semibold text-ink-3 hover:text-ink">
-        <ChevronLeft size={15} /> Cash book
+        <ChevronLeft size={15} /> Daybook
       </Link>
 
       <header>

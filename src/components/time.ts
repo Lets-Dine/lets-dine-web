@@ -21,7 +21,7 @@ export function shortDate(iso: string): string {
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
 }
 
-/** The cash book's stamp on one line: the clock time, with the date before it when the moment isn't from today. */
+/** The daybook's stamp on one line: the clock time, with the date before it when the moment isn't from today. */
 export function stampText(iso: string): string {
   return new Date(iso).toDateString() === new Date().toDateString() ? clockTime(iso) : `${shortDate(iso)} · ${clockTime(iso)}`;
 }

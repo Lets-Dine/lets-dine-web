@@ -1474,7 +1474,7 @@ export async function completePayment(
   split?: SplitLine[],
   /** Tells two identical shares apart (same lines, same method) so a retry of one never answers for the other. */
   shareId?: string,
-  /** The configured payment method the guest chose. The server routes the money by it, and `method` stays for the cash book. */
+  /** The configured payment method the guest chose. The server routes the money by it, and `method` stays for the daybook. */
   paymentMethodConfigId?: string,
   /** Override destination account when the chosen method allows it. */
   accountId?: string,
@@ -1669,7 +1669,7 @@ export async function deliverOrder(orderId: string): Promise<Order> {
 
 /**
  * Settles a delivered order, in one step on the server: books the payment, takes the courier's cash, pays their fee
- * now or leaves it owed, posts it all to the cash book and completes the order.
+ * now or leaves it owed, posts it all to the daybook and completes the order.
  */
 export async function settleDeliveryOrder(orderId: string, input: { payFee: boolean; feeMethod: 'CASH' | 'BANK'; payFromAccountId?: string }): Promise<Order> {
   const order = await apiRequest<ApiOrder>(`/restaurant/delivery/orders/${encodeURIComponent(orderId)}/settle`, {

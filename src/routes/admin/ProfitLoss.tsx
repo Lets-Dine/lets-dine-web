@@ -147,7 +147,7 @@ function Report({ r, money, branchName, range, stale }: { r: ProfitLoss; money: 
             <Result label="Gross profit" value={money(r.grossProfit)} note={`Revenue less cost of food · ${pct(r.grossProfit, r.revenue)} of revenue`} delay={at(320, 5)} />
           </Block>
 
-          <Block title="Running costs" hint="From the cash book expenses" delay={380}>
+          <Block title="Running costs" hint="From the daybook expenses" delay={380}>
             {r.expenses.length === 0 ? (
               <p className="text-[14px] text-ink-3">No expenses were recorded in this period.</p>
             ) : (
@@ -176,7 +176,7 @@ function Report({ r, money, branchName, range, stale }: { r: ProfitLoss; money: 
               </li>
               <li>
                 Paying a supplier is not a running cost; the food shows up when it is used. Rent, wages and the like are the expenses in the{' '}
-                <Link to="/admin/ledger" className="font-semibold text-flame-1">cash book</Link>.
+                <Link to="/admin/ledger" className="font-semibold text-flame-1">daybook</Link>.
               </li>
             </ul>
           </Block>

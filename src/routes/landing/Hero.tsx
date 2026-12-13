@@ -58,7 +58,7 @@ export function Hero() {
           </h1>
 
           <p data-hero-rise className={cx(LEAD, 'mt-6 max-w-[48ch]')}>
-            Orders from the table and the counter, the kitchen screen, stock and food cost, sales and the cash book,
+            Orders from the table and the counter, the kitchen screen, stock and food cost, sales and the daybook,
             delivery and every branch. Built for restaurants and cafes in Nepal.
           </p>
 

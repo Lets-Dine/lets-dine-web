@@ -72,7 +72,7 @@ export function Operations() {
           flip
           title="Keep the books as you sell."
           body="Sales are recorded as bills are settled, so the books are not a separate chore. See what customers owe you, what you owe suppliers, and how the week is going."
-          points={['Sales by day and by payment mode', 'Receivables, a cash book and recurring costs', 'Profit and loss from the same records']}
+          points={['Sales by day and by payment mode', 'Receivables, a daybook and recurring costs', 'Profit and loss from the same records']}
           link={{ to: '/restaurant-accounting', label: 'How accounts work' }}
         >
           <BooksPanel />

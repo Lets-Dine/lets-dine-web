@@ -138,7 +138,7 @@ export function SettleForm({ payment, onDone }: { payment: Payment; onDone: (nex
   );
 }
 
-/** Hands money back. The sale and its collections stay as they were; the refund is a record of its own and an outflow in the cash book. */
+/** Hands money back. The sale and its collections stay as they were; the refund is a record of its own and an outflow in the daybook. */
 export function RefundForm({ payment, onDone }: { payment: Payment; onDone: (next: Payment) => void }) {
   const refundable = Math.max(0, payment.paidAmount - payment.refundedAmount);
   const { run, busy } = useCommand();
