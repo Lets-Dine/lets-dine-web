@@ -57,7 +57,16 @@ export function useOrderMoves(
     onTakePayment,
     paid,
   }: { onApply: (order: Order) => void; onResync: () => void; onTakePayment?: (order: Order) => void; paid?: Map<string, number> },
-  { moveClass, cancelLabel = 'Cancel' }: { moveClass: string; cancelLabel?: string },
+  {
+    moveClass,
+    cancelLabel = 'Cancel',
+    solid = false,
+  }: {
+    moveClass: string;
+    cancelLabel?: string;
+    /** The move as the page's one solid flame control (the order page), instead of a tint in the status colour (cards, sheet). */
+    solid?: boolean;
+  },
 ) {
   const staff = useStaff();
   const { allows } = useAuth();
@@ -97,7 +106,8 @@ export function useOrderMoves(
       if (!ok) onResync();
     });
 
-  const button = cx(moveClass, 'justify-center', ACCENT_BUTTON[order.status]);
+  const SOLID = 'bg-flame text-white shadow-flame ring-0 hover:brightness-110';
+  const button = cx(moveClass, 'justify-center', solid ? SOLID : ACCENT_BUTTON[order.status]);
   const busy = pending !== null;
 
   const move: ReactNode =
@@ -141,7 +151,7 @@ export function useOrderMoves(
       <button
         type="button"
         disabled={busy}
-        className={cx(moveClass, 'justify-center gap-1.5 bg-mint/14 text-mint-ink ring-1 ring-mint/35 ring-inset hover:bg-mint/22')}
+        className={cx(moveClass, 'justify-center gap-1.5', solid ? SOLID : 'bg-mint/14 text-mint-ink ring-1 ring-mint/35 ring-inset hover:bg-mint/22')}
         onClick={() => onTakePayment(order)}
       >
         <RupeeCoin size={16} /> {order.tableId ? 'Pay this order' : 'Take payment'} · {formatMoney(paid ? unpaidTotal(order, paid) : order.total, order.currency)}

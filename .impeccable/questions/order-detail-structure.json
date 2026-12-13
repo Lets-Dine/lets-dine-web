@@ -1,0 +1,72 @@
+{
+  "title": "Order detail: pick the structure",
+  "question": "Same warm brasserie palette, pushed harder. Three ways to lay out one order so staff can work it live and managers can read it back. Lock one, steer it, or re-roll.",
+  "options": [
+    {
+      "id": "ticket-rail",
+      "label": "The ticket rail",
+      "kicker": "THE ROLL",
+      "lineage": "a kitchen's ticket rail with the bill on a spike beside it",
+      "thesis": "Each KOT/BOT is a real paper slip clipped side by side on a brass rail; the bill is one long receipt tape hanging on the right.",
+      "palette": ["#100d0b", "#f1e8d6", "#ff8a3d", "#4ecb8f", "#7e9bff"],
+      "materials": ["docket paper slips", "brass rail", "receipt tape with a torn foot"],
+      "viewport": "A command strip on top: big place name, status in plain words and the one next move as the only flame button. Below it, the rail of slips, newest first, each dish moved on its slip. On the right, the receipt tape: lines, totals, payments stamped onto it, 'still to pay' at the tear.",
+      "risk": "Many slips (8+ rounds) need a horizontal scroll, which is slower to scan on a laptop than one list.",
+      "wireframe": {
+        "cols": 12,
+        "rows": 10,
+        "regions": [
+          { "label": "place + status + next move", "x": 0, "y": 0, "w": 12, "h": 2, "accent": true },
+          { "label": "KOT #3", "x": 0, "y": 2, "w": 3, "h": 6 },
+          { "label": "KOT #2", "x": 3, "y": 2, "w": 3, "h": 5 },
+          { "label": "BOT #1", "x": 6, "y": 2, "w": 2, "h": 4 },
+          { "label": "receipt tape", "x": 8, "y": 2, "w": 4, "h": 8, "accent": true },
+          { "label": "guest / delivery · history", "x": 0, "y": 8, "w": 8, "h": 2 }
+        ]
+      }
+    },
+    {
+      "id": "workspaces",
+      "label": "Header + three rooms",
+      "lineage": "the waiter's order pad split into kitchen, money and paper trail",
+      "thesis": "A bold header answers 'where is this order and what's next'; three tabs hold Dishes, Bill & payments and History so each job gets the whole page.",
+      "palette": ["#100d0b", "#241d18", "#ff8a3d", "#ffc53d", "#4ecb8f"],
+      "materials": ["board-dark ground", "docket slip for the bill tab", "stamped timeline"],
+      "viewport": "Big place name, a sentence of status, the next move and a quiet More menu (print, cancel). Tabs underneath; Dishes is open by default during service, Bill by default once paid.",
+      "risk": "Tabs hide things: someone on the Dishes tab can miss that money is still owed unless the header always says it.",
+      "wireframe": {
+        "cols": 12,
+        "rows": 10,
+        "regions": [
+          { "label": "place · status sentence · next move", "x": 0, "y": 0, "w": 12, "h": 3, "accent": true },
+          { "label": "Dishes | Bill | History", "x": 0, "y": 3, "w": 12, "h": 1 },
+          { "label": "active tab, full width", "x": 0, "y": 4, "w": 12, "h": 6 }
+        ]
+      }
+    },
+    {
+      "id": "journey",
+      "label": "The journey line",
+      "lineage": "a transit line: stops from Placed to Paid",
+      "thesis": "One thick line runs across the top: Placed → Accepted → Cooking → Served → Paid, each stop stamped with its time. The stop you're at opens into the work it needs; status is said once, by the line.",
+      "palette": ["#100d0b", "#1a1512", "#ff8a3d", "#4ecb8f", "#ffc53d"],
+      "materials": ["thick progress line with station dots", "time stamps under each stop", "docket for dishes, tape for the bill"],
+      "viewport": "Place name left, the journey line spanning the top with the current stop glowing, the next move sitting right under the current stop. Below, two columns: dishes by round on the left, the bill and payments on the right.",
+      "risk": "Delivery and dine-in have different stops; the line has to redraw per order type, and a cancelled order needs its own ending.",
+      "wireframe": {
+        "cols": 12,
+        "rows": 10,
+        "regions": [
+          { "label": "place name", "x": 0, "y": 0, "w": 4, "h": 2 },
+          { "label": "journey line: placed → paid", "x": 4, "y": 0, "w": 8, "h": 2, "accent": true },
+          { "label": "next move under current stop", "x": 7, "y": 2, "w": 3, "h": 1, "accent": true },
+          { "label": "dishes by round", "x": 0, "y": 3, "w": 8, "h": 7 },
+          { "label": "bill + payments", "x": 8, "y": 3, "w": 4, "h": 7 }
+        ]
+      }
+    }
+  ],
+  "reroll": true,
+  "steer": true,
+  "buildPath": { "value": "code", "toggle": false }
+}

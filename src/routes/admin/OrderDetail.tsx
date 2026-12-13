@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { addOrderItem, fetchOrder, listPayments, reprintKitchenTickets } from '../../api/staff';
 import { formatMoney } from '../../domain/money';
-import { STATUS_LABEL, billableItems, canChangeCustomer, focusMap, itemStatusSummary, unpaidTotal } from '../../domain/orderStatus';
-import type { Order, Payment } from '../../domain/types';
-import { Contact, Plus, Printer, RupeeCoin } from '../../components/icons';
+import { STATUS_LABEL, billableItems, canChangeCustomer, focusMap, unpaidTotal } from '../../domain/orderStatus';
+import type { Order, OrderStatus, Payment } from '../../domain/types';
+import { ChevronDown, ChevronLeft, Contact, Plus, Printer, RupeeCoin } from '../../components/icons';
 import { DishOptionsDialog } from '../../components/admin/DishOptionsDialog';
 import { DishTilePicker, LineNote, useTicketDraft } from '../../components/admin/DishTilePicker';
 import { MapLink } from '../../components/admin/MapLink';
 import { CourierTag } from '../../components/admin/delivery';
-import { ADMIN_GHOST, ADMIN_PRIMARY, Loading, StatusPill, useCommand } from '../../components/admin/kit';
-import { FocusRibbon, Progress, useBilledQuantities } from '../../components/admin/OrderLines';
-import { OrderRounds } from '../../components/admin/OrderRounds';
+import { TORN_ENDS } from '../../components/admin/docket';
+import { ADMIN_GHOST, ADMIN_PRIMARY, Loading, useCommand } from '../../components/admin/kit';
+import { FocusRibbon, useBilledQuantities } from '../../components/admin/OrderLines';
+import { OrderRounds, Perforation, Slip } from '../../components/admin/OrderRounds';
 import { useOrderMoves } from '../../components/admin/OrderMoves';
-import { Line, Section, stagesFor, stamp } from '../../components/admin/OrderSheet';
+import { stagesFor, stamp } from '../../components/admin/OrderSheet';
 import { printOrderSlip } from '../../components/admin/orderSlip';
 import { printReceipt } from '../../components/admin/receipt';
 import { PayOrderHost } from '../../components/admin/PayOrderHost';
@@ -29,8 +31,9 @@ import { useNow } from '../../state/useNow';
 import { useDashboard } from './AdminLayout';
 
 /**
- * One order as a page of its own: the same reading order as the quick sheet (what is on it, who it is for,
- * the bill, the timeline) with the move the order is waiting on pinned under it. Linked from the sheet and the pass.
+ * One order as a page of its own, laid out the way the kitchen holds it: a command strip that says once where the
+ * order stands and what it is waiting on, its KOT/BOT slips clipped to a rail (each dish worked on its own slip), and
+ * the bill as one till roll beside them. Dishes live only on the slips; money lives only on the roll.
  */
 export function OrderDetail() {
   const { orderId = '' } = useParams();
@@ -77,6 +80,90 @@ export function OrderDetail() {
   );
 }
 
+const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+
+/** A stage's name on the line is its status name, except the first stop, which is stamped with when it was placed. */
+const STOP_LABEL: Partial<Record<OrderStatus, string>> = { PENDING: 'Placed' };
+
+interface Stop {
+  key: string;
+  label: string;
+  at: string | null;
+  state: 'done' | 'now' | 'next' | 'void';
+}
+
+/** The stops this order passes through, stamped with a time where the order records one. */
+function stopsOf(order: Order): Stop[] {
+  if (order.status === 'CANCELLED')
+    return [
+      { key: 'PENDING', label: 'Placed', at: order.createdAt, state: 'done' as const },
+      ...(order.acceptedAt ? [{ key: 'ACCEPTED', label: 'Accepted', at: order.acceptedAt, state: 'done' as const }] : []),
+      { key: 'CANCELLED', label: 'Cancelled', at: order.cancelledAt, state: 'void' as const },
+    ];
+  const stages = stagesFor(order);
+  const at = Math.max(0, stages.indexOf(order.status));
+  const times: Partial<Record<OrderStatus, string | null>> = { PENDING: order.createdAt, ACCEPTED: order.acceptedAt, COMPLETED: order.completedAt };
+  return stages.map((s, i) => ({
+    key: s,
+    label: STOP_LABEL[s] ?? STATUS_LABEL[s],
+    at: times[s] ?? null,
+    state: i < at || (i === at && s === 'COMPLETED') ? 'done' : i === at ? 'now' : 'next',
+  }));
+}
+
+/** Where the order is on its way, said once: one line of stops, the current one lit. */
+function StageLine({ order }: { order: Order }) {
+  const stops = stopsOf(order);
+  return (
+    <ol aria-label="Order stages" className="grid" style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}>
+      {stops.map((s, i) => {
+        const now = s.state === 'now';
+        // On a phone only the stop the order is at keeps its words; a finished order is at its last stop.
+        const speaks = now || s.state === 'void' || (order.status === 'COMPLETED' && i === stops.length - 1);
+        return (
+          <li key={s.key} aria-current={now ? 'step' : undefined} className="relative min-w-0 pt-6">
+            {i < stops.length - 1 && (
+              <span aria-hidden className={cx('absolute left-4 right-0 top-[7px] h-0.5 rounded-full', s.state === 'done' ? 'bg-brass' : 'bg-ink/12')} />
+            )}
+            <span
+              aria-hidden
+              className={cx(
+                'absolute left-0 top-0 grid size-4 place-items-center rounded-full',
+                s.state === 'done' && 'bg-brass',
+                s.state === 'next' && 'ring-2 ring-ink/15 ring-inset',
+                s.state === 'void' && 'bg-berry',
+                now && 'bg-flame-2 shadow-flame',
+              )}
+            >
+              {now && <span className="size-1.5 animate-breathe rounded-full bg-white" />}
+            </span>
+            <p
+              className={cx(
+                'truncate pr-2 text-[12.5px] font-semibold',
+                now ? 'text-ink' : s.state === 'void' ? 'text-berry-ink' : s.state === 'done' ? 'text-ink-2' : 'text-ink-4',
+                !speaks && 'max-sm:sr-only',
+              )}
+            >
+              {s.label}
+            </p>
+            {s.at && <p className={cx('mt-0.5 font-mono text-[11.5px] text-ink-4 tnum', !speaks && 'max-sm:sr-only')}>{clock(s.at)}</p>}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** A label on the till roll and its figure, the figure in the till's own type. */
+function TapeLine({ k, v, strong = false }: { k: ReactNode; v: string; strong?: boolean }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <dt className={cx(strong ? 'font-semibold text-docket-ink' : 'text-docket-inksoft')}>{k}</dt>
+      <dd className={cx('font-mono tnum', strong && 'font-bold')}>{v}</dd>
+    </div>
+  );
+}
+
 function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) => void; onResync: () => void }) {
   const now = useNow(15_000);
   const { menu } = useDashboard();
@@ -91,7 +178,7 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
   const { draft, setDraft, configuring, setConfiguring, add: addToDraft, pick: pickDish, changeQty, setNote, describe, counts } = useTicketDraft(menu);
   const { busy, run } = useCommand();
   const printRef = useRef<HTMLDivElement>(null);
-  // Not a full-screen backdrop: the header's entrance animation makes `fixed` relative to the header, so it only covered that.
+  // No backdrop: a press anywhere outside the menu, or Escape, closes it. On phones it opens as a sheet above the tab bar.
   useEffect(() => {
     if (!printOpen) return;
     const close = (e: Event) => {
@@ -107,10 +194,12 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
   const staff = useStaff();
   // The bills this order's visit produced — paying raises the invoice, so ask once it is paid. A delivery's cash-on-delivery
   // bill opens when it goes out, before anyone has paid it, so ask from then on.
-  const billed = Boolean(order.paidAt) || (order.orderType === 'DELIVERY' && (order.status === 'OUT_FOR_DELIVERY' || order.status === 'SETTLE'));
+  // A split-by-item share is a bill too, long before the order is fully paid.
+  const anyShare = [...paidQty.values()].some((q) => q > 0);
+  const billed = Boolean(order.paidAt) || anyShare || (order.orderType === 'DELIVERY' && (order.status === 'OUT_FOR_DELIVERY' || order.status === 'SETTLE'));
   const bills = useAsync(
-    () => (allows('payments:view') && billed ? listPayments(staff, 0, 10, { sessionId: order.sessionId }).then((p) => p.rows) : Promise.resolve([] as Payment[])),
-    [staff, order.sessionId, billed, order.status],
+    () => (allows('payments:view') && billed ? listPayments(staff, 0, 50, { sessionId: order.sessionId }).then((p) => p.rows) : Promise.resolve([] as Payment[])),
+    [staff, order.sessionId, billed, order.status, order.updatedAt],
   );
   const { move, cancel, sheets, courierRun, live } = useOrderMoves(
     order,
@@ -121,8 +210,11 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
       paid: paidQty,
     },
     {
-      moveClass: 'inline-flex h-11 items-center gap-2 rounded-full px-5 text-[15px] font-semibold shadow-lift transition-move active:scale-[0.98] disabled:pointer-events-none disabled:opacity-35',
+      moveClass:
+        'inline-flex h-14 items-center gap-2 rounded-full px-7 text-[16.5px] font-semibold transition-move active:scale-[0.98] disabled:pointer-events-none disabled:opacity-35',
       cancelLabel: 'Cancel order',
+      // A round being written owns the page's one solid button ("Send to kitchen"); the move steps back to a tint meanwhile.
+      solid: draft.length === 0,
     },
   );
   // The API adds one unit per call and lands on the table's open order, so sending is a sequence.
@@ -200,119 +292,170 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
       ? 'Pick up'
       : (order.tableName ?? order.floorVisitorName ?? (order.floorName ? 'Floor order' : 'Quick sale'));
   const kind = isDelivery ? 'Delivery' : order.orderType === 'PICKUP' ? 'Pick up' : order.floorName || (order.floorVisitorName ? 'Floor' : 'Dine-in');
+  // The seat, minus whatever the heading and the kind already said.
+  const seat = isDelivery ? '' : [order.floorName, order.floorVisitorName, order.tableName].filter((s) => s && s !== place && s !== kind).join(' · ');
   const cancelled = order.status === 'CANCELLED';
   const canAddDishes = live && Boolean(order.tableId) && allows('orders:advance');
-  const stages = stagesFor(order);
-  const at = Math.max(0, stages.indexOf(order.status));
-  const { ready, total } = itemStatusSummary(order);
+  // Counted in plates, as the bill counts them: four of one dish is four plates.
   const billable = billableItems(order.items);
-  const count = (status: string) => billable.filter((i) => i.status === status).reduce((n, i) => n + i.quantity, 0);
-  const [waiting, cooking, plated, served] = [count('PENDING'), count('PREPARING'), count('READY'), count('SERVED')];
-  const units = waiting + cooking + plated + served;
+  const dishCount = billable.reduce((n, i) => n + i.quantity, 0);
+  const outCount = billable.filter((i) => i.status === 'READY' || i.status === 'SERVED').reduce((n, i) => n + i.quantity, 0);
   const editCustomer = canChangeCustomer(order);
   const guest = isDelivery ? order.deliveryCustomerName : order.customerName;
   const phone = isDelivery ? order.deliveryPhone : order.customerPhone;
-  const where = isDelivery ? order.deliveryAddress : [order.floorName, order.floorVisitorName, order.tableName].filter(Boolean).join(' · ');
-  const events = [
-    { label: 'Placed', at: order.createdAt },
-    { label: 'Accepted', at: order.acceptedAt },
-    { label: 'Paid', at: order.paidAt },
-    { label: 'Completed', at: order.completedAt },
-    { label: 'Cancelled', at: order.cancelledAt },
-  ].filter((e): e is { label: string; at: string } => Boolean(e.at));
+  const due = cancelled || order.paidAt ? 0 : anyShare ? unpaidTotal(order, paidQty) : order.total;
+  const payments = [...(bills.data ?? [])].sort((x, y) => Date.parse(x.createdAt) - Date.parse(y.createdAt));
+
+  // Paying a table order on its own: the order's next move when nothing else is waiting, otherwise it waits at the foot of the bill.
+  const payButton = (big: boolean) => (
+    <button
+      type="button"
+      className={cx(
+        'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-move active:scale-[0.98]',
+        big ? 'h-14 bg-flame px-7 text-[16.5px] text-white shadow-flame hover:brightness-110' : 'h-12 w-full bg-mint/14 text-[15px] text-mint-ink ring-1 ring-mint/35 ring-inset hover:bg-mint/22',
+      )}
+      onClick={() => setPayingId(order.id)}
+    >
+      <RupeeCoin size={16} />
+      Pay or split · {money(due)}
+    </button>
+  );
+  const canPayHere = payAtTable && !order.paidAt;
+  const nextMove = move ?? (canPayHere ? payButton(true) : null);
+
+  // The stage line names the status; this line only adds what it can't show. Money is said by the bill and the pay control.
+  const sentence =
+    order.status === 'PENDING'
+      ? 'Waiting for someone to accept it'
+      : !cancelled && order.acceptedAt && dishCount > 0 && order.status !== 'COMPLETED'
+        ? `${outCount} of ${dishCount} ${dishCount === 1 ? 'plate' : 'plates'} out of the kitchen`
+        : null;
+
+  const prints = [
+    { key: 'slip', label: 'Order slip', run: () => printOrderSlip(order) },
+    {
+      key: 'kot',
+      label: 'Kitchen tickets',
+      run: () =>
+        reprintKitchenTickets(order.id).then(
+          () => push('Kitchen tickets sent to the printer', '🖨️'),
+          (e: Error) => push(e.message, '⚠️'),
+        ),
+    },
+    ...(cancelled ? [] : [{ key: 'bill', label: 'Bill (order total)', run: printRunningBill }]),
+    ...payments.map((bill) => ({
+      key: bill.id,
+      label: bill.invoiceNumber != null && bill.fiscalYear ? `Invoice ${bill.invoiceNumber} · ${bill.fiscalYear}` : 'Bill',
+      run: () => printBill(bill),
+    })),
+  ];
+
+  const draftSlip =
+    draft.length > 0 ? (
+      <Slip label="New round, not sent" loose={!busy} edge="border-flame-2/55">
+        <header className="flex items-start justify-between gap-3 px-5 pb-3 pt-5">
+          <h3 className="text-[16px] font-semibold">New round</h3>
+          <span className="text-[12px] font-semibold text-flame-1">{busy ? 'Sending…' : 'Not sent'}</span>
+        </header>
+        <Perforation />
+        <ul className="grid gap-3 px-5 pt-3 text-[14px]">
+          {draft.map((l) => (
+            <li key={l.key}>
+              <div className="flex items-baseline gap-3">
+                <span className="min-w-6 font-bold tnum text-flame-1">{l.qty}×</span>
+                <span className="min-w-0 flex-1 font-semibold">
+                  {l.dish.name}
+                  {describe(l) && <span className="mt-0.5 block text-[12.5px] font-normal text-docket-inksoft">{describe(l)}</span>}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`One fewer ${l.dish.name}`}
+                  className="grid size-8 shrink-0 place-items-center rounded-lg text-docket-inksoft ring-1 ring-docket-line ring-inset transition-colors hover:text-docket-ink"
+                  onClick={() => changeQty(l.key, -1)}
+                >
+                  <span aria-hidden className="h-0.5 w-3 rounded-full bg-current" />
+                </button>
+              </div>
+              <div className="mt-1.5 pl-9">
+                <LineNote value={l.note} onChange={(note) => setNote(l.key, note)} tone="text-docket-inksoft" />
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 flex flex-wrap items-center gap-2 px-5">
+          <button type="button" disabled={busy} className={cx(ADMIN_PRIMARY, 'rounded-full')} onClick={sendDraft}>
+            {busy ? 'Sending…' : 'Send to kitchen'}
+          </button>
+          <button type="button" disabled={busy} className={cx(ADMIN_GHOST, 'rounded-full')} onClick={() => setPickingDish(true)}>
+            Add more
+          </button>
+          <button type="button" disabled={busy} className="px-2 text-[13px] font-semibold text-docket-inksoft hover:text-docket-ink" onClick={() => setDraft([])}>
+            Clear
+          </button>
+        </div>
+      </Slip>
+    ) : null;
+
+  const hasGuestBand = isDelivery || Boolean(order.customerId || guest || phone || editCustomer);
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
-      <Link to="/admin/orders" className="mb-4 inline-flex animate-rise items-center gap-1 text-[13px] font-semibold text-ink-3 hover:text-ink">
-        ← Orders
+    <div className="mx-auto w-full max-w-[1320px]">
+      <Link to="/admin/orders" className="group mb-5 inline-flex items-center gap-1 text-[13px] font-semibold text-ink-3 transition-colors hover:text-ink">
+        <ChevronLeft size={15} className="transition-transform group-hover:-translate-x-0.5" />
+        Orders
       </Link>
 
-      <header className="relative z-20 mb-6 flex animate-rise flex-wrap items-end justify-between gap-x-6 gap-y-5 [animation-delay:40ms]">
-        <div className="min-w-0">
-          <h1 className={cx(DISPLAY, 'wrap-break-word text-[clamp(34px,6vw,56px)] leading-none tracking-[-0.03em]')}>
-            {order.tableId && order.tableName ? (
-              <Link to={`/admin/tables/${order.tableId}`} className="transition-colors hover:text-flame-1">
-                {place}
-              </Link>
-            ) : (
-              place
-            )}
-          </h1>
-          <p className="mt-3 text-[15px] text-ink-2 tnum">
-            {order.reference} · {kind}, placed {relativeTime(order.createdAt)}
-          </p>
-          <div className="mt-5 flex items-center gap-3">
-            <StatusPill status={order.status} label={STATUS_LABEL[order.status]} />
-            {!cancelled && total > 0 && order.acceptedAt && (
-              <span className="text-[13px] font-semibold text-ink-3 tnum">
-                {ready} of {total} dishes out
-              </span>
-            )}
+      {/* The command strip: where it is, where it stands, the one thing it is waiting on. */}
+      <header className={cx('relative mb-10 border-b border-hairline pb-7', printOpen ? 'z-50' : 'z-20')}>
+        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
+          <div className="min-w-0 max-w-full">
+            <h1 className={cx(DISPLAY, 'wrap-break-word text-[clamp(38px,6vw,64px)] leading-[0.95] tracking-[-0.035em]', cancelled && 'text-ink-3')}>
+              {order.tableId && order.tableName ? (
+                <Link to={`/admin/tables/${order.tableId}`} className="transition-colors hover:text-flame-1">
+                  {place}
+                </Link>
+              ) : (
+                place
+              )}
+            </h1>
+            <p className="mt-3 text-[14px] text-ink-3 tnum">
+              <span className="font-mono text-ink-2">{order.reference}</span> · {kind}
+              {seat && ` · ${seat}`} · placed {clock(order.createdAt)}, {relativeTime(order.createdAt)}
+            </p>
+            {sentence && <p className="mt-4 text-[clamp(17px,2vw,20px)] font-medium leading-snug text-ink-2 tnum">{sentence}</p>}
+            {focus && <FocusRibbon focus={focus} className="mt-3 inline-flex rounded-full px-3 py-1.5" />}
           </div>
-          {!cancelled && (
-            <div
-              role="progressbar"
-              aria-label="Order stage"
-              aria-valuemin={1}
-              aria-valuenow={at + 1}
-              aria-valuemax={stages.length}
-              aria-valuetext={`Stage ${at + 1} of ${stages.length}: ${STATUS_LABEL[order.status]}`}
-              className="mt-3 flex max-w-md gap-1.5"
-            >
-              {stages.map((s, i) => (
-                <span
-                  key={s}
-                  aria-hidden
-                  className={cx(
-                    'h-1.5 flex-1 rounded-full transition-colors duration-300 ease-out',
-                    i <= at ? 'bg-flame-2' : 'bg-ink/12',
-                    i === at && order.status !== 'COMPLETED' && 'motion-safe:animate-pulse',
-                  )}
-                />
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-          {move}
-          {canAddDishes && (
-            <button type="button" className={cx(ADMIN_GHOST, 'h-11 gap-2 rounded-full px-5 text-[15px] font-semibold')} onClick={() => setPickingDish(true)}>
-              <Plus size={16} />
-              Add dishes
-            </button>
-          )}
-          <div className="relative" ref={printRef}>
-            <button type="button" aria-label="Print" aria-haspopup="menu" aria-expanded={printOpen} onClick={() => setPrintOpen((o) => !o)} className={cx(ADMIN_GHOST, 'size-11 justify-center !px-0')}>
-              <Printer size={18} />
-            </button>
-            {printOpen && (
-              <>
-                <div role="menu" className="absolute right-0 z-50 mt-2 w-64 rounded-2xl bg-surface p-2 shadow-xl ring-1 ring-hairline ring-inset">
-                  {[
-                    { label: 'Order slip', run: () => printOrderSlip(order) },
-                    {
-                      label: 'Kitchen tickets',
-                      run: () =>
-                        reprintKitchenTickets(order.id).then(
-                          () => push('Kitchen tickets sent to the printer', '🖨️'),
-                          (e: Error) => push(e.message, '⚠️'),
-                        ),
-                    },
-                    ...(order.status === 'CANCELLED'
-                      ? []
-                      : [
-                          {
-                            label: 'Bill (order total)',
-                            run: printRunningBill,
-                          },
-                        ]),
-                    ...(bills.data ?? []).map((bill) => ({
-                      label: bill.invoiceNumber != null && bill.fiscalYear ? `Invoice ${bill.invoiceNumber} · ${bill.fiscalYear}` : 'Bill',
-                      run: () => printBill(bill),
-                    })),
-                  ].map((o) => (
+
+          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+            {nextMove}
+            {canPayHere && move && <div className="lg:hidden">{payButton(false)}</div>}
+            {canAddDishes && (
+              <button type="button" className={cx(ADMIN_GHOST, 'h-11 gap-2 rounded-full px-4 text-[14px] font-semibold')} onClick={() => setPickingDish(true)}>
+                <Plus size={16} />
+                Add dishes
+              </button>
+            )}
+            <div className="relative" ref={printRef}>
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={printOpen}
+                onClick={() => setPrintOpen((o) => !o)}
+                className={cx(ADMIN_GHOST, 'h-11 gap-2 rounded-full px-4 text-[14px] font-semibold')}
+              >
+                <Printer size={16} />
+                Print{cancel ? ' & more' : ''}
+                <ChevronDown size={14} className={cx('text-ink-3 transition-transform duration-200', printOpen && 'rotate-180')} />
+              </button>
+              {printOpen && (
+                <div
+                  role="menu"
+                  className="z-50 animate-menu-in rounded-2xl bg-surface p-2 shadow-deep ring-1 ring-hairline ring-inset max-sm:fixed max-sm:inset-x-4 max-sm:bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] max-sm:max-h-[60dvh] max-sm:overflow-y-auto sm:absolute sm:right-0 sm:mt-2 sm:w-64"
+                >
+                  {prints.map((o, i) => (
                     <button
-                      key={o.label}
+                      key={o.key}
+                      autoFocus={i === 0}
                       type="button"
                       role="menuitem"
                       onClick={() => {
@@ -324,186 +467,151 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
                       {o.label}
                     </button>
                   ))}
+                  {cancel && <div className="mt-1 border-t border-hairline px-1 pt-2">{cancel}</div>}
                 </div>
-              </>
-            )}
+              )}
+            </div>
           </div>
-          {cancel}
+        </div>
+
+        <div className="mt-8">
+          <StageLine order={order} />
         </div>
       </header>
 
-      {focus && <FocusRibbon focus={focus} className="mb-4 animate-rise rounded-xl px-3.5 py-2.5" />}
-
-      <div className="grid items-start gap-4 lg:grid-cols-[1fr_360px]">
-        <div className="grid gap-4">
-          {(where || guest || phone || order.customerId || editCustomer || (isDelivery && (order.deliveryNote || courierRun))) && (
-            <section
-              aria-label={isDelivery ? 'Deliver to' : 'Guest'}
-              className={cx('animate-rise rounded-2xl bg-surface-2/50 ring-1 ring-hairline ring-inset [animation-delay:60ms]', isDelivery ? 'px-5 py-4 sm:px-6' : 'px-4 py-2.5')}
-            >
+      <div className="grid items-start gap-x-10 gap-y-12 lg:grid-cols-[minmax(0,1fr)_364px]">
+        <div className="grid min-w-0 gap-10">
+          {hasGuestBand && (
+            <section aria-label={isDelivery ? 'Deliver to' : 'Guest'}>
               {isDelivery ? (
-                <dl className="grid gap-x-8 gap-y-3 text-[14px] sm:grid-cols-2">
-                  <Line k="Address" v={where} />
-                  <Line k="Map" v={<MapLink order={order} />} />
-                  {guest && <Line k="Name" v={guest} />}
+                <dl className="grid gap-x-10 gap-y-4 text-[14px] sm:grid-cols-2 xl:grid-cols-3">
+                  <Fact
+                    k="Deliver to"
+                    v={
+                      order.deliveryAddress && (
+                        <>
+                          {order.deliveryAddress}
+                          <MapLink order={order} className="mt-1 block" />
+                        </>
+                      )
+                    }
+                  />
                   {phone && (
-                    <Line
+                    <Fact
                       k="Phone"
                       v={
-                        <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="inline-flex items-center gap-1.5 font-semibold text-flame-1 hover:underline">
+                        <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} className="inline-flex items-center gap-1.5 font-semibold text-flame-1 underline-offset-4 hover:underline">
                           <Contact size={14} /> {phone}
                         </a>
                       }
                     />
                   )}
                   {order.customerId && (
-                    <Line
+                    <Fact
                       k="Customer"
                       v={
-                        <Link to={`/admin/customers/${order.customerId}`} className="font-semibold text-flame-1 hover:underline">
+                        <Link to={`/admin/customers/${order.customerId}`} className="font-semibold text-flame-1 underline-offset-4 hover:underline">
                           View customer
                         </Link>
                       }
                     />
                   )}
-                  {order.deliveryNote && <Line k="Note" v={<span className="italic text-gold">“{order.deliveryNote}”</span>} />}
                   {courierRun && (
-                    <Line
+                    <Fact
                       k="Courier"
                       v={
-                        <span className="inline-flex flex-wrap items-center justify-end gap-x-2">
+                        <span className="inline-flex flex-wrap items-center gap-x-2">
                           <CourierTag run={courierRun} />
-                          {courierRun.status === 'ASSIGNED' && courierRun.cashToCollect > 0 && <span className="text-[12.5px] text-ink-3">{money(courierRun.cashToCollect)} cash</span>}
+                          {courierRun.status === 'ASSIGNED' && courierRun.cashToCollect > 0 && <span className="text-[12.5px] text-ink-3">{money(courierRun.cashToCollect)} cash to collect</span>}
                         </span>
                       }
                     />
                   )}
+                  {order.deliveryNote && <Fact k="Note" v={<span className="italic text-gold-ink">“{order.deliveryNote}”</span>} />}
                 </dl>
               ) : (
-                <div className="flex flex-wrap items-center gap-x-8 gap-y-1">
-                  {where && (
-                    <p className="flex min-h-10 items-baseline gap-2.5 text-[14.5px]">
-                      <span className="text-[12.5px] text-ink-4">Seat</span>
-                      <span className="font-semibold">{where}</span>
-                    </p>
-                  )}
-                  <div className="min-w-0 flex-1 basis-72">
-                    <OrderCustomer order={order} onApply={onApply} editable={editCustomer} />
-                  </div>
-                </div>
+                <OrderCustomer order={order} onApply={onApply} editable={editCustomer} />
               )}
             </section>
           )}
 
-          {draft.length > 0 && (
-            <section aria-label="Dishes to send" className="animate-rise rounded-2xl bg-flame-2/10 px-5 py-4 ring-1 ring-flame-2/30 ring-inset sm:px-6">
-              <ul className="grid gap-2.5 text-[14px]">
-                {draft.map((l) => (
-                  <li key={l.key}>
-                    <div className="flex items-baseline gap-3">
-                      <span className="min-w-6 font-bold tnum text-flame-1">{l.qty}×</span>
-                      <span className="min-w-0 flex-1 font-semibold">
-                        {l.dish.name}
-                        {describe(l) && <span className="ml-2 text-[12.5px] font-normal text-ink-3">{describe(l)}</span>}
-                      </span>
-                      <button type="button" aria-label={`One fewer ${l.dish.name}`} className="px-2 text-ink-3 hover:text-ink" onClick={() => changeQty(l.key, -1)}>
-                        −
-                      </button>
-                    </div>
-                    <div className="mt-1.5 pl-9">
-                      <LineNote value={l.note} onChange={(note) => setNote(l.key, note)} tone="text-ink-3" />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button type="button" disabled={busy} className={cx(ADMIN_PRIMARY, 'rounded-full')} onClick={sendDraft}>
-                  {busy ? 'Sending…' : 'Send to kitchen'}
-                </button>
-                <button type="button" disabled={busy} className={cx(ADMIN_GHOST, 'rounded-full')} onClick={() => setPickingDish(true)}>
-                  Add more
-                </button>
-                <button type="button" disabled={busy} className="px-2 text-[13px] font-semibold text-ink-3 hover:text-ink" onClick={() => setDraft([])}>
-                  Clear
-                </button>
-              </div>
-            </section>
-          )}
-
-          <OrderRounds order={order} now={now} canEdit={live} paid={paidQty} onApply={onApply} onResync={onResync} />
-
-          <Section delay={160} title="Timeline">
-            <ol className="grid gap-2.5 text-[14px]">
-              {events.map((e) => (
-                <li key={e.label} className="flex items-baseline gap-3">
-                  <span className={cx('size-1.5 shrink-0 -translate-y-px rounded-full', e.label === 'Cancelled' ? 'bg-berry' : 'bg-ink-4')} aria-hidden />
-                  <span className="font-semibold">{e.label}</span>
-                  <span className="ml-auto text-right text-ink-3 tnum">{stamp(e.at)}</span>
-                </li>
-              ))}
-            </ol>
-          </Section>
+          <OrderRounds order={order} now={now} canEdit={live} paid={paidQty} lead={draftSlip} onApply={onApply} onResync={onResync} />
         </div>
 
-        <aside aria-label="Bill" className="animate-rise rounded-3xl bg-surface-2/50 ring-1 ring-hairline ring-inset [animation-delay:120ms] lg:sticky lg:top-4">
-          <div className="px-5 pb-4 pt-5">
-            <h2 className="flex items-baseline justify-between gap-3 text-[17px] font-semibold tracking-tight">
-              Bill
-              {order.paidAt && <span className="text-[12.5px] font-normal text-mint-ink">Paid</span>}
-            </h2>
-            {!cancelled && units > 0 && (
-              <div className="mt-3">
-                <Progress order={order} className="rounded-full" />
-                <p className="mt-2 text-[12.5px] text-ink-3 tnum">
-                  {[waiting > 0 && `${waiting} waiting`, cooking > 0 && `${cooking} cooking`, plated > 0 && `${plated} ready`, served > 0 && `${served} served`].filter(Boolean).join(' · ')}
+        {/* The bill, as one length of till roll: what it comes to, what has been paid against it, and what is left. */}
+        <aside aria-label="Bill" className="lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto lg:px-3 lg:pb-8 lg:[scrollbar-width:thin]">
+          <div className="drop-shadow-slip">
+            <div className="bg-docket-surface px-6 pb-9 pt-10 text-docket-ink" style={TORN_ENDS}>
+              <header className="text-center">
+                <p className={cx(DISPLAY, 'text-[19px]')}>{menu.restaurant.name}</p>
+                <p className="mt-1.5 font-mono text-[11.5px] text-docket-inksoft tnum">
+                  {order.reference} · {new Date(order.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
                 </p>
-              </div>
-            )}
-          </div>
-          {billable.length > 0 && (
-            <ul aria-label="Billed dishes" className="grid gap-1.5 border-t border-hairline px-5 py-4 text-[13.5px]">
-              {billable.map((i) => (
-                <li key={i.id} className="flex items-baseline gap-2">
-                  <span className="min-w-0 flex-1 truncate">
-                    <span className="font-semibold tnum text-flame-1">{i.quantity}×</span> {i.dishNameSnapshot}
-                    {i.variantNameSnapshot && <span className="text-ink-3"> · {i.variantNameSnapshot}</span>}
+              </header>
+
+              <Perforation className="mx-0 my-5" />
+              <dl className={cx('grid gap-2 text-[13.5px]', cancelled && 'line-through decoration-docket-inksoft/60')}>
+                <TapeLine k={`Dishes${dishCount ? ` (${dishCount})` : ''}`} v={money(order.subtotal)} />
+                {order.serviceCharge > 0 && <TapeLine k="Service charge" v={money(order.serviceCharge)} />}
+                {order.tax > 0 && <TapeLine k="Tax" v={money(order.tax)} />}
+                {order.deliveryFee > 0 && <TapeLine k="Delivery fee" v={money(order.deliveryFee)} />}
+                {order.discount > 0 && <TapeLine k="Discount" v={`−${money(order.discount)}`} />}
+              </dl>
+              <Perforation className="mx-0 my-4 border-t-2" />
+              <dl className={cx('text-[15px]', cancelled && 'line-through decoration-docket-inksoft/60')}>
+                <TapeLine k="Total" v={money(order.total)} strong />
+              </dl>
+
+              {payments.length > 0 && (
+                <ul aria-label="Payments" className="mt-5 grid gap-4 border-t border-dashed border-docket-line pt-5">
+                  {order.tableId && <li className="text-[12.5px] font-semibold text-docket-inksoft">Payments on this table’s visit</li>}
+                  {payments.map((bill, i) => (
+                    <li key={bill.id} className="text-[13.5px]">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="font-semibold">{payments.length > 1 ? `Payment ${i + 1} of ${payments.length}` : 'Payment'}</span>
+                        <span className="font-mono font-bold tnum">{money(bill.total)}</span>
+                      </div>
+                      <p className="mt-0.5 text-[12.5px] text-docket-inksoft">{[bill.method, clock(bill.createdAt), bill.customerName].filter(Boolean).join(' · ')}</p>
+                      {bill.paymentStatus !== 'PAID' && <p className="mt-0.5 text-[12.5px] font-semibold text-gold-ink">{money(bill.total - bill.paidAmount)} still owed</p>}
+                      {bill.items.length > 0 && payments.length > 1 && (
+                        <p className="mt-0.5 truncate text-[12px] text-docket-inksoft">{bill.items.map((it) => `${it.quantity}× ${it.dishNameSnapshot}`).join(', ')}</p>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => printBill(bill)}
+                        className="mt-1.5 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-flame-1 underline-offset-4 hover:underline"
+                      >
+                        <Printer size={13} />
+                        {bill.invoiceNumber != null && bill.fiscalYear ? `Invoice ${bill.invoiceNumber} · ${bill.fiscalYear}` : 'Print bill'}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <div className="mt-6 border-t border-dashed border-docket-line pt-6 text-center">
+                {cancelled ? (
+                  <span className="inline-flex h-11 animate-stamp items-center rounded-md border-[3px] border-current px-4 font-mono text-[18px] font-bold uppercase tracking-[0.2em] text-docket-berry">
+                    Void
                   </span>
-                  <span className="shrink-0 text-ink-2 tnum">{money(i.unitPrice * i.quantity)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <dl className="grid gap-2 border-t border-hairline px-5 py-4 text-[14px]">
-            <Line k="Subtotal" v={money(order.subtotal)} />
-            {order.serviceCharge > 0 && <Line k="Service charge" v={money(order.serviceCharge)} />}
-            {order.tax > 0 && <Line k="Tax" v={money(order.tax)} />}
-            {order.deliveryFee > 0 && <Line k="Delivery fee" v={money(order.deliveryFee)} />}
-            {order.discount > 0 && <Line k="Discount" v={`−${money(order.discount)}`} />}
-          </dl>
-          <p className="flex items-baseline justify-between gap-4 border-t border-dashed border-ink/20 px-5 py-4">
-            <span className="text-[14px] font-semibold text-ink-2">Total</span>
-            <span className={cx(DISPLAY, 'text-[30px] tnum')}>{money(order.total)}</span>
-          </p>
-          {(bills.data ?? []).map((bill) => (
-            <div key={bill.id} className="flex items-center justify-between gap-3 border-t border-hairline px-5 py-3 text-[14px]">
-              <span className="font-semibold tnum">
-                {bill.invoiceNumber != null && bill.fiscalYear ? `Invoice ${bill.invoiceNumber} · ${bill.fiscalYear}` : 'Bill'}
-                {bill.paymentStatus !== 'PAID' && <span className="ml-2 font-normal text-gold">{money(bill.total - bill.paidAmount)} owed</span>}
-              </span>
+                ) : order.paidAt ? (
+                  <>
+                    <span className="inline-flex h-11 animate-stamp items-center rounded-md border-[3px] border-current px-4 font-mono text-[18px] font-bold uppercase tracking-[0.2em] text-docket-mint">
+                      Paid
+                    </span>
+                    <p className="mt-3 font-mono text-[11.5px] text-docket-inksoft tnum">{stamp(order.paidAt)}</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-[13px] font-semibold text-docket-inksoft">{anyShare ? 'Still to pay' : 'To pay'}</p>
+                    <p className={cx(DISPLAY, 'mt-1 text-[44px] leading-none tracking-[-0.03em] text-flame-1 tnum')}>{money(due)}</p>
+                    {anyShare && <p className="mt-2 text-[12.5px] text-docket-inksoft tnum">of {money(order.total)}</p>}
+                  </>
+                )}
+              </div>
+              {canPayHere && move && <div className="mt-6">{payButton(false)}</div>}
             </div>
-          ))}
-          {payAtTable && (
-            <div className="border-t border-hairline p-4">
-              <button
-                type="button"
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-mint/14 text-[15px] font-semibold text-mint-ink ring-1 ring-mint/35 ring-inset transition-colors hover:bg-mint/22 active:scale-[0.98]"
-                onClick={() => setPayingId(order.id)}
-              >
-                <RupeeCoin size={16} />
-                Pay or split · {formatMoney(unpaidTotal(order, paidQty), order.currency)}
-              </button>
-            </div>
-          )}
+          </div>
         </aside>
       </div>
 
@@ -534,6 +642,17 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
       )}
       {sheets}
       <PayOrderHost order={payingOrder} onClose={() => setPayingId(null)} onPaid={onResync} />
+    </div>
+  );
+}
+
+/** One fact about where the order goes: a small label over its value. */
+function Fact({ k, v }: { k: string; v: ReactNode }) {
+  if (!v) return null;
+  return (
+    <div className="min-w-0">
+      <dt className="text-[12.5px] text-ink-4">{k}</dt>
+      <dd className="mt-1 font-medium wrap-break-word text-ink">{v}</dd>
     </div>
   );
 }

@@ -216,7 +216,7 @@ export function ItemRow({
           </span>
         )}
 
-        <span className="ml-auto flex shrink-0 items-center gap-1.5">
+        <span className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
           {editable && item.quantity > 1 && (
             <button
               type="button"

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { completeOrderPayment } from '../../api/staff';
 import { floorBillSubject } from '../../domain/orderStatus';
 import type { Order } from '../../domain/types';
@@ -20,11 +20,16 @@ export function PayOrderHost({ order, onClose, onPaid }: { order: Order | null; 
   const { pending, run } = useCommand();
   const dishes = useMemo(() => menu.dishes.filter((d) => !d.isArchived && d.isAvailable), [menu.dishes]);
   // A table order whose visit has ended can no longer be paid as part of the table's tab; it is billed on its own, like a floor order.
-  const own = order && (!order.tableId || order.sessionEnded) ? order : null;
+  // Decided once, when this order starts being paid: paying the last share ends the visit, and re-deciding then would drop the
+  // table sheet (and its "paid" screen) and open a second, whole-order payment sheet for the same order.
+  const route = useRef<{ id: string; table: boolean } | null>(null);
+  if (!order) route.current = null;
+  else if (route.current?.id !== order.id) route.current = { id: order.id, table: Boolean(order.tableId && !order.sessionEnded) };
+  const own = order && !route.current?.table ? order : null;
 
   return (
     <>
-      {order?.tableId && !order.sessionEnded && <TablePaySheet order={order} onClose={onClose} onPaid={onPaid} />}
+      {order && route.current?.table && <TablePaySheet order={order} onClose={onClose} onPaid={onPaid} />}
       <PaymentSheet
         table={own ? floorBillSubject(own) : null}
         orders={own ? [own] : []}

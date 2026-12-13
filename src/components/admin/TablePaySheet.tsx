@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { IS_LIVE_API } from '../../api/http';
-import { completePayment, endTableSession, fetchBilledItems, fetchOrdersBySession } from '../../api/staff';
+import { addOrderItem, completePayment, endTableSession, fetchBilledItems, fetchOrdersBySession, removeOrderItem } from '../../api/staff';
 import type { Order } from '../../domain/types';
 import { useAuth, useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
@@ -59,6 +59,12 @@ export function TablePaySheet({
     billed.reload();
   };
 
+  const reloadVisit = () => {
+    visit.reload();
+    billed.reload();
+    return true;
+  };
+
   return (
     <PaymentSheet
       table={table}
@@ -94,6 +100,11 @@ export function TablePaySheet({
         });
       }}
       onShowQr={onClose}
+      // A share names saved order lines, so here a change is saved to the order at once (the whole-bill sheet keeps it as a draft).
+      editItems={{
+        add: (dishId) => run(`add:${dishId}`, () => addOrderItem(staff, order.tableId!, dishId)).then((ok) => (ok ? reloadVisit() : ok)),
+        remove: (orderId, itemId) => run(`rm:${itemId}`, () => removeOrderItem(staff, orderId, itemId)).then((ok) => (ok ? reloadVisit() : ok)),
+      }}
       onCustomerQr={onCustomerQr}
     />
   );

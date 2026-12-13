@@ -1,6 +1,6 @@
 import { isValidPhone } from '../../domain/phone';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, ReactNode, RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { fetchCustomerProfile, listCustomers } from '../../api/customers';
 import type { StaffOrderInput } from '../../api/live-admin';
@@ -10,6 +10,7 @@ import { formatMoney } from '../../domain/money';
 import type { CustomerListItem, DiningTable, Order } from '../../domain/types';
 import { haptic } from '../../platform/haptics';
 import { useDashboard } from '../../routes/admin/AdminLayout';
+import { TORN_FOOT } from './docket';
 import { isOccupied } from '../../routes/admin/Tables';
 import { useAuth, useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
@@ -36,12 +37,6 @@ const KINDS: Record<Kind, { name: string; service: string; detail: string }> = {
   FLOOR: { name: 'Floor', service: 'Floor service', detail: 'A cabin, room or spot on one of the floors' },
   DELIVERY: { name: 'Delivery', service: 'Delivery', detail: 'Cooked here, sent out to the guest’s door' },
   PICKUP: { name: 'Pick up', service: 'Pick up', detail: 'Cooked here, collected at the counter and paid then' },
-};
-
-/** A docket's foot is torn from the pad — 14px teeth along the bottom edge. */
-const TORN_FOOT: CSSProperties = {
-  WebkitMask: 'conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%',
-  mask: 'conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%',
 };
 
 const typing = (el: EventTarget | null) =>

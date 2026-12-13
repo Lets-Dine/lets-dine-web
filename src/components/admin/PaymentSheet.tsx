@@ -153,6 +153,7 @@ export function PaymentSheet({
   onClose: onCloseProp,
   onSettle,
   onEndSession,
+  editItems,
   onCustomerQr,
 }: {
   table: BillSubject | null;
@@ -173,6 +174,8 @@ export function PaymentSheet({
   onSettle: (changes: PendingBillChanges) => Promise<boolean>;
   onShowQr: () => void;
   onEndSession: () => void;
+  /** Split mode only: changes the saved order right away (a split share can only name saved lines). Resolves true once applied and the orders reloaded. */
+  editItems?: { add: (dishId: string) => Promise<boolean>; remove: (orderId: string, itemId: string) => Promise<boolean> };
   /** The facing screen. Called with the picture while the customer should be scanning, otherwise null. */
   onCustomerQr?: (next: CustomerPayQr | null) => void;
 }) {
@@ -533,12 +536,14 @@ export function PaymentSheet({
     ? []
     : orders
         .filter((o) => o.status !== 'CANCELLED')
-        .flatMap((o) => o.items.filter((i) => i.status !== 'CANCELLED'))
+        .flatMap((o) => o.items.filter((i) => i.status !== 'CANCELLED').map((i) => ({ ...i, orderId: o.id })))
         .map((item) => {
           const paid = Math.min(billedBy.get(item.id) ?? 0, item.quantity);
           const left = item.quantity - paid;
           return {
             id: item.id,
+            orderId: item.orderId,
+            dishId: item.dishId,
             name: [item.dishNameSnapshot, item.variantNameSnapshot ? ` · ${item.variantNameSnapshot}` : '', item.addOns.length ? ` + ${item.addOns.map((a) => a.nameSnapshot).join(', ')}` : '', comboSuffix(item.comboSnapshot)].join(''),
             unitPrice: item.unitPrice,
             quantity: item.quantity,
@@ -723,7 +728,7 @@ export function PaymentSheet({
                   </div>
                 )}
 
-                {hasItems && !inSplit && (
+                {hasItems && (!inSplit || editItems) && (
                   <div className="mb-2 flex items-center justify-between gap-3">
                     <h3 className="text-[13px] font-bold text-[oklch(0.463_0.031_74)]">Order</h3>
                     <button
@@ -778,7 +783,30 @@ export function PaymentSheet({
                               {row.paid > 0 && <span className="ml-1.5 font-semibold text-[oklch(0.42_0.1_150)]">· {row.paid} of {row.quantity} already paid</span>}
                             </span>
                           </span>
-                          {row.left > 1 && (
+                          {editing && editItems ? (
+                            <span className="flex shrink-0 items-center gap-1.5">
+                              <button
+                                type="button"
+                                // The server refuses to touch a line a share has already paid.
+                                disabled={busy || row.paid > 0}
+                                aria-label={`Remove one ${row.name}`}
+                                onClick={() => void editItems.remove(row.orderId, row.id)}
+                                className="size-8 rounded-full bg-[oklch(0.879_0.033_85)] text-[17px] leading-none font-bold text-[oklch(0.232_0.019_70)] active:translate-y-px disabled:opacity-40"
+                              >
+                                −
+                              </button>
+                              <span className="w-8 text-center text-[15px] font-bold text-[oklch(0.232_0.019_70)] tnum">{row.quantity}</span>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                aria-label={`Add one ${row.name}`}
+                                onClick={() => void editItems.add(row.dishId)}
+                                className="size-8 rounded-full bg-[oklch(0.879_0.033_85)] text-[17px] leading-none font-bold text-[oklch(0.232_0.019_70)] active:translate-y-px disabled:opacity-40"
+                              >
+                                +
+                              </button>
+                            </span>
+                          ) : row.left > 1 && (
                             <span className="flex shrink-0 items-center gap-1.5">
                               <button
                                 type="button"
@@ -887,7 +915,7 @@ export function PaymentSheet({
                   </div>
                 )}
 
-                {editing && !inSplit && (
+                {editing && (!inSplit || editItems) && (
                   <button
                     type="button"
                     disabled={busy || !latestOrder}
@@ -900,7 +928,7 @@ export function PaymentSheet({
 
                 {adding && (
                   <PickerModal title="Add items" onClose={() => setAdding(false)}>
-                    <DishList dishes={dishes} added={pendingAdds} disabled={busy} onAdd={queueAdd} onDone={() => setAdding(false)} />
+                    <DishList dishes={dishes} added={pendingAdds} disabled={busy} onAdd={inSplit && editItems ? (id) => void editItems.add(id) : queueAdd} onDone={() => setAdding(false)} />
                   </PickerModal>
                 )}
 
