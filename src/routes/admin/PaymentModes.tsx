@@ -24,7 +24,7 @@ import { imageForUpload, readQr } from '../../domain/readQr';
 import { formatMoney } from '../../domain/money';
 import type { Branch, Minor } from '../../domain/types';
 import { ADMIN_DANGER, ADMIN_GHOST, ADMIN_PRIMARY, ADMIN_TINY, Confirm, Field, MoneyInput, PageTitle, Panel, Select, TextInput, Toggle, useCommand } from '../../components/admin/kit';
-import { Bank, Cash, Qr, Wallet, X } from '../../components/icons';
+import { Bank, Cash, MethodKindIcon, Qr, Wallet, X } from '../../components/icons';
 import { cx } from '../../components/ui';
 import { useAuth } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
@@ -216,7 +216,7 @@ export function PaymentModes() {
                     <div className="flex items-start gap-3">
                       {canEdit && <DragHandle {...handleProps(!busy)} className="mt-1.5 [@media(hover:hover)]:-mr-3 [@media(hover:hover)]:group-hover:mr-0" />}
                       <span className={cx('grid size-9 shrink-0 place-items-center rounded-xl ring-1 ring-inset', badgeTone)}>
-                        {m.kind === 'CASH' || m.kind === 'MANUAL' ? <Cash size={17} /> : <Qr size={17} />}
+                        <MethodKindIcon kind={m.kind} size={17} />
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-baseline gap-1.5">
@@ -325,7 +325,7 @@ export function PaymentModes() {
                       >
                         <div className="flex items-start gap-3">
                           <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface text-ink-4 ring-1 ring-hairline ring-inset">
-                            {m.kind === 'CASH' || m.kind === 'MANUAL' ? <Cash size={17} /> : <Qr size={17} />}
+                            <MethodKindIcon kind={m.kind} size={17} />
                           </span>
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-[14px] font-semibold text-ink-2 line-through decoration-ink-4/60">{m.name}</p>

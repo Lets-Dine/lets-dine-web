@@ -15,7 +15,7 @@ import { formatMoney, percentOf, symbolFor } from '../../domain/money';
 import { can } from '../../domain/permissions';
 import { useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
-import { Cash, Check, ChevronLeft, Contact, Qr, Receipt, Search, X } from '../icons';
+import { Cash, Check, ChevronLeft, Contact, MethodKindIcon, Qr, Receipt, Search, X } from '../icons';
 import { DISPLAY, cx } from '../ui';
 import { QrImage } from './QrCard';
 import { useDiscardBack } from './useDiscardBack';
@@ -1188,7 +1188,7 @@ export function PaymentSheet({
                           )}
                         >
                           <span className={cx('shrink-0', pendingMethod?.id === m.id ? 'text-[oklch(0.943_0.024_85)]' : iconTone)}>
-                            {m.kind === 'CASH' || m.kind === 'MANUAL' ? <Cash size={15} /> : <Qr size={15} />}
+                            <MethodKindIcon kind={m.kind} size={15} />
                           </span>
                           <span>{isProcessing ? 'Processing…' : m.name}</span>
                           {pendingMethod?.id === m.id && <Check size={14} />}

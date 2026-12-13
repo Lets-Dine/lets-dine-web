@@ -264,6 +264,27 @@ export const Cash = ({ size = 16, className }: IconProps) => (
   </svg>
 );
 
+/** A small stack of notes: cash as a way to pay, the same glyph the mobile app uses. */
+export const Notes = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M6 9V6.5A2 2 0 0 1 8 4.5h12a2 2 0 0 1 2 2V13a2 2 0 0 1-2 2h-2" />
+    <rect x="2" y="9" width="16" height="10.5" rx="2" />
+    <circle cx="10" cy="14.25" r="2.3" />
+  </svg>
+);
+
+/** A payment card: what a card machine takes. */
+export const Card = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <rect x="2" y="5" width="20" height="14" rx="2.5" />
+    <path d="M2 10h20M6 15h4" />
+  </svg>
+);
+
+/** How a payment method takes money, as one glyph: notes for cash, a card for a card machine, a QR for either QR. */
+export const MethodKindIcon = ({ kind, size = 16, className }: IconProps & { kind: 'CASH' | 'MANUAL' | 'STATIC_QR' | 'DYNAMIC_QR' }) =>
+  kind === 'CASH' ? <Notes size={size} className={className} /> : kind === 'MANUAL' ? <Card size={size} className={className} /> : <Qr size={size} className={className} />;
+
 export const Bank = ({ size = 16, className }: IconProps) => (
   <svg {...base(size)} className={className}>
     <path d="M3 10h18L12 4 3 10z" />
