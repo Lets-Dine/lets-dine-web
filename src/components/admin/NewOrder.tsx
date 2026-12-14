@@ -4,7 +4,7 @@ import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { fetchCustomerProfile, listCustomers } from '../../api/customers';
 import type { StaffOrderInput } from '../../api/live-admin';
-import { STAFF_ORDERS_ENABLED, createStaffOrder, fetchOrdersBySession, listFloors, listTables } from '../../api/staff';
+import { STAFF_ORDERS_ENABLED, createStaffOrder, fetchOrdersBySession, listTables } from '../../api/staff';
 import { randomId } from '../../api/store';
 import { formatMoney } from '../../domain/money';
 import type { CustomerListItem, DiningTable, Order } from '../../domain/types';
@@ -22,6 +22,7 @@ import { DishOptionsDialog } from './DishOptionsDialog';
 import { DishMenu, LineNote, useTicketDraft } from './DishTilePicker';
 import { useCommand } from './kit';
 import { useCountUp } from './profile';
+import { useFloors } from '../../state/queries';
 
 type Kind = 'TABLE' | 'FLOOR' | 'DELIVERY' | 'PICKUP';
 /** The questions the docket asks, in the order it asks them. Dishes is where it comes to rest. */
@@ -128,7 +129,7 @@ export function NewOrderComposer({ onClose }: { onClose: () => void }) {
   const idempotency = useRef({ payload: '', key: '' });
 
   const tables = useAsync(() => listTables(staff), [staff]);
-  const floors = useAsync(() => listFloors(staff), [staff]);
+  const floors = useFloors();
   const setupLoading = (!tables.data && !tables.error) || (!floors.data && !floors.error);
   const activeTables = useMemo(() => (tables.data ?? []).filter((t) => t.isActive).sort((a, b) => a.sortOrder - b.sortOrder), [tables.data]);
   const activeFloors = useMemo(() => (floors.data ?? []).filter((f) => f.isActive).sort((a, b) => a.sortOrder - b.sortOrder), [floors.data]);

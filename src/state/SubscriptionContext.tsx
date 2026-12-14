@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react';
 import { SUBSCRIPTION_ENABLED, fetchSubscription, fetchUsage, isSuspension } from '../api/staff';
 import { deriveNotice, isLockedOut } from '../domain/subscription';
-import { onReturnAfter, RETURN_REFETCH_AFTER_MS } from '../platform/visibility';
+import { SUBSCRIPTION_SUSPENDED_EVENT } from '../api/http';
 import type { Notice, Subscription, Usage } from '../domain/subscription';
 import { useAuth } from './AuthContext';
 
@@ -17,8 +17,6 @@ import { useAuth } from './AuthContext';
  * refusal rather than from data.
  */
 
-/** A plan changes by the day, not the minute — and a lock should not take a whole shift to be noticed. */
-const REFRESH_MS = 5 * 60 * 1000;
 
 const DISMISSED_KEY = 'FeastoX.notice.dismissed.v1';
 
@@ -100,15 +98,14 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void reload();
-    if (!canView) return;
+  }, [reload]);
 
-    const timer = setInterval(() => void reload(), REFRESH_MS);
-    const leaveReturn = onReturnAfter(RETURN_REFETCH_AFTER_MS, () => void reload());
-    return () => {
-      clearInterval(timer);
-      leaveReturn();
-    };
-  }, [reload, canView]);
+  // No polling: a suspended restaurant has every request refused, so the first refusal locks the dashboard on the spot.
+  useEffect(() => {
+    const lock = () => setRefused(true);
+    window.addEventListener(SUBSCRIPTION_SUSPENDED_EVENT, lock);
+    return () => window.removeEventListener(SUBSCRIPTION_SUSPENDED_EVENT, lock);
+  }, []);
 
   const markLocked = useCallback(() => setRefused(true), []);
 

@@ -7,8 +7,8 @@ import { randomId } from '../../api/store';
 import { lastSettledPayment } from '../../api/staff';
 import { setBuyer } from '../../api/buyer';
 import { fetchCustomerLoyalty, listCustomers } from '../../api/customers';
-import { flowOf, listMoneyAccounts, listPaymentMethods } from '../../api/moneyAccounts';
-import type { MoneyAccount, PaymentMethodConfig } from '../../api/moneyAccounts';
+import { flowOf } from '../../api/moneyAccounts';
+import type {  PaymentMethodConfig } from '../../api/moneyAccounts';
 import { STATUS_LABEL } from '../../domain/orderStatus';
 import type { BilledItem, BillLine, Dish, Order, OrderStatus, PaymentMethod, SplitLine } from '../../domain/types';
 import { formatMoney, percentOf, symbolFor } from '../../domain/money';
@@ -21,6 +21,7 @@ import { QrImage } from './QrCard';
 import { useDiscardBack } from './useDiscardBack';
 import { printReceipt } from './receipt';
 import type { ReceiptLine, ReceiptTotals } from './receipt';
+import { useActiveMoneyAccounts, useEnabledPaymentMethods } from '../../state/queries';
 
 /**
  * The bill for one table's visit — read, add, remove, take payment — shared
@@ -242,8 +243,9 @@ export function PaymentSheet({
   const [buyerName, setBuyerName] = useState('');
   const [buyerPan, setBuyerPan] = useState('');
   // The methods the till offers: enabled and not archived, in the order they were set up.
-  const methods = useAsync(() => listPaymentMethods().then((all) => all.filter((m) => m.enabled && !m.archivedAt)), []);
-  const accounts = useAsync(() => listMoneyAccounts().then((all) => all.filter((a) => !a.archivedAt)).catch(() => [] as MoneyAccount[]), []);
+  // Screens keep this sheet mounted while closed (no table), so only read once it opens; the cache serves every later open.
+  const methods = useEnabledPaymentMethods(Boolean(table));
+  const accounts = useActiveMoneyAccounts(Boolean(table));
   const [pendingMethod, setPendingMethod] = useState<PaymentMethodConfig | null>(null);
   const [overrideAccountId, setOverrideAccountId] = useState<string | null>(null);
   const qrImageFor = (m: PaymentMethodConfig | null | undefined) => m?.qrImageUrl ?? null;

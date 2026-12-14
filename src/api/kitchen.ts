@@ -111,9 +111,9 @@ export function listUnacknowledged(): Promise<KitchenTicket[]> {
  * Rides the pass's own room (`subscribe:queue`, joined by the dashboard), so it needs no join of
  * its own — only the listeners. Any ticket event, or a (re)join of that room, means "read the list again".
  */
-export function subscribeToTicketChanges(onChange: () => void): () => void {
+export function subscribeToTicketChanges(onChange: () => void, onResync: () => void = onChange): () => void {
   const socket = getSocket();
-  const handleOk = (ack: { scope?: string }) => ack?.scope === 'queue' && onChange();
+  const handleOk = (ack: { scope?: string }) => ack?.scope === 'queue' && onResync();
   socket.on('kitchen.ticket.created', onChange);
   socket.on('kitchen.ticket.updated', onChange);
   socket.on('subscribe:ok', handleOk);

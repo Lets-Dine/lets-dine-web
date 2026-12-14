@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BRANCHES_ENABLED, ROLES_ENABLED, createStaffMember, listBranches, listCustomRoles, listStaff } from '../../api/staff';
+import { BRANCHES_ENABLED, ROLES_ENABLED, createStaffMember } from '../../api/staff';
 import { IS_LIVE_API } from '../../api/http';
 import { ROLE_LABEL, ROLE_SCOPE } from '../../domain/permissions';
 import { phoneError } from '../../domain/phone';
 import type { BranchRef, StaffRole } from '../../domain/types';
 import { useAuth, useStaff } from '../../state/AuthContext';
-import { useAsync } from '../../state/useAsync';
 import { ADMIN_GHOST, Empty, Field, Loading, PageTitle, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { Avatar, AvatarPicker } from '../../components/admin/Avatar';
 import { PhoneInput } from '../../components/admin/PhoneInput';
@@ -15,6 +14,7 @@ import { FOOT_PRIMARY, SHEET_FOOT, Sheet } from '../../components/admin/Sheet';
 import { SheetHeader } from '../../components/admin/delivery';
 import { Plus } from '../../components/icons';
 import { DISPLAY, cx } from '../../components/ui';
+import { useBranches, useCustomRoles, useStaffRoster } from '../../state/queries';
 
 const ROLE_OPTIONS: { value: StaffRole; label: string }[] = [
   { value: 'STAFF', label: ROLE_LABEL.STAFF },
@@ -35,15 +35,15 @@ export function Staff() {
   const staff = useStaff();
   const { allows } = useAuth();
   const canEdit = allows('settings:edit');
-  const roster = useAsync(() => listStaff(staff), [staff]);
+  const roster = useStaffRoster();
 
   const [adding, setAdding] = useState(false);
   // The roles page is only worth a visit where roles exist to be managed or read.
-  const roles = useAsync(() => (ROLES_ENABLED ? listCustomRoles() : Promise.resolve([])), [staff]);
+  const roles = useCustomRoles();
   const showRoles = ROLES_ENABLED && (canEdit || (roles.data?.length ?? 0) > 0);
 
   // Offered only where there is a real choice: the live backend, and more than one branch to choose from.
-  const branches = useAsync(() => (BRANCHES_ENABLED ? listBranches() : Promise.resolve([])), [staff]);
+  const branches = useBranches();
   const branchList = branches.data ?? [];
   const pickBranches = BRANCHES_ENABLED && branchList.length > 1;
   const branchName = (id: string) => branchList.find((branch) => branch.id === id)?.name ?? 'Another branch';

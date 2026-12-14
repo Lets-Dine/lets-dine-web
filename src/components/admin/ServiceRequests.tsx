@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { clearServiceRequest, listServiceRequests, subscribeToServiceRequests } from '../../api/staff';
 import type { ServiceKind, ServiceRequest } from '../../domain/types';
 import { playNewOrderSound } from '../../platform/sound';
-import { onReturnAfter, RETURN_REFETCH_AFTER_MS } from '../../platform/visibility';
+import { resyncAfterFirst } from '../../api/socket';
 import { useToast } from '../../state/ToastContext';
 import { Bell, Receipt } from '../icons';
 import { relativeTime } from '../time';
@@ -16,17 +16,18 @@ export function ServiceRequests() {
   const toast = useToast();
   const [requests, setRequests] = useState<ServiceRequest[]>([]);
 
+  const readAt = useRef(0);
   const reload = useCallback(() => {
+    readAt.current = Date.now();
     listServiceRequests()
       .then(setRequests)
       .catch(() => {
-        /* the next event or refocus re-reads it */
+        /* the next event or reconnect re-reads it */
       });
   }, []);
 
   useEffect(() => {
     reload();
-    const leaveReturn = onReturnAfter(RETURN_REFETCH_AFTER_MS, reload);
     const leave = subscribeToServiceRequests((next) => {
       setRequests((prev) => {
         const old = prev.find((r) => r.sessionId === next.sessionId);
@@ -37,9 +38,8 @@ export function ServiceRequests() {
         const rest = prev.filter((r) => r.sessionId !== next.sessionId);
         return next.waiterCalledAt || next.billRequestedAt ? [...rest, next] : rest;
       });
-    }, reload);
+    }, resyncAfterFirst(() => readAt.current, reload));
     return () => {
-      leaveReturn();
       leave();
     };
   }, [reload]);

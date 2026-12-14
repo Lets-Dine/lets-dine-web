@@ -1,14 +1,14 @@
 import { phoneError } from '../../domain/phone';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { addSupplier, fetchSuppliers } from '../../api/suppliers';
+import { addSupplier } from '../../api/suppliers';
 import type { SupplierListItem } from '../../api/suppliers';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Field, Loading, PageTitle, Panel, TextInput, useCommand } from '../../components/admin/kit';
 import { ChevronRight, Plus } from '../../components/icons';
 import { formatMoney } from '../../domain/money';
-import { useAsync } from '../../state/useAsync';
 import { useAuth } from '../../state/AuthContext';
 import { useDashboard } from './AdminLayout';
+import { useSuppliers } from '../../state/queries';
 
 const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -17,7 +17,7 @@ export function Suppliers() {
   const { allows } = useAuth();
   const { menu } = useDashboard();
   const { busy, run } = useCommand();
-  const list = useAsync(fetchSuppliers, []);
+  const list = useSuppliers();
   const canManage = allows('inventory:manage');
   const currency = menu.restaurant.currency;
   const [adding, setAdding] = useState(false);

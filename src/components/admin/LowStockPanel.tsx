@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
-import { INVENTORY_ENABLED, fetchIngredients, formatQty, isLow } from '../../api/inventory';
+import { INVENTORY_ENABLED, formatQty, isLow } from '../../api/inventory';
 import { useAuth } from '../../state/AuthContext';
-import { useAsync } from '../../state/useAsync';
 import { Panel, Row } from './kit';
+import { useIngredients } from '../../state/queries';
 
 /** Dashboard card: ingredients at or below their warning line. Renders nothing when stock is fine or unreadable. */
 /** `plain` drops the box for the redesigned dashboard: a hairline, a heading, and rows. */
@@ -12,7 +12,7 @@ export function LowStockPanel({ plain = false }: { plain?: boolean }) {
 }
 
 function LowStock({ plain }: { plain: boolean }) {
-  const list = useAsync(fetchIngredients, []);
+  const list = useIngredients();
   const low = (list.data ?? []).filter(isLow);
   if (low.length === 0) return null;
 

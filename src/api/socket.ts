@@ -92,3 +92,19 @@ export function joinRoom(event: string, payload: unknown, onResync: () => void):
     client.off('subscribe:error', handleError);
   };
 }
+
+/** How soon after a list read began a room's first ack counts as already covered by it. */
+const FIRST_ACK_COVERED_MS = 5_000;
+
+/**
+ * Wraps a room's resync so its *first* ack is skipped when the caller's own load read started moments ago — nothing
+ * can have been missed yet, so re-reading would only duplicate it. Every later (re)join resyncs as before.
+ */
+export function resyncAfterFirst(lastReadAt: () => number, resync: () => void): () => void {
+  let first = true;
+  return () => {
+    const covered = first && Date.now() - lastReadAt() < FIRST_ACK_COVERED_MS;
+    first = false;
+    if (!covered) resync();
+  };
+}

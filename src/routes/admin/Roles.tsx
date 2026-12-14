@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router-dom';
-import { ROLES_ENABLED, createCustomRole, deleteCustomRole, listCustomRoles, listStaff, updateCustomRole } from '../../api/staff';
+import { ROLES_ENABLED, createCustomRole, deleteCustomRole, updateCustomRole } from '../../api/staff';
 import { ROLE_LABEL, roleGrants } from '../../domain/permissions';
 import type { Permission } from '../../domain/permissions';
 import type { CustomRole, StaffMember, StaffRole } from '../../domain/types';
-import { useAuth, useStaff } from '../../state/AuthContext';
-import { useAsync } from '../../state/useAsync';
+import { useAuth } from '../../state/AuthContext';
 import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { ADMIN_DANGER, ADMIN_GHOST, Field, Loading, Select, useCommand } from '../../components/admin/kit';
 import { PermissionChecklist } from '../../components/admin/PermissionChecklist';
 import { SaveBar } from '../../components/admin/SaveBar';
 import { ChevronLeft, Plus } from '../../components/icons';
 import { DISPLAY, cx } from '../../components/ui';
+import { useCustomRoles, useStaffRoster } from '../../state/queries';
 
 const STARTS: { value: '' | StaffRole; label: string }[] = [
   { value: '', label: 'Nothing ticked' },
@@ -28,11 +28,10 @@ const peopleLabel = (n: number) => (n === 0 ? 'Nobody yet' : n === 1 ? '1 person
  */
 export function Roles() {
   const { roleId } = useParams();
-  const staff = useStaff();
   const { allows } = useAuth();
   const canEdit = allows('settings:edit');
-  const roles = useAsync(() => listCustomRoles(), [staff]);
-  const roster = useAsync(() => listStaff(staff), [staff]);
+  const roles = useCustomRoles();
+  const roster = useStaffRoster();
 
   if (!ROLES_ENABLED) return <Navigate to="/admin/staff" replace />;
   if (!roles.data) {

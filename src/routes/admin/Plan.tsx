@@ -1,17 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { confirmEsewa, fetchPlans } from '../../api/staff';
+import { confirmEsewa } from '../../api/staff';
 import { formatMoney } from '../../domain/money';
 import { formatDay, intervalLabel, keyDate, meterFraction, meterLabel, meterNote, nextStep, planPrice } from '../../domain/subscription';
 import type { MeterKind, NextStep, StepAction, Subscription, Usage, UsageMeter } from '../../domain/subscription';
 import { useAuth } from '../../state/AuthContext';
 import { useSubscription } from '../../state/SubscriptionContext';
-import { useAsync } from '../../state/useAsync';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, Loading, PANEL, PageTitle, Panel, useCommand } from '../../components/admin/kit';
 import { PlanCompareModal } from '../../components/admin/PlanCompareModal';
 import { SubscriptionStatusPill } from '../../components/admin/SubscriptionBits';
 import { Check, Lock } from '../../components/icons';
 import { DISPLAY, cx } from '../../components/ui';
+import { usePlans } from '../../state/queries';
 
 /**
  * The restaurant's plan: what it is on, how much of it is used, and — for an
@@ -30,7 +30,7 @@ export function Plan() {
   const subscription = sub.subscription;
   // Read once per visit: "days left" and "overdue" do not need to tick while someone reads a page.
   const [now] = useState(() => new Date());
-  const plans = useAsync(() => fetchPlans(), []);
+  const plans = usePlans();
   const [comparing, setComparing] = useState(false);
 
   // eSewa sends the payer back here with the result in `?data=`. The API checks it with eSewa; the page only reloads.

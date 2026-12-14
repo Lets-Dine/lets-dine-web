@@ -7,7 +7,6 @@ import {
   fetchConsumption,
   fetchExpiring,
   fetchIngredientSummary,
-  fetchIngredients,
   fetchMargins,
   fetchPurchases,
   fetchWaste,
@@ -21,7 +20,7 @@ import {
   wasteLabel,
 } from '../../api/inventory';
 import type { ConsumptionSource, Ingredient, IngredientSummary } from '../../api/inventory';
-import { fetchSuppliers, priceLabel } from '../../api/suppliers';
+import {  priceLabel } from '../../api/suppliers';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, Loading, Segmented, useCommand } from '../../components/admin/kit';
 import { PurchaseSheet } from '../../components/admin/PurchaseSheet';
 import { Num } from '../../components/admin/profile';
@@ -33,6 +32,7 @@ import { useAuth } from '../../state/AuthContext';
 import { useDashboard } from './AdminLayout';
 import { IngredientSheet, Qty, STATE_COPY, TOOLS, UNIT_NAMES, dayOnly, describeMovement, pricePer, rise, usageTime } from './Inventory';
 import type { Tool } from './Inventory';
+import { useIngredients, useSuppliers } from '../../state/queries';
 
 const HISTORY_PAGE = 10;
 const SOURCES: { value: ConsumptionSource | 'all'; label: string }[] = [
@@ -63,7 +63,7 @@ function Section({ title, aside, delay = 0, label, children }: { title: string; 
 /** One ingredient's own page: where it stands, who sells it cheapest, what is on the shelf, where it goes, and what it costs to lose. */
 export function IngredientDetail() {
   const { ingredientId = '' } = useParams();
-  const list = useAsync(fetchIngredients, []);
+  const list = useIngredients();
   const ing = list.data?.find((i) => i.id === ingredientId);
 
   if (list.error && !list.loading)
@@ -102,7 +102,7 @@ function Page({ ing, reload }: { ing: Ingredient; reload: () => void }) {
   const { busy, run } = useCommand();
   const canManage = allows('inventory:manage');
   const currency = menu.restaurant.currency;
-  const suppliers = useAsync(() => fetchSuppliers().catch(() => []), []);
+  const suppliers = useSuppliers();
   const otherBranches = (staff?.branches ?? []).filter((b) => b.id !== staff?.branchId);
   const state = stockState(ing);
   const copy = STATE_COPY[state];

@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { IS_LIVE_API } from '../../api/http';
 import { dismissTicketWarning, listUnacknowledged, subscribeToTicketChanges, subscribeToTicketReady } from '../../api/kitchen';
 import type { KitchenTicket } from '../../api/kitchen';
 import { playNewOrderSound } from '../../platform/sound';
-import { onReturnAfter, RETURN_REFETCH_AFTER_MS } from '../../platform/visibility';
+import { resyncAfterFirst } from '../../api/socket';
 import { useToast } from '../../state/ToastContext';
 import { Alert } from '../icons';
 import { ADMIN_GHOST } from './kit';
@@ -31,24 +31,29 @@ export function KitchenWatch() {
   const [tickets, setTickets] = useState<KitchenTicket[]>([]);
   const [now, setNow] = useState(() => Date.now());
 
+  const readAt = useRef(0);
   const reload = useCallback(() => {
+    readAt.current = Date.now();
     listUnacknowledged()
       .then(setTickets)
       .catch(() => {
-        /* the next ticket event or refocus reads it again */
+        /* the next ticket event or reconnect reads it again */
       });
   }, []);
 
   useEffect(() => {
     if (!IS_LIVE_API) return;
     reload();
-    const leaveReturn = onReturnAfter(RETURN_REFETCH_AFTER_MS, reload);
     // One order fans out into several ticket events (one per station, then each status change): read the list once per burst.
     let debounce: ReturnType<typeof setTimeout> | undefined;
-    const leave = subscribeToTicketChanges(() => {
-      clearTimeout(debounce);
-      debounce = setTimeout(reload, 350);
-    });
+    // A reconnect re-reads what it missed; the first join lands right behind the read above, which already covers it.
+    const leave = subscribeToTicketChanges(
+      () => {
+        clearTimeout(debounce);
+        debounce = setTimeout(reload, 350);
+      },
+      resyncAfterFirst(() => readAt.current, reload),
+    );
     // The kitchen finished something — a waiter on any admin page hears it and knows where to go.
     const leaveReady = subscribeToTicketReady((ticket) => {
       toast(`${ticket.order ? where(ticket) : `#${ticket.number}`} — ${STATION_LABEL[ticket.station]} order ready to serve`);
@@ -56,7 +61,6 @@ export function KitchenWatch() {
     });
     const tick = setInterval(() => setNow(Date.now()), 10_000);
     return () => {
-      leaveReturn();
       clearTimeout(debounce);
       leave();
       leaveReady();

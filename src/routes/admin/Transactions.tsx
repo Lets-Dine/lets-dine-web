@@ -6,9 +6,8 @@ import { fetchTransactionSummary, fetchTransactions } from '../../api/finance';
 import type { Transaction, TransactionType } from '../../api/finance';
 import { recordSettlement } from '../../api/delivery';
 import { getPayment } from '../../api/staff';
-import { fetchSuppliers, paySupplier } from '../../api/suppliers';
-import { listMoneyAccounts, MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
-import type { MoneyAccount } from '../../api/moneyAccounts';
+import {  paySupplier } from '../../api/suppliers';
+import {  MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, Field, Loading, MoneyInput, PageTitle, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { METHOD_LABEL, SettleForm, StatusChip } from '../../components/admin/SaleSettle';
 import { cx } from '../../components/ui';
@@ -19,6 +18,7 @@ import { useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
 import { useDashboard } from './AdminLayout';
 import { DateRangePicker } from '../../components/admin/DateRangePicker';
+import { useMoneyAccounts, useSuppliers } from '../../state/queries';
 
 const PAGE = 25;
 type TypeFilter = 'all' | TransactionType;
@@ -79,7 +79,7 @@ export function Transactions() {
 
   const summary = useAsync(() => fetchTransactionSummary(), [version]);
   const customers = useAsync(() => listCustomers({ limit: 100 }), []);
-  const suppliers = useAsync(() => fetchSuppliers(), []);
+  const suppliers = useSuppliers();
   const partyOptions = [
     { value: 'all', label: 'Everyone' },
     ...(customers.data?.rows ?? []).map((c) => ({ value: `c:${c.id}`, label: `${c.name} (customer)` })),
@@ -260,7 +260,7 @@ function PayBill({ tx, money, currency, onDone }: { tx: Transaction; money: (v: 
   const { run, busy } = useCommand();
   const [amount, setAmount] = useState<number>(tx.outstandingAmount);
   const [method, setMethod] = useState<PaymentMethod>('CARD');
-  const accounts = useAsync(() => listMoneyAccounts().catch(() => [] as MoneyAccount[]), []);
+  const accounts = useMoneyAccounts();
   const liveAccounts = (accounts.data ?? []).filter((a) => !a.archivedAt);
   const [accountId, setAccountId] = useState('');
   const pickedAccount = liveAccounts.find((a) => a.id === accountId) ?? liveAccounts[0] ?? null;

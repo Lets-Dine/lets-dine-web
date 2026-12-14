@@ -41,8 +41,8 @@ export function PassCardV2({
   /** `null` means "nobody has decided" — an overdue ticket then opens on its own. */
   const [opened, setOpened] = useState<boolean | null>(null);
   const open = opened ?? focus !== null;
-  const paidQty = useBilledQuantities(order, open || order.status === 'UNPAID');
-  const { move, pay, cancel, sheets, courierRun, live } = useOrderMoves(order, { onApply, onResync, onTakePayment, paid: paidQty }, { moveClass: cx(ADMIN_TINY, 'h-10 flex-1 text-[13.5px]') });
+  const paidQty = useBilledQuantities(order, open);
+  const { move, pay, cancel, sheets, courierRun, live } = useOrderMoves(order, { onApply, onResync, onTakePayment, paid: open ? paidQty : undefined }, { moveClass: cx(ADMIN_TINY, 'h-10 flex-1 text-[13.5px]') });
 
   const openPage = useOpenOrderPage(order);
   const isDelivery = order.orderType === 'DELIVERY';

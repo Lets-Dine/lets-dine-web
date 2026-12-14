@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { flowOf, listPaymentMethods } from '../../api/moneyAccounts';
+import { flowOf } from '../../api/moneyAccounts';
 import type { PaymentMethodConfig } from '../../api/moneyAccounts';
 import { randomId } from '../../api/store';
 import { collectPayment, refundPayment } from '../../api/finance';
@@ -7,9 +7,9 @@ import { formatMoney } from '../../domain/money';
 import { can } from '../../domain/permissions';
 import type { Payment, PaymentMethod, PaymentStatus } from '../../domain/types';
 import { useStaff } from '../../state/AuthContext';
-import { useAsync } from '../../state/useAsync';
 import { CHIP, CHIP_OFF, CHIP_ON, cx } from '../ui';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Field, MoneyInput, Segmented, TextInput, useCommand } from './kit';
+import { useEnabledPaymentMethods } from '../../state/queries';
 
 export const STATUS_LABEL: Record<PaymentStatus, string> = { UNPAID: 'Unpaid', PARTIALLY_PAID: 'Part paid', PAID: 'Paid' };
 export const METHOD_LABEL: Record<PaymentMethod, string> = { CASH: 'Cash', CARD: 'Card', QR: 'QR' };
@@ -21,7 +21,7 @@ const legacyOf = (m: PaymentMethodConfig): PaymentMethod => {
 };
 
 function useEnabledMethods() {
-  return useAsync(() => listPaymentMethods().then((all) => all.filter((m) => m.enabled && !m.archivedAt)), []);
+  return useEnabledPaymentMethods();
 }
 
 /** What the customer still owes on a sale. */

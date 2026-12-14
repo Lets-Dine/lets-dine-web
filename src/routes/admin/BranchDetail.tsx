@@ -6,7 +6,7 @@ import { AutoConsumeChoice, AutoConsumeLockedNote } from '../../components/admin
 import { feeSummary } from '../../domain/branchFees';
 import { planAllowsAutoStock } from '../../domain/subscription';
 import { useSubscription } from '../../state/SubscriptionContext';
-import { copyBranchMenu, fetchBranch, listBranches, setBranchHours, updateBranch } from '../../api/staff';
+import { copyBranchMenu, fetchBranch, setBranchHours, updateBranch } from '../../api/staff';
 import type { Branch, BranchHours, KitchenStation } from '../../domain/types';
 import { useAuth, useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
@@ -30,6 +30,7 @@ import { reduced } from '../../components/admin/profile';
 import { FOOT_PRIMARY, SHEET_FOOT, Sheet } from '../../components/admin/Sheet';
 import { SheetHeader } from '../../components/admin/delivery';
 import { DISPLAY, cx } from '../../components/ui';
+import { useBranches } from '../../state/queries';
 
 /** One branch: its details and fee overrides, its weekly hours, and a way into its own menu. */
 export function BranchDetail() {
@@ -590,7 +591,7 @@ function MenuPanel({ branch, canEdit }: { branch: Branch; canEdit: boolean }) {
   const { staff, switchBranch } = useAuth();
   const navigate = useNavigate();
   const { pending, busy, run } = useCommand();
-  const others = useAsync(() => listBranches(), [staff]);
+  const others = useBranches();
   const [copyFrom, setCopyFrom] = useState('');
 
   const sources = (others.data ?? []).filter((candidate) => candidate.id !== branch.id);

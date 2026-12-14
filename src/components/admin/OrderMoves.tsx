@@ -154,7 +154,9 @@ export function useOrderMoves(
         className={cx(moveClass, 'justify-center gap-1.5', solid ? SOLID : 'bg-mint/14 text-mint-ink ring-1 ring-mint/35 ring-inset hover:bg-mint/22')}
         onClick={() => onTakePayment(order)}
       >
-        <RupeeCoin size={16} /> {order.tableId ? 'Pay this order' : 'Take payment'} · {formatMoney(paid ? unpaidTotal(order, paid) : order.total, order.currency)}
+        <RupeeCoin size={16} /> {order.tableId ? 'Pay this order' : 'Take payment'}
+        {/* A closed pass card hasn't read what split shares already paid, so a table order's remainder shows once it opens (and in the sheet). */}
+        {order.tableId && !paid ? null : <> · {formatMoney(paid ? unpaidTotal(order, paid) : order.total, order.currency)}</>}
       </button>
     ) : null;
 

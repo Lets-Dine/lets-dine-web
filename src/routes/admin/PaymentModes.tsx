@@ -10,15 +10,12 @@ import {
   createPaymentMethod,
   deleteMoneyAccount,
   deletePaymentMethod,
-  listMoneyAccounts,
-  listPaymentMethods,
   updateMoneyAccount,
   updatePaymentMethod,
 } from '../../api/moneyAccounts';
 import type { MoneyAccount, MoneyAccountType, PaymentMethodConfig, PaymentMethodKind } from '../../api/moneyAccounts';
 import { fetchCashBook } from '../../api/finance';
 import type { CashBook } from '../../api/finance';
-import { listBranches } from '../../api/live-admin';
 import { uploadToCloudinary } from '../../api/cloudinary';
 import { imageForUpload, readQr } from '../../domain/readQr';
 import { formatMoney } from '../../domain/money';
@@ -31,6 +28,7 @@ import { useAsync } from '../../state/useAsync';
 import { DragHandle } from '../../components/admin/DragHandle';
 import { useDragReorder } from '../../components/admin/useDragReorder';
 import { useDashboard } from './AdminLayout';
+import { useBranches, useMoneyAccounts, usePaymentMethods } from '../../state/queries';
 
 /**
  * How this restaurant takes money. Money is kept in accounts (a cash drawer, a bank, a wallet, each optionally for one
@@ -41,10 +39,9 @@ import { useDashboard } from './AdminLayout';
 export function PaymentModes() {
   const { allows } = useAuth();
   const canEdit = allows('settings:edit') && MONEY_ACCOUNTS_ENABLED;
-  const canView = allows('settings:view');
-  const accounts = useAsync(() => (canView ? listMoneyAccounts() : Promise.resolve([] as MoneyAccount[])), [canView]);
-  const methods = useAsync(() => listPaymentMethods(), []);
-  const branches = useAsync(() => (MONEY_ACCOUNTS_ENABLED && canView ? listBranches() : Promise.resolve([] as Branch[])), [canView]);
+  const accounts = useMoneyAccounts();
+  const methods = usePaymentMethods();
+  const branches = useBranches();
   // Each account's balance right now, for the branch signed in to. A day's window is all the book needs: its closing is the balance at `to`.
   const canSeeBalances = allows('ledger:view') && MONEY_ACCOUNTS_ENABLED;
   const book = useAsync(

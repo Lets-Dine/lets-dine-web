@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { IS_LIVE_API } from '../../api/http';
 import { assignDelivery, completeDelivery, fetchDispatchBook, recordSettlement } from '../../api/delivery';
 import type { DispatchDraft, PartnerDraft, RiderDraft, SettleOrderInput } from '../../api/delivery';
-import { flowOf, listMoneyAccounts, listPaymentMethods } from '../../api/moneyAccounts';
+import { flowOf } from '../../api/moneyAccounts';
 import { formatMoney } from '../../domain/money';
 import {
   RIDER_KIND_LABEL,
@@ -23,6 +23,7 @@ import { Bike, Check, Handshake, X } from '../icons';
 import { ADMIN_GHOST, Field, MoneyInput, PercentInput, Segmented, Select, TextInput, Toggle, useCommand } from './kit';
 import { MapLink } from './MapLink';
 import { FOOT_PRIMARY, SHEET_FOOT, Sheet } from './Sheet';
+import { useEnabledPaymentMethods, useMoneyAccounts, usePaymentMethods } from '../../state/queries';
 
 /* ── Identity ──────────────────────────────────────────────────────── */
 
@@ -294,7 +295,7 @@ export function RiderFields({ draft, onChange, currency, partners }: { draft: Ri
 
 /** Which account a payout leaves: the cash drawers for cash, the banks and wallets otherwise. One to pick from needs no picker. */
 function AccountPick({ method, value, onChange, label = 'From account' }: { method: 'CASH' | 'BANK'; value: string; onChange: (id: string) => void; label?: string }) {
-  const accounts = useAsync(() => listMoneyAccounts(), []);
+  const accounts = useMoneyAccounts();
   const fits = (accounts.data ?? []).filter((a) => !a.archivedAt && (method === 'CASH') === (a.type === 'CASH'));
   if (fits.length < 2) return null;
   const selected = fits.find((a) => a.id === value) ?? fits.find((a) => a.isDefault) ?? fits[0];
@@ -582,7 +583,7 @@ export function HandoverSheet({
   const [cash, setCash] = useState<Minor>(assignment.cashToCollect);
   const [methodId, setMethodId] = useState('');
   const [accountId, setAccountId] = useState('');
-  const methods = useAsync(() => listPaymentMethods().then((all) => all.filter((m) => m.enabled && !m.archivedAt)), []);
+  const methods = useEnabledPaymentMethods();
   // Only a run that was to take payment at the door has one to record; one paid up front has nothing to pick.
   const list = assignment.cashToCollect > 0 ? (methods.data ?? []) : [];
   // Nothing is preselected: the cashier says how the customer paid.
@@ -701,7 +702,7 @@ export function SettleOrderSheet({
   const { pending, busy, run: command } = useCommand();
   const fee = run?.courierFee ?? 0;
   const cash = run?.cashCollected ?? 0;
-  const methods = useAsync(() => listPaymentMethods(), []);
+  const methods = usePaymentMethods();
   // What the customer paid with, as picked when the run was marked delivered. A card or QR payment never went through the rider.
   const chosen = methods.data?.find((m) => m.id === run?.paymentMethodConfigId) ?? null;
   const viaRider = !chosen || flowOf(chosen.kind) === 'cash';

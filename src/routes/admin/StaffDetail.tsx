@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { BRANCHES_ENABLED, ROLES_ENABLED, listBranches, listStaff, removeStaffMember, updateStaffDetails } from '../../api/staff';
+import { BRANCHES_ENABLED, ROLES_ENABLED, removeStaffMember, updateStaffDetails } from '../../api/staff';
 import { ROLE_LABEL, ROLE_SCOPE, roleGrants } from '../../domain/permissions';
 import { phoneError } from '../../domain/phone';
 import type { BranchRef, StaffMember, StaffRole } from '../../domain/types';
 import { useAuth, useStaff } from '../../state/AuthContext';
-import { useAsync } from '../../state/useAsync';
 import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { ADMIN_DANGER, ADMIN_GHOST, Field, Loading, TextInput, useCommand } from '../../components/admin/kit';
 import { SaveBar } from '../../components/admin/SaveBar';
@@ -18,6 +17,7 @@ import { SheetHeader } from '../../components/admin/delivery';
 import { reduced } from '../../components/admin/profile';
 import { Check, ChevronLeft, ChevronRight } from '../../components/icons';
 import { DISPLAY, cx } from '../../components/ui';
+import { useBranches, useStaffRoster } from '../../state/queries';
 
 const ROLES: StaffRole[] = ['OWNER', 'MANAGER', 'STAFF'];
 
@@ -30,8 +30,8 @@ export function StaffDetail() {
   const { memberId = '' } = useParams();
   const staff = useStaff();
   const { allows } = useAuth();
-  const roster = useAsync(() => listStaff(staff), [staff]);
-  const branches = useAsync(() => (BRANCHES_ENABLED ? listBranches() : Promise.resolve([])), [staff]);
+  const roster = useStaffRoster();
+  const branches = useBranches();
 
   if (memberId === staff.id) return <Navigate to="/admin/profile" replace />;
   if (!roster.data) {

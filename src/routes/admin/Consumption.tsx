@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { fetchConsumption, fetchIngredients, formatQty, wasteLabel } from '../../api/inventory';
+import { fetchConsumption, formatQty, wasteLabel } from '../../api/inventory';
 import type { ConsumptionEntry, ConsumptionSource } from '../../api/inventory';
 import { formatMoney } from '../../domain/money';
 import { useAsync } from '../../state/useAsync';
@@ -9,6 +9,7 @@ import { DateRangePicker } from '../../components/admin/DateRangePicker';
 import { ChevronLeft, ChevronRight, History } from '../../components/icons';
 import { cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
+import { useIngredients } from '../../state/queries';
 
 const PERIODS = [
   { value: 'today', label: 'Today' },
@@ -45,7 +46,7 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-d
 export function Consumption() {
   const { menu } = useDashboard();
   const [params, setParams] = useSearchParams();
-  const ingredients = useAsync(() => fetchIngredients(), []);
+  const ingredients = useIngredients();
 
   const period = (PERIODS.find((p) => p.value === params.get('period'))?.value ?? DEFAULT_PERIOD) as Period;
   const source = (SOURCES.find((s) => s.value === params.get('source'))?.value ?? 'all') as ConsumptionSource | 'all';

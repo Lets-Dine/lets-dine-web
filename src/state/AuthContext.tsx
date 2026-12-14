@@ -6,6 +6,7 @@ import { can } from '../domain/permissions';
 import type { Permission } from '../domain/permissions';
 import type { StaffMember } from '../domain/types';
 import { useToast } from './ToastContext';
+import { queryClient } from './queryClient';
 
 /**
  * Who is at the terminal. A demo stand-in for §23: the real thing is a signed
@@ -116,6 +117,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       /* ignore */
     }
     apiSignOut();
+    // Cached lists belong to this session; the next person to sign in reads their own.
+    queryClient.clear();
     setStaff(null);
   }, []);
 

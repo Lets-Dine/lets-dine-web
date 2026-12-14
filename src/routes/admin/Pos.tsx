@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import type { StaffOrderInput } from '../../api/live-admin';
-import { STAFF_ORDERS_ENABLED, completeOrderPayment, createStaffOrder, listFloors, listTables, reprintKitchenTickets } from '../../api/staff';
+import { STAFF_ORDERS_ENABLED, completeOrderPayment, createStaffOrder, listTables, reprintKitchenTickets } from '../../api/staff';
 import { randomId } from '../../api/store';
 import { formatMoney } from '../../domain/money';
 import { ITEM_STATUS_LABEL, STATUS_LABEL, floorBillSubject } from '../../domain/orderStatus';
@@ -30,6 +30,7 @@ import { BrandName } from '../../components/BrandName';
 import { Bell, Check, ChevronLeft, Maximize, Minimize, Volume, VolumeOff } from '../../components/icons';
 import { BTN_FLAME, BTN_GHOST, CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
+import { useFloors } from '../../state/queries';
 
 type Mode = 'tables' | 'new';
 type Kind = 'TABLE' | 'FLOOR' | 'DELIVERY' | 'QUICK';
@@ -81,7 +82,7 @@ function PosScreen() {
   const [recall, setRecall] = useState<HeldTicket | null>(null);
 
   const tables = useAsync(() => listTables(staff), [staff, tablesTick]);
-  const floors = useAsync(() => listFloors(staff), [staff]);
+  const floors = useFloors();
   const activeFloors = useMemo(() => (floors.data ?? []).filter((f) => f.isActive).sort((a, b) => a.sortOrder - b.sortOrder), [floors.data]);
   const floor = activeFloors.find((f) => f.id === floorId) ?? activeFloors[0] ?? null;
   const table = (tables.data ?? []).find((t) => t.id === open) ?? null;

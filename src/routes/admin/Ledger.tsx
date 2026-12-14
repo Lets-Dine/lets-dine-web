@@ -5,8 +5,7 @@ import { fetchCashBook } from '../../api/finance';
 import type { CashBook, CashBookAccount } from '../../api/finance';
 import { addExpense, closeLedger, deleteExpense, fetchEntries, fetchLedger, reopenLedger } from '../../api/ledger';
 import type { AccountCount, LedgerEntry } from '../../api/ledger';
-import { listMoneyAccounts, MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
-import type { MoneyAccount } from '../../api/moneyAccounts';
+import {  MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
 import { ADMIN_BTN, ADMIN_GHOST, ADMIN_PRIMARY, ADMIN_QUIET, ADMIN_TINY, Confirm, DOCKET_CARD, Field, Loading, MoneyInput, PageTitle, Panel, Perforation, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { cx } from '../../components/ui';
 import { X } from '../../components/icons';
@@ -17,6 +16,7 @@ import { can } from '../../domain/permissions';
 import { useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
 import { useDashboard } from './AdminLayout';
+import { useMoneyAccounts } from '../../state/queries';
 
 const METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'CASH', label: 'Cash' },
@@ -84,7 +84,7 @@ export function Ledger() {
   const periodStart = summary.data?.periodStart ?? null;
   const entries = useAsync(fetchEntries, [periodStart]);
   // Reading accounts needs settings access, which a cashier may not have. Without it the cash-up falls back to Drawer/Bank.
-  const accounts = useAsync(() => listMoneyAccounts().catch(() => [] as MoneyAccount[]), []);
+  const accounts = useMoneyAccounts();
   // Per-account figures for the open period. If the open period is wider than 31 days the book endpoint refuses it, and we fall back to Drawer/Bank.
   const periodBook = useAsync(
     () => (periodStart ? fetchCashBook({ from: periodStart, to: new Date().toISOString() }).catch(() => null as CashBook | null) : Promise.resolve(null as CashBook | null)),

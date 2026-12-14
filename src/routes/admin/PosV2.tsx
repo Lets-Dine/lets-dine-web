@@ -3,7 +3,7 @@ import { hasChoices } from '../../domain/combo';
 import type { ReactNode, RefObject } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import type { StaffOrderInput } from '../../api/live-admin';
-import { STAFF_ORDERS_ENABLED, completeOrderPayment, createStaffOrder, listFloors, listTables, reprintKitchenTickets } from '../../api/staff';
+import { STAFF_ORDERS_ENABLED, completeOrderPayment, createStaffOrder, listTables, reprintKitchenTickets } from '../../api/staff';
 import { randomId } from '../../api/store';
 import { formatMoney } from '../../domain/money';
 import { ITEM_STATUS_LABEL, STATUS_LABEL, byUrgencyThenAge, floorBillSubject, focusMap } from '../../domain/orderStatus';
@@ -38,6 +38,7 @@ import { BrandName } from '../../components/BrandName';
 import { BTN_FLAME, BTN_GHOST, DISPLAY, cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
 import { usePayingOrder } from '../../components/admin/usePayingOrder';
+import { useFloors } from '../../state/queries';
 
 /*
  * POS mode, take two.
@@ -121,7 +122,7 @@ function PosV2Screen() {
   const [recall, setRecall] = useState<HeldTicket | null>(null);
 
   const tables = useAsync(() => listTables(staff), [staff, tablesTick]);
-  const floors = useAsync(() => listFloors(staff), [staff]);
+  const floors = useFloors();
   const activeTables = useMemo(() => (tables.data ?? []).filter((t) => t.isActive).sort((a, b) => a.sortOrder - b.sortOrder), [tables.data]);
   const activeFloors = useMemo(() => (floors.data ?? []).filter((f) => f.isActive).sort((a, b) => a.sortOrder - b.sortOrder), [floors.data]);
   const waiting = orders.filter((o) => o.status === 'PENDING').length;

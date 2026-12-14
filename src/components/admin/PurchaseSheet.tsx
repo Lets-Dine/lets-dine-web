@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchAllSupplierPrices, priceLabel } from '../../api/suppliers';
-import { fetchIngredients, formatQty, receiveDelivery } from '../../api/inventory';
-import { listMoneyAccounts, MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
-import type { MoneyAccount } from '../../api/moneyAccounts';
+import {  formatQty, receiveDelivery } from '../../api/inventory';
+import {  MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
 import { cx } from '../ui';
 import { formatMoney } from '../../domain/money';
 import type { Minor, PaymentMethod } from '../../domain/types';
@@ -12,6 +11,7 @@ import { QtyField } from './QtyField';
 import { FOOT_PRIMARY, SHEET_FOOT, Sheet } from './Sheet';
 import { X } from '../icons';
 import { DatePicker } from './DatePicker';
+import { useIngredients, useMoneyAccounts } from '../../state/queries';
 
 const localDay = () => new Date().toLocaleDateString('en-CA');
 
@@ -22,9 +22,9 @@ const localDay = () => new Date().toLocaleDateString('en-CA');
  */
 export function PurchaseSheet({ supplier, currency, ingredientId: preselected, onClose, onSaved }: { supplier: string; currency: string; /** Start on this ingredient instead of the first. */ ingredientId?: string; onClose: () => void; onSaved: () => void }) {
   const { busy, run } = useCommand();
-  const ingredients = useAsync(fetchIngredients, []);
+  const ingredients = useIngredients();
   const prices = useAsync(() => fetchAllSupplierPrices(supplier).catch(() => []), [supplier]);
-  const accounts = useAsync(() => listMoneyAccounts().catch(() => [] as MoneyAccount[]), []);
+  const accounts = useMoneyAccounts();
   const [ingredientId, setIngredientId] = useState(preselected ?? '');
   const [qty, setQty] = useState<number | ''>('');
   const [cost, setCost] = useState<Minor>(0);

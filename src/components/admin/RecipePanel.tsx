@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { fetchRecipe, fetchIngredients, formatQty, saveRecipe } from '../../api/inventory';
+import { fetchRecipe, formatQty, saveRecipe } from '../../api/inventory';
 import type { RecipeLine } from '../../api/inventory';
 import type { Dish, Menu } from '../../domain/types';
 import { useAuth } from '../../state/AuthContext';
@@ -8,6 +8,7 @@ import { ADMIN_GHOST, ADMIN_PRIMARY, Confirm, Field, INPUT_BOX, Loading, Panel, 
 import { ChevronRight, Plus, X } from '../icons';
 import { DISPLAY, cx } from '../ui';
 import { useDiscardBack } from './useDiscardBack';
+import { useIngredients } from '../../state/queries';
 
 type Ingredient = { id: string; name: string; unit: string };
 
@@ -26,7 +27,7 @@ const sameSlot = (a: RecipeLine, b: RecipeLine) => a.ingredientId === b.ingredie
 export function RecipePanel({ dish, menu }: { dish: Dish; menu: Menu }) {
   const { allows } = useAuth();
   const canManage = allows('inventory:manage');
-  const ingredients = useAsync(fetchIngredients, []);
+  const ingredients = useIngredients();
   const recipe = useAsync(() => fetchRecipe(dish.id), [dish.id]);
 
   // Only the first load replaces the panel; a refresh after a save updates the list in place.

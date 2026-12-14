@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { ROLES_ENABLED, listCustomRoles, listStaff, updateStaffDetails } from '../../api/staff';
+import { ROLES_ENABLED, updateStaffDetails } from '../../api/staff';
 import { ROLE_LABEL, roleGrants } from '../../domain/permissions';
 import type { Permission } from '../../domain/permissions';
 import type { CustomRole, StaffMember } from '../../domain/types';
 import { useAuth, useStaff } from '../../state/AuthContext';
-import { useAsync } from '../../state/useAsync';
 import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { ADMIN_QUIET, Field, Loading, Select, useCommand } from '../../components/admin/kit';
 import { Avatar } from '../../components/admin/Avatar';
@@ -13,6 +12,7 @@ import { PermissionChecklist } from '../../components/admin/PermissionChecklist'
 import { SaveBar } from '../../components/admin/SaveBar';
 import { ChevronLeft } from '../../components/icons';
 import { DISPLAY, cx } from '../../components/ui';
+import { useCustomRoles, useStaffRoster } from '../../state/queries';
 
 /**
  * What one person may do: a role to start from, then anything ticked or unticked for them alone. A page of its own
@@ -21,8 +21,8 @@ import { DISPLAY, cx } from '../../components/ui';
 export function StaffAccess() {
   const { memberId = '' } = useParams();
   const staff = useStaff();
-  const roster = useAsync(() => listStaff(staff), [staff]);
-  const roles = useAsync(() => listCustomRoles(), [staff]);
+  const roster = useStaffRoster();
+  const roles = useCustomRoles();
 
   if (!ROLES_ENABLED) return <Navigate to={`/admin/staff/${memberId}`} replace />;
   if (memberId === staff.id) return <Navigate to="/admin/profile" replace />;

@@ -24,6 +24,9 @@ export const IS_LIVE_API = API_BASE_URL.length > 0;
  */
 export const AUTH_EXPIRED_EVENT = 'lets-dine:auth-expired';
 
+/** Fired when the server refuses a request because the restaurant's plan is suspended; the dashboard locks on it. */
+export const SUBSCRIPTION_SUSPENDED_EVENT = 'lets-dine:subscription-suspended';
+
 /** Fired after any write succeeds, so anything derived from server data (the setup guide) can re-read it. */
 export const DATA_CHANGED_EVENT = 'lets-dine:data-changed';
 
@@ -70,6 +73,9 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     if (response.status === 401 && error?.key !== 'AUTH_WRONG_CURRENT_PIN' && typeof window !== 'undefined') {
       window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
     }
+    if (error?.key === 'SUBSCRIPTION_SUSPENDED' && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event(SUBSCRIPTION_SUSPENDED_EVENT));
+    }
 
     throw new ApiError(
       response.status,
@@ -80,7 +86,8 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   }
 
   if (init.method && init.method !== 'GET' && typeof window !== 'undefined') {
-    window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
+    // The path lets the query cache drop just the lists this write touched.
+    window.dispatchEvent(new CustomEvent(DATA_CHANGED_EVENT, { detail: path }));
   }
 
   return (body as SuccessEnvelope<T>).data;

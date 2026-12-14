@@ -1,11 +1,10 @@
 import { useEffect } from 'react';
-import { useAsync } from '../../state/useAsync';
 import { Sheet } from './Sheet';
 import { SheetHeader } from './delivery';
 import { BTN_GHOST, cx } from '../ui';
 import { IS_LIVE_API } from '../../api/http';
 import { subscribeToTicketChanges } from '../../api/kitchen';
-import { claimJob, listPendingJobs, listPrinters, markJobFailed, markJobPrinted } from '../../api/printers';
+import { claimJob, listPendingJobs, markJobFailed, markJobPrinted } from '../../api/printers';
 import type { PrintJob } from '../../api/printers';
 import { buildJobSlip } from '../../printing/escpos';
 import type { Paper } from '../../printing/escpos';
@@ -14,6 +13,7 @@ import { answerReceiptPrinter, clearFailure, setPickerReady, getState, pruneFail
 import { useAuth } from '../../state/AuthContext';
 import { Alert } from '../icons';
 import { ADMIN_GHOST } from './kit';
+import { usePrinters } from '../../state/queries';
 
 /** After a failed slip, wait this long before trying the same job again on its own. */
 const RETRY_AFTER_MS = 30_000;
@@ -186,7 +186,7 @@ export function PrintAgent() {
 
 /** Asked every time a receipt prints from a PC that prints: the last pick is ticked, so a repeat is one tap. */
 function ReceiptPrinterPicker({ current }: { current: string }) {
-  const printers = useAsync(() => listPrinters(), []);
+  const printers = usePrinters();
   const options = (printers.data ?? []).filter((p) => p.isActive);
   const pick = (close: () => void, id: string) => {
     const p = options.find((x) => x.id === id);

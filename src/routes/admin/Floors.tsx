@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { createFloor, listFloors, regenerateFloorQr, setFloorActive, updateFloor } from '../../api/staff';
+import { createFloor, regenerateFloorQr, setFloorActive, updateFloor } from '../../api/staff';
 import type { Floor } from '../../domain/types';
 import { useAuth, useStaff } from '../../state/AuthContext';
-import { useAsync } from '../../state/useAsync';
 import { useToast } from '../../state/ToastContext';
 import { FloorQrDialog, floorUrl } from '../../components/admin/FloorQrCard';
 import {
@@ -21,6 +20,7 @@ import {
 } from '../../components/admin/kit';
 import { DISPLAY, cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
+import { useFloors } from '../../state/queries';
 
 /**
  * §16b. Floors and their shared codes.
@@ -37,7 +37,7 @@ export function Floors() {
   const { pending, busy, run } = useCommand();
   const push = useToast();
 
-  const floors = useAsync(() => listFloors(staff), [staff]);
+  const floors = useFloors();
 
   const [name, setName] = useState('');
   const [renaming, setRenaming] = useState<string | null>(null);

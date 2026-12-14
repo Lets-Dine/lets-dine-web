@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { createPrinter, deletePrinter, fetchQzCertificate, listPrinters, updatePrinter } from '../../api/printers';
+import { createPrinter, deletePrinter, fetchQzCertificate, updatePrinter } from '../../api/printers';
 import type { PaperWidth, Printer, PrinterDraft, PrinterLink } from '../../api/printers';
 import { listFloors, listTables } from '../../api/staff';
 import type { DiningTable, Floor, KitchenStation } from '../../domain/types';
@@ -13,6 +13,7 @@ import { cx } from '../ui';
 import { ADMIN_GHOST, ADMIN_PRIMARY, ADMIN_TINY, Field, Select, TextInput, Toggle, useCommand } from './kit';
 import { Check, Printer as PrinterIcon, X } from '../icons';
 import { Block } from './profile';
+import { usePrinters } from '../../state/queries';
 
 const PAPERS: { value: PaperWidth; label: string }[] = [
   { value: 'MM80', label: '80mm' },
@@ -340,7 +341,7 @@ export function PrinterSettings({ canEdit }: { canEdit: boolean }) {
   const qz: { state: 'idle' | 'connecting' | 'ready' | 'error'; message?: string } = agentOn ? link : { state: 'idle' };
   const [editing, setEditing] = useState<{ id: string | null; draft: PrinterDraft } | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
-  const printers = useAsync(() => listPrinters(), []);
+  const printers = usePrinters();
   const certificate = useAsync(() => fetchQzCertificate().catch(() => null), []);
   const qzCertificatePem = certificate.data;
 

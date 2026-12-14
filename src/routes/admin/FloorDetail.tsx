@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { isTableOpen } from '../../api/admin';
-import { completeOrderPayment, regenerateFloorQr, setFloorActive, listFloors } from '../../api/staff';
+import { completeOrderPayment, regenerateFloorQr, setFloorActive } from '../../api/staff';
 import { floorBillSubject } from '../../domain/orderStatus';
 import { useAuth, useStaff } from '../../state/AuthContext';
-import { useAsync } from '../../state/useAsync';
 import { useToast } from '../../state/ToastContext';
 import { useNow } from '../../state/useNow';
 import { FloorQrDialog, floorUrl, printSingleFloorQr } from '../../components/admin/FloorQrCard';
@@ -25,6 +24,7 @@ import { ChevronLeft } from '../../components/icons';
 import { cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
 import { usePayingOrder } from '../../components/admin/usePayingOrder';
+import { useFloors } from '../../state/queries';
 
 /**
  * §16b continued. Every order a floor's shared QR has produced, with the one
@@ -47,7 +47,7 @@ export function FloorDetail() {
   const push = useToast();
   const now = useNow();
 
-  const floors = useAsync(() => listFloors(staff), [staff]);
+  const floors = useFloors();
   const floor = floors.data?.find((f) => f.id === floorId) ?? null;
 
   const editable = allows('tables:edit');

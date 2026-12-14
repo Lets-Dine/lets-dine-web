@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { changePlan, fetchPlans, redirectToEsewa, renewPlan, startEsewa } from '../../api/staff';
+import { changePlan, redirectToEsewa, renewPlan, startEsewa } from '../../api/staff';
 import { ADMIN_GHOST, Empty, Loading, Panel, Segmented, useCommand } from '../../components/admin/kit';
 import { paintBrand } from '../../components/BrandName';
 import { Check, ChevronLeft, ChevronRight, Lock } from '../../components/icons';
@@ -14,7 +14,7 @@ import type { BillingInterval, Plan, Subscription } from '../../domain/subscript
 import { useAuth } from '../../state/AuthContext';
 import { useSubscription } from '../../state/SubscriptionContext';
 import { useToast } from '../../state/ToastContext';
-import { useAsync } from '../../state/useAsync';
+import { usePlans } from '../../state/queries';
 
 type Method = 'esewa' | 'team';
 
@@ -31,7 +31,7 @@ export function PlanCheckout() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const push = useToast();
-  const plans = useAsync(() => fetchPlans(), []);
+  const plans = usePlans();
   const { busy, run } = useCommand();
   const [now] = useState(() => new Date());
 

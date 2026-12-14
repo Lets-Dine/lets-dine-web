@@ -2,15 +2,15 @@ import { BranchAddressMap } from '../../components/admin/BranchAddressMap';
 import type { LatLng } from '../../domain/location';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { createBranch, listBranches } from '../../api/staff';
+import { createBranch } from '../../api/staff';
 import { feeSummary } from '../../domain/branchFees';
 import { useAuth, useStaff } from '../../state/AuthContext';
-import { useAsync } from '../../state/useAsync';
 import { ADMIN_GHOST, ADMIN_PRIMARY, DOCKET_CARD, Empty, Field, Loading, PageTitle, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { ChevronRight, MapPin, Plus } from '../../components/icons';
 import { FOOT_PRIMARY, SHEET_FOOT, Sheet } from '../../components/admin/Sheet';
 import { SheetHeader } from '../../components/admin/delivery';
 import { DISPLAY, cx } from '../../components/ui';
+import { useBranches } from '../../state/queries';
 
 /**
  * A restaurant's locations. Everyone with Settings access can see the ones they work at; only an
@@ -21,7 +21,7 @@ export function Branches() {
   const staff = useStaff();
   const { allows, switchBranch } = useAuth();
   const { pending, busy, run } = useCommand();
-  const branches = useAsync(() => listBranches(), [staff]);
+  const branches = useBranches();
 
   const [adding, setAdding] = useState(false);
   const canEdit = allows('settings:edit');

@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { fetchMargins, fetchQuality, loadMarginTarget, saveMarginTarget } from '../../api/inventory';
-import { fetchSuppliers } from '../../api/suppliers';
 import type { DishMargin, LotQuality } from '../../api/inventory';
 import { ADMIN_GHOST, INPUT_BOX, Loading, PANEL, Segmented } from '../../components/admin/kit';
 import { Block } from '../../components/admin/profile';
@@ -12,6 +11,7 @@ import { formatMoney } from '../../domain/money';
 import { useAuth } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
 import { useDashboard } from './AdminLayout';
+import { useSuppliers } from '../../state/queries';
 
 /**
  * The checks that look back at what already happened: dishes whose profit ingredient prices have
@@ -70,7 +70,7 @@ export function Watchlist() {
   const margins = useAsync(fetchMargins, []);
   const quality = useAsync(() => fetchQuality(Number(days)), [days]);
   // Phone numbers for the suppliers named on flagged deliveries; the links just don't appear if this can't load.
-  const suppliers = useAsync(() => fetchSuppliers().catch(() => []), []);
+  const suppliers = useSuppliers();
   const canManage = useAuth().allows('inventory:manage');
 
   const dishes = margins.data ?? NO_DISHES;

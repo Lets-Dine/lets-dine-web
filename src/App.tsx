@@ -7,7 +7,9 @@ import { Contact } from './routes/Contact';
 import { Legal } from './routes/Legal';
 import { legal } from './content/legal';
 import { Navigate, Route, RouterProvider, Routes, createBrowserRouter, useLocation, useNavigationType } from 'react-router-dom';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './state/AuthContext';
+import { queryClient } from './state/queryClient';
 import { AdminThemeProvider } from './state/AdminTheme';
 import { ToastProvider } from './state/ToastContext';
 import { Cart } from './routes/Cart';
@@ -207,6 +209,7 @@ function AppRoutes() {
   return (
     <>
       <Navigation />
+      <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <AuthProvider>
           <AdminThemeProvider>
@@ -358,6 +361,7 @@ function AppRoutes() {
           </AdminThemeProvider>
         </AuthProvider>
       </ToastProvider>
+      </QueryClientProvider>
     </>
   );
 }

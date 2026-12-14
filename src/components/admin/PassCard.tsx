@@ -69,8 +69,8 @@ export function PassCard({
   // Add is commented out for now — see the footer button below.
   // const [adding, setAdding] = useState(false);
   const open = opened ?? focus !== null;
-  const paidQty = useBilledQuantities(order, open || order.status === 'UNPAID');
-  const { move, pay, cancel, sheets, courierRun, live } = useOrderMoves(order, { onApply, onResync, onTakePayment, paid: paidQty }, { moveClass: cx(ADMIN_TINY, 'flex-1') });
+  const paidQty = useBilledQuantities(order, open);
+  const { move, pay, cancel, sheets, courierRun, live } = useOrderMoves(order, { onApply, onResync, onTakePayment, paid: open ? paidQty : undefined }, { moveClass: cx(ADMIN_TINY, 'flex-1') });
 
   const openPage = useOpenOrderPage(order);
   const noted = order.items.find((i) => i.notes);

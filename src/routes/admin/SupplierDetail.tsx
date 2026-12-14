@@ -4,8 +4,7 @@ import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatQty } from '../../api/inventory';
 import { fetchSupplier, fetchSupplierDeliveries, fetchSupplierPrices, logSupplierIssue, paySupplier, priceLabel, updateSupplier } from '../../api/suppliers';
-import { listMoneyAccounts, MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
-import type { MoneyAccount } from '../../api/moneyAccounts';
+import {  MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
 import type { IngredientPrice, IssueKind, SupplierDelivery, SupplierDetail as Detail } from '../../api/suppliers';
 import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, Field, Loading, MoneyInput, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
@@ -21,6 +20,7 @@ import type { Minor, PaymentMethod } from '../../domain/types';
 import { useAsync } from '../../state/useAsync';
 import { useAuth } from '../../state/AuthContext';
 import { useDashboard } from './AdminLayout';
+import { useMoneyAccounts } from '../../state/queries';
 
 const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -96,7 +96,7 @@ function Page({ item, reload }: { item: Detail; reload: () => void }) {
 
   const [amount, setAmount] = useState<Minor | ''>('');
   const [method, setMethod] = useState<PaymentMethod>('CASH');
-  const accounts = useAsync(() => listMoneyAccounts().catch(() => [] as MoneyAccount[]), []);
+  const accounts = useMoneyAccounts();
   const liveAccounts = (accounts.data ?? []).filter((a) => !a.archivedAt);
   const [accountId, setAccountId] = useState('');
   const pickedAccount = liveAccounts.find((a) => a.id === accountId) ?? liveAccounts[0] ?? null;

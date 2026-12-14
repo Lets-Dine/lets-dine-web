@@ -8,7 +8,6 @@ import {
   fetchIngredientSummary,
   fetchIngredientUsage,
   fetchExpiring,
-  fetchIngredients,
   fetchPurchases,
   logWaste,
   fetchReturnableLots,
@@ -21,8 +20,7 @@ import {
   updateIngredient,
 } from '../../api/inventory';
 import type { Ingredient, IngredientSummary, StockState, WasteReason } from '../../api/inventory';
-import { listMoneyAccounts, MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
-import type { MoneyAccount } from '../../api/moneyAccounts';
+import {  MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
 import { Block } from '../../components/admin/profile';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Confirm, Field, INPUT_BOX, MoneyInput, Panel, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { Num } from '../../components/admin/profile';
@@ -31,12 +29,13 @@ import { useDiscardBack } from '../../components/admin/useDiscardBack';
 import { Alert, Bell, Box, ChevronLeft, ChevronRight, History, Minus, Plus, Search, Send, Sliders, X } from '../../components/icons';
 import { DISPLAY, cx } from '../../components/ui';
 import { formatMoney } from '../../domain/money';
-import { fetchSuppliers, priceLabel } from '../../api/suppliers';
+import {  priceLabel } from '../../api/suppliers';
 import { useAsync } from '../../state/useAsync';
 import { useAuth } from '../../state/AuthContext';
 import type { Minor, PaymentMethod } from '../../domain/types';
 import { useDashboard } from './AdminLayout';
 import { DatePicker } from '../../components/admin/DatePicker';
+import { useIngredients, useMoneyAccounts, useSuppliers } from '../../state/queries';
 
 const UNITS = [
   { value: 'g', label: 'Weight (grams / kg)' },
@@ -434,9 +433,9 @@ export function Inventory() {
   const { allows, staff } = useAuth();
   const { menu } = useDashboard();
   const { pending, busy, run } = useCommand();
-  const list = useAsync(fetchIngredients, []);
+  const list = useIngredients();
   // Suggestions for the delivery form's supplier box; it stays a free-text field if this can't load.
-  const suppliers = useAsync(() => fetchSuppliers().catch(() => []), []);
+  const suppliers = useSuppliers();
   const expiring = useAsync(() => fetchExpiring(3).catch(() => []), []);
   const canManage = allows('inventory:manage');
   const currency = menu.restaurant.currency;
@@ -891,7 +890,7 @@ export function IngredientSheet({
   const [supplier, setSupplier] = useState('');
   const [cost, setCost] = useState<Minor>(0);
   const [method, setMethod] = useState<PaymentMethod>('CASH');
-  const accounts = useAsync(() => listMoneyAccounts().catch(() => [] as MoneyAccount[]), []);
+  const accounts = useMoneyAccounts();
   const liveAccounts = (accounts.data ?? []).filter((a) => !a.archivedAt);
   const [accountId, setAccountId] = useState('');
   const pickedAccount = liveAccounts.find((a) => a.id === accountId) ?? liveAccounts[0] ?? null;

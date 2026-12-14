@@ -3,13 +3,14 @@ import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
 import type { ComponentType } from 'react';
 import { BRANCHES_ENABLED, STAFF_ORDERS_ENABLED, adminMenu, adminRestaurant, isSuspension, listQueue, subscribeToQueue, subscribeToTables } from '../../api/staff';
 import { IS_LIVE_API } from '../../api/http';
+import { resyncAfterFirst } from '../../api/socket';
+import { prefetchSessionLists } from '../../state/queries';
 import { ROLE_LABEL } from '../../domain/permissions';
 import type { Permission } from '../../domain/permissions';
 import type { Menu, Order } from '../../domain/types';
 import { needsAttention } from '../../domain/subscription';
 import { useAuth, useStaff } from '../../state/AuthContext';
-import { useRefreshAt } from '../../state/useRefreshAt';
-import { SetupGuide } from '../../components/admin/SetupGuide';
+import { useRefreshAt } from '../../state/useRefreshAt';import { SetupGuide } from '../../components/admin/SetupGuide';
 import { SubscriptionProvider, useSubscription } from '../../state/SubscriptionContext';
 import { AdminThemeToggle } from '../../state/AdminTheme';
 import { usePageTitle } from '../../state/usePageTitle';
@@ -277,8 +278,10 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
   const ordersReadAt = useRef(0);
   // Orders this device changed itself since a read began: that read, landing later, must not wipe them out.
   const localApplies = useRef<{ at: number; order: Order }[]>([]);
+  const ordersAskedAt = useRef(0);
   const reloadOrders = useCallback(() => {
     const startedAt = Date.now();
+    ordersAskedAt.current = startedAt;
     listQueue(staff)
       .then((next) => {
         if (!alive.current) return;
@@ -333,13 +336,20 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
     void refreshBranches();
   }, [refreshBranches]);
 
+  // Accounts and payment methods: read once here, then served from the cache for the rest of the session (no-op when already cached).
+  useEffect(() => {
+    if (!subscription.locked) prefetchSessionLists(staff);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subscription.locked]);
+
   // §38 — live, the layout holds the queue and floor rooms for the whole
   // dashboard session, whichever page is open, so the waiting badge and every
   // screen stay current. The mock has no server to push from, so it polls, and
   // only on pages that show the queue.
   useEffect(() => {
     if (!IS_LIVE_API || subscription.locked) return;
-    return subscribeToQueue(applyCreated, applyUpdated, reloadOrders);
+    // Every rejoin re-reads the queue to catch what was missed offline, except a first join right behind the page's own read.
+    return subscribeToQueue(applyCreated, applyUpdated, resyncAfterFirst(() => ordersAskedAt.current, reloadOrders));
   }, [subscription.locked, reloadOrders, applyCreated, applyUpdated]);
   useEffect(() => {
     if (IS_LIVE_API || subscription.locked || !needsOrders) return;
