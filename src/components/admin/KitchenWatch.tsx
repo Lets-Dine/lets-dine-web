@@ -3,6 +3,7 @@ import { IS_LIVE_API } from '../../api/http';
 import { dismissTicketWarning, listUnacknowledged, subscribeToTicketChanges, subscribeToTicketReady } from '../../api/kitchen';
 import type { KitchenTicket } from '../../api/kitchen';
 import { playNewOrderSound } from '../../platform/sound';
+import { onReturnAfter, RETURN_REFETCH_AFTER_MS } from '../../platform/visibility';
 import { useToast } from '../../state/ToastContext';
 import { Alert } from '../icons';
 import { ADMIN_GHOST } from './kit';
@@ -41,9 +42,13 @@ export function KitchenWatch() {
   useEffect(() => {
     if (!IS_LIVE_API) return;
     reload();
-    const onVisible = () => document.visibilityState === 'visible' && reload();
-    document.addEventListener('visibilitychange', onVisible);
-    const leave = subscribeToTicketChanges(reload);
+    const leaveReturn = onReturnAfter(RETURN_REFETCH_AFTER_MS, reload);
+    // One order fans out into several ticket events (one per station, then each status change): read the list once per burst.
+    let debounce: ReturnType<typeof setTimeout> | undefined;
+    const leave = subscribeToTicketChanges(() => {
+      clearTimeout(debounce);
+      debounce = setTimeout(reload, 350);
+    });
     // The kitchen finished something — a waiter on any admin page hears it and knows where to go.
     const leaveReady = subscribeToTicketReady((ticket) => {
       toast(`${ticket.order ? where(ticket) : `#${ticket.number}`} — ${STATION_LABEL[ticket.station]} order ready to serve`);
@@ -51,7 +56,8 @@ export function KitchenWatch() {
     });
     const tick = setInterval(() => setNow(Date.now()), 10_000);
     return () => {
-      document.removeEventListener('visibilitychange', onVisible);
+      leaveReturn();
+      clearTimeout(debounce);
       leave();
       leaveReady();
       clearInterval(tick);

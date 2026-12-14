@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 
 export interface AsyncState<T> {
   data: T | null;
   error: Error | null;
   loading: boolean;
   reload: () => void;
+  /** Patch the data in place from a mutation's own response, instead of reading it all again. */
+  set: Dispatch<SetStateAction<T | null>>;
 }
 
 /** Minimal data-fetching hook: enough for the demo, easy to swap for a query lib. */
@@ -48,5 +51,5 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T
   }, [...deps, nonce]);
 
   const reload = useCallback(() => setNonce((n) => n + 1), []);
-  return { data, error, loading, reload };
+  return { data, error, loading, reload, set: setData };
 }

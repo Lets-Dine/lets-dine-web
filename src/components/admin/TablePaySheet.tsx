@@ -44,7 +44,7 @@ export function TablePaySheet({
 }) {
   const staff = useStaff();
   const { allows } = useAuth();
-  const { menu } = useDashboard();
+  const { menu, applyOrder } = useDashboard();
   const { pending, run } = useCommand();
   const visit = useAsync(() => fetchOrdersBySession(staff, order.sessionId), [staff, order.sessionId]);
   const billed = useAsync(() => fetchBilledItems(order.sessionId), [order.sessionId]);
@@ -59,10 +59,17 @@ export function TablePaySheet({
     billed.reload();
   };
 
-  const reloadVisit = () => {
-    visit.reload();
-    billed.reload();
+  // Adding or removing a dish answers with that order, and leaves what was already paid as it was: no lists to read again.
+  const patchVisit = (next: Order) => {
+    applyOrder(next);
+    visit.set((list) => list && (list.some((o) => o.id === next.id) ? list.map((o) => (o.id === next.id ? next : o)) : [...list, next]));
     return true;
+  };
+  const edit = (key: string, action: () => Promise<Order>) => {
+    let next: Order;
+    return run(key, async () => {
+      next = await action();
+    }).then((ok) => (ok ? patchVisit(next) : ok));
   };
 
   return (
@@ -102,8 +109,8 @@ export function TablePaySheet({
       onShowQr={onClose}
       // A share names saved order lines, so here a change is saved to the order at once (the whole-bill sheet keeps it as a draft).
       editItems={{
-        add: (dishId) => run(`add:${dishId}`, () => addOrderItem(staff, order.tableId!, dishId)).then((ok) => (ok ? reloadVisit() : ok)),
-        remove: (orderId, itemId) => run(`rm:${itemId}`, () => removeOrderItem(staff, orderId, itemId)).then((ok) => (ok ? reloadVisit() : ok)),
+        add: (dishId) => edit(`add:${dishId}`, () => addOrderItem(staff, order.tableId!, dishId)),
+        remove: (orderId, itemId) => edit(`rm:${itemId}`, () => removeOrderItem(staff, orderId, itemId)),
       }}
       onCustomerQr={onCustomerQr}
     />

@@ -203,10 +203,18 @@ export function SessionOrdersProvider({
   useEffect(() => {
     if (IS_LIVE_API) {
       const ids = openKey ? openKey.split(',') : [];
+      // Every order room's ack reaches every order room's listener (they match by scope), so a (re)connect with n open
+      // tickets would read the visit n×n times. One read per burst covers them all.
+      let resyncTimer: ReturnType<typeof setTimeout> | undefined;
+      const resync = () => {
+        clearTimeout(resyncTimer);
+        resyncTimer = setTimeout(reload, 300);
+      };
       const stops = ids.map((id) =>
-        subscribeToOrder(id, session.anonymousSessionToken, (order) => ingest([order]), reload),
+        subscribeToOrder(id, session.anonymousSessionToken, (order) => ingest([order]), resync),
       );
       return () => {
+        clearTimeout(resyncTimer);
         for (const stop of stops) stop();
       };
     }

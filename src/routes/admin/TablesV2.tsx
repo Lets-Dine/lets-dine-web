@@ -95,13 +95,29 @@ export function TablesV2() {
   const occupiedCount = rows.filter((t) => isOccupied(t)).length;
   const visibleRows = rows.filter((t) => (filter === 'free' ? !isOccupied(t) : filter === 'occupied' ? isOccupied(t) : true));
 
-  const act = (key: string, action: () => Promise<unknown>, message: string) => void run(key, action, message).then(tables.reload);
+  // Each action answers with the table it made or changed: lay that over the list rather than reading it all again.
+  const patchTable = (next: DiningTable) =>
+    tables.set((list) =>
+      list && (list.some((t) => t.id === next.id)
+        // Only the list read carries the session code, so a response for the same visit keeps the one on screen.
+        ? list.map((t) => (t.id === next.id ? { ...next, currentSessionToken: t.currentSessionId === next.currentSessionId ? t.currentSessionToken : next.currentSessionToken } : t))
+        : [...list, next]),
+    );
+  const act = (key: string, action: () => Promise<DiningTable>, message: string) => {
+    let made: DiningTable;
+    void run(key, async () => {
+      made = await action();
+    }, message).then((ok) => ok && patchTable(made));
+  };
 
   const endSession = (table: DiningTable) => {
-    void run(table.id, () => endTableSession(staff, table.id), `${table.name}'s visit ended`).then((ok) => {
+    let ended: DiningTable;
+    void run(table.id, async () => {
+      ended = await endTableSession(staff, table.id);
+    }, `${table.name}'s visit ended`).then((ok) => {
       if (!ok) return;
       setBillId(null);
-      tables.reload();
+      patchTable(ended);
     });
   };
 

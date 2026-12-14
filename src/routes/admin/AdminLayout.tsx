@@ -124,6 +124,14 @@ const GROUP_ICON: Record<string, NavItem['icon']> = { Menu: Plate, 'Table & spac
 
 /** How often the queue re-reads itself. A pass cannot wait a minute for a ticket. */
 const POLL_MS = 8000;
+/** A page change this soon after a queue read shows that read: at worst half a minute behind, should a push have gone astray. */
+const ORDERS_FRESH_MS = 30_000;
+
+/** Lays one order over the queue: replaced where it is, else added if the queue would list it (every status but these two). */
+function upsertQueue(list: Order[], order: Order): Order[] {
+  if (list.some((o) => o.id === order.id)) return list.map((o) => (o.id === order.id ? order : o));
+  return order.status === 'COMPLETED' || order.status === 'CANCELLED' ? list : [order, ...list];
+}
 
 /**
  * Pages that read nothing from the menu but the restaurant itself (name, currency, logo). Everything else gets the
@@ -266,12 +274,20 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
     }
   }, []);
 
+  const ordersReadAt = useRef(0);
+  // Orders this device changed itself since a read began: that read, landing later, must not wipe them out.
+  const localApplies = useRef<{ at: number; order: Order }[]>([]);
   const reloadOrders = useCallback(() => {
+    const startedAt = Date.now();
     listQueue(staff)
       .then((next) => {
         if (!alive.current) return;
-        noteOrders(next);
-        setOrders(next);
+        ordersReadAt.current = Date.now();
+        const late = localApplies.current.filter((a) => a.at >= startedAt);
+        localApplies.current = late;
+        const merged = late.reduce((list, a) => upsertQueue(list, a.order), next);
+        noteOrders(merged);
+        setOrders(merged);
       })
       .catch(fail);
   }, [staff, noteOrders, fail]);
@@ -290,6 +306,14 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
   const applyUpdated = useCallback((updated: Order) => {
     if (!alive.current) return;
     setOrders((prev) => (prev ? prev.map((o) => (o.id === updated.id ? updated : o)) : prev));
+  }, []);
+
+  /** An order this device just changed or made, from the mutation's own response — so the caller needn't read the whole queue again. */
+  const applyOrder = useCallback((order: Order) => {
+    if (!alive.current) return;
+    knownOrderIds.current?.add(order.id);
+    localApplies.current.push({ at: Date.now(), order });
+    setOrders((prev) => (prev ? upsertQueue(prev, order) : prev));
   }, []);
 
   // Also re-runs when a closed restaurant is reopened (the owner paid): the menu was never loaded while it was locked.
@@ -314,17 +338,19 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
   // screen stay current. The mock has no server to push from, so it polls, and
   // only on pages that show the queue.
   useEffect(() => {
-    if (subscription.locked) return;
-    if (IS_LIVE_API) return subscribeToQueue(applyCreated, applyUpdated, reloadOrders);
-    if (!needsOrders) return;
+    if (!IS_LIVE_API || subscription.locked) return;
+    return subscribeToQueue(applyCreated, applyUpdated, reloadOrders);
+  }, [subscription.locked, reloadOrders, applyCreated, applyUpdated]);
+  useEffect(() => {
+    if (IS_LIVE_API || subscription.locked || !needsOrders) return;
     reloadOrders();
     const timer = setInterval(reloadOrders, POLL_MS);
     return () => clearInterval(timer);
-  }, [needsOrders, subscription.locked, reloadOrders, applyCreated, applyUpdated]);
+  }, [needsOrders, subscription.locked, reloadOrders]);
 
-  // Live: navigating onto an orders page must show current data, so refetch there too.
+  // Live: navigating onto an orders page must show current data, so refetch there too, unless the queue was read moments ago.
   useEffect(() => {
-    if (IS_LIVE_API && needsOrders && !subscription.locked) reloadOrders();
+    if (IS_LIVE_API && needsOrders && !subscription.locked && Date.now() - ordersReadAt.current >= ORDERS_FRESH_MS) reloadOrders();
   }, [needsOrders, subscription.locked, reloadOrders]);
 
   // Floor changes: the layout owns the room, pages re-read when the tick moves.
@@ -344,9 +370,9 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
   const dashboard = useMemo<DashboardValue | null>(
     () =>
       menu && (!needsCatalog || catalogReady) && (!needsOrders || orders)
-        ? { menu, orders: orders ?? [], reloadOrders, reloadMenu, applyRestaurant, applyOrder: applyUpdated, tablesTick }
+        ? { menu, orders: orders ?? [], reloadOrders, reloadMenu, applyRestaurant, applyOrder, tablesTick }
         : null,
-    [menu, orders, needsOrders, needsCatalog, catalogReady, reloadOrders, reloadMenu, applyRestaurant, applyUpdated, tablesTick],
+    [menu, orders, needsOrders, needsCatalog, catalogReady, reloadOrders, reloadMenu, applyRestaurant, applyOrder, tablesTick],
   );
 
   const locked = subscription.locked;

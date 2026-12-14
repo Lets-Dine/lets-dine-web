@@ -28,7 +28,7 @@ import { useNow } from '../../state/useNow';
 import { relativeTime } from '../../components/time';
 import { QrDialog, printSingleQr, tableUrl } from '../../components/admin/QrCard';
 import { PaymentSheet } from '../../components/admin/PaymentSheet';
-import type { Order } from '../../domain/types';
+import type { DiningTable, Order } from '../../domain/types';
 import { DishOptionsDialog } from '../../components/admin/DishOptionsDialog';
 import { ItemRow, Progress } from '../../components/admin/OrderLines';
 import { DishTilePicker, LineNote, useTicketDraft } from '../../components/admin/DishTilePicker';
@@ -69,7 +69,7 @@ export function TableDetailV2() {
   const { tableId = '' } = useParams();
   const staff = useStaff();
   const { allows } = useAuth();
-  const { menu, reloadOrders, tablesTick } = useDashboard();
+  const { menu, reloadOrders, applyOrder, tablesTick } = useDashboard();
   const { pending, busy, run } = useCommand();
   const push = useToast();
   const now = useNow(30_000);
@@ -140,16 +140,24 @@ export function TableDetailV2() {
     order.status !== 'CANCELLED' &&
     order.items.some((i) => i.status !== 'CANCELLED' && i.quantity > (billedQty.get(i.id) ?? 0));
 
-  const act = (key: string, action: () => Promise<unknown>, message: string) =>
-    void run(key, action, message).then((ok) => {
-      if (!ok) return;
-      tables.reload();
-      visit.reload();
-      reloadOrders();
-    });
+  // Every action here answers with the table or order it changed, so that is laid over the screen instead of reading the lists again.
+  // Only the list read carries the session code, so a response for the same visit keeps the one on screen.
+  const patchTable = (next: DiningTable) =>
+    tables.set((list) => list?.map((t) => (t.id === next.id ? { ...next, currentSessionToken: t.currentSessionId === next.currentSessionId ? t.currentSessionToken : next.currentSessionToken } : t)) ?? list);
+  const patchOrder = (next: Order) => {
+    applyOrder(next);
+    visit.set((list) => list && (list.some((o) => o.id === next.id) ? list.map((o) => (o.id === next.id ? next : o)) : [next, ...list]));
+  };
+  const act = <T,>(key: string, action: () => Promise<T>, message: string, apply: (result: T) => void) => {
+    let result: T;
+    void run(key, async () => {
+      result = await action();
+    }, message).then((ok) => ok && apply(result));
+  };
 
   // The API adds one unit per call and lands on the table's open order (creating it on the first), so commit is a sequence.
-  const placeDraft = () =>
+  const placeDraft = () => {
+    const unseated = !table?.currentSessionId;
     act(
       'place',
       async () => {
@@ -164,18 +172,28 @@ export function TableDetailV2() {
               note: note.trim() || undefined,
             });
         // A guest typed in after seating has no id yet: the first order exists now, so save them onto it (the server upserts by phone).
-        if (last && seatedFor && !seatedFor.id && seatedFor.phone && !last.customerId) await setOrderCustomer(staff, last.id, { name: seatedFor.name, phone: seatedFor.phone });
+        // Saving the customer moves every open order of the visit onto them, so then the whole visit is read again.
+        if (last && seatedFor && !seatedFor.id && seatedFor.phone && !last.customerId) {
+          last = await setOrderCustomer(staff, last.id, { name: seatedFor.name, phone: seatedFor.phone });
+          visit.reload();
+        }
+        return last;
       },
       'Order placed for the table',
+      (last) => {
+        if (last) patchOrder(last);
+        // The first order opens the visit, and only the table list says which session that is.
+        if (unseated) tables.reload();
+      },
     );
+  };
 
   const endSession = () => {
     if (!table) return;
-    void run(table.id, () => endTableSession(staff, table.id), `${table.name}'s visit ended`).then((ok) => {
-      if (!ok) return;
+    act(table.id, () => endTableSession(staff, table.id), `${table.name}'s visit ended`, (next) => {
       setBilling(false);
-      tables.reload();
-      visit.reload();
+      // The session goes with it, and the visit's read follows the session id.
+      patchTable(next);
     });
   };
 
@@ -296,8 +314,14 @@ export function TableDetailV2() {
                     haptic.commit();
                     act(
                       'seat',
-                      async () => rememberSeatedCustomer((await startTableSession(staff, table.id)).currentSessionId ?? '', customer),
+                      async () => {
+                        const seated = await startTableSession(staff, table.id);
+                        rememberSeatedCustomer(seated.currentSessionId ?? '', customer);
+                        return seated;
+                      },
                       `${table.name} seated`,
+                      // A new visit's session code only comes with the list read.
+                      () => tables.reload(),
                     );
                   }}
                 />
@@ -443,7 +467,7 @@ export function TableDetailV2() {
                                 tone="paper"
                                 disabled={busy}
                                 onConfirm={() =>
-                                  act(order.id, () => rejectOrder(staff, order.id, 'Cancelled from the table'), `${order.reference} cancelled`)
+                                  act(order.id, () => rejectOrder(staff, order.id, 'Cancelled from the table'), `${order.reference} cancelled`, patchOrder)
                                 }
                               />
                             )}
@@ -457,11 +481,7 @@ export function TableDetailV2() {
                               now={now}
                               canEdit={isTableOpen(order.status) && canOrder}
                               paid={billedQty.get(item.id)}
-                              onApply={() => {
-                                visit.reload();
-                                billed.reload();
-                                reloadOrders();
-                              }}
+                              onApply={patchOrder}
                               onResync={() => visit.reload()}
                             />
                           ))}
@@ -515,7 +535,7 @@ export function TableDetailV2() {
                   question="Void the printed code?"
                   confirmLabel="Regenerate"
                   disabled={busy}
-                  onConfirm={() => act(table.id, () => regenerateQr(staff, table.id), `${table.name} has a new code — reprint it`)}
+                  onConfirm={() => act(table.id, () => regenerateQr(staff, table.id), `${table.name} has a new code — reprint it`, patchTable)}
                 />
               </div>
             )}
@@ -539,6 +559,7 @@ export function TableDetailV2() {
                             capacity: nextCapacity,
                           }),
                         'Table updated',
+                        patchTable,
                       );
                     }}
                   />
@@ -564,6 +585,7 @@ export function TableDetailV2() {
                           table.id,
                           () => setTableActive(staff, table.id, !table.isActive),
                           table.isActive ? `${table.name} disabled` : `${table.name} is seating again`,
+                          patchTable,
                         )
                       }
                     >

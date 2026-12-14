@@ -118,7 +118,7 @@ export function NewOrderButton({ className, primary = false }: { className?: str
 export function NewOrderComposer({ onClose }: { onClose: () => void }) {
   const staff = useStaff();
   const push = useToast();
-  const { menu, applyOrder, reloadOrders } = useDashboard();
+  const { menu, applyOrder } = useDashboard();
   const { busy, run } = useCommand();
   const ticket = useTicketDraft(menu);
   const shownTotal = useCountUp(ticket.total, 400);
@@ -216,9 +216,10 @@ export function NewOrderComposer({ onClose }: { onClose: () => void }) {
     answer();
   };
   const reloadTables = tables.reload;
+  const [tablesReadAt] = useState(() => Date.now());
   useEffect(() => {
-    // A table seated since the window opened must read as seated before it's picked.
-    if (ask === 'where' && kind === 'TABLE') reloadTables();
+    // A table seated since the window opened must read as seated before it's picked; the read on opening covers the first half-minute.
+    if (ask === 'where' && kind === 'TABLE' && Date.now() - tablesReadAt > 30_000) reloadTables();
   }, [ask, kind, reloadTables]);
 
   const pickedId = useRef<string | null>(null);
@@ -270,7 +271,6 @@ export function NewOrderComposer({ onClose }: { onClose: () => void }) {
       const order = placed as Order | null;
       if (!ok || !order) return;
       applyOrder(order);
-      reloadOrders();
       haptic.success();
       // Someone may have accepted it on the pass first; either way it's in — say where it actually is.
       push(`${order.reference} placed · ${order.status === 'PENDING' ? 'waiting on the pass' : 'sent to the kitchen'}`, <Check size={16} />);

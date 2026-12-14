@@ -926,7 +926,6 @@ function Terminal({
       if (!ok || !order) return;
       idempotency.current = { payload: '', key: '' };
       applyOrder(order);
-      reloadOrders();
       // A delivery leaves the counter for the courier run: assign, deliver, then settle. It is not paid here.
       if (!isDelivery) setPlaced((p) => [...p, order]);
       // A quick bill is paid as it is rung up: straight to the payment sheet.

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react';
 import { SUBSCRIPTION_ENABLED, fetchSubscription, fetchUsage, isSuspension } from '../api/staff';
 import { deriveNotice, isLockedOut } from '../domain/subscription';
+import { onReturnAfter, RETURN_REFETCH_AFTER_MS } from '../platform/visibility';
 import type { Notice, Subscription, Usage } from '../domain/subscription';
 import { useAuth } from './AuthContext';
 
@@ -102,13 +103,10 @@ export function SubscriptionProvider({ children }: { children: ReactNode }) {
     if (!canView) return;
 
     const timer = setInterval(() => void reload(), REFRESH_MS);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') void reload();
-    };
-    document.addEventListener('visibilitychange', onVisible);
+    const leaveReturn = onReturnAfter(RETURN_REFETCH_AFTER_MS, () => void reload());
     return () => {
       clearInterval(timer);
-      document.removeEventListener('visibilitychange', onVisible);
+      leaveReturn();
     };
   }, [reload, canView]);
 

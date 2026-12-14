@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { clearServiceRequest, listServiceRequests, subscribeToServiceRequests } from '../../api/staff';
 import type { ServiceKind, ServiceRequest } from '../../domain/types';
 import { playNewOrderSound } from '../../platform/sound';
+import { onReturnAfter, RETURN_REFETCH_AFTER_MS } from '../../platform/visibility';
 import { useToast } from '../../state/ToastContext';
 import { Bell, Receipt } from '../icons';
 import { relativeTime } from '../time';
 
 /**
  * Diners at a table asking for a waiter or the bill. Rides the pass's socket room for instant updates; the
- * list is also re-read on mount and whenever the tab comes back to the foreground, which covers anything
+ * list is also re-read on mount and when the tab comes back after 30s or more away, which covers anything
  * missed while offline. Nothing renders while nobody is asking.
  */
 export function ServiceRequests() {
@@ -25,8 +26,7 @@ export function ServiceRequests() {
 
   useEffect(() => {
     reload();
-    const onVisible = () => document.visibilityState === 'visible' && reload();
-    document.addEventListener('visibilitychange', onVisible);
+    const leaveReturn = onReturnAfter(RETURN_REFETCH_AFTER_MS, reload);
     const leave = subscribeToServiceRequests((next) => {
       setRequests((prev) => {
         const old = prev.find((r) => r.sessionId === next.sessionId);
@@ -39,7 +39,7 @@ export function ServiceRequests() {
       });
     }, reload);
     return () => {
-      document.removeEventListener('visibilitychange', onVisible);
+      leaveReturn();
       leave();
     };
   }, [reload]);
