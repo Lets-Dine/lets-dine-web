@@ -8,6 +8,7 @@ import { BRANCHES_ENABLED, ROLES_ENABLED, fetchPlans, listBranches, listCustomRo
 import { fetchIngredients } from '../api/inventory';
 import { fetchSuppliers } from '../api/suppliers';
 import { listPrinters } from '../api/printers';
+import { fetchBilledItems, subscribeToBilled } from '../api/staff';
 import { can } from '../domain/permissions';
 import type { Permission } from '../domain/permissions';
 import type { StaffMember } from '../domain/types';
@@ -124,3 +125,27 @@ function useNarrowed<T>(state: AsyncState<T[]>, keep: (item: T) => boolean): Asy
 /** What the till offers: switched on and not archived. */
 export const useEnabledPaymentMethods = (enabled?: boolean) => useNarrowed(usePaymentMethods(enabled), (m) => m.enabled && !m.archivedAt);
 export const useActiveMoneyAccounts = (enabled?: boolean) => useNarrowed(useMoneyAccounts(enabled), (a) => !a.archivedAt);
+
+/*
+ * What a table visit's split bills already cover, per order line. Read the first time a pass card (or order sheet)
+ * needs it, then kept: it changes only when a bill is taken, which the server announces (`session.billed`).
+ */
+const BILLED = 'billed';
+
+export function useBilledItems(sessionId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: [BILLED, sessionId],
+    queryFn: () => fetchBilledItems(sessionId),
+    enabled,
+    staleTime: Infinity,
+    gcTime: 30 * 60_000,
+  });
+}
+
+/** Keeps the billed cache true: drops a visit's entry when a bill is taken on it, and every entry after a fresh reconnect (events may have been missed). */
+export function watchBilled(): () => void {
+  return subscribeToBilled(
+    (sessionId) => void queryClient.invalidateQueries({ queryKey: [BILLED, sessionId] }),
+    () => void queryClient.invalidateQueries({ queryKey: [BILLED] }),
+  );
+}

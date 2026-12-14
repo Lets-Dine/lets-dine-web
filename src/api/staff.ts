@@ -410,6 +410,9 @@ export function subscribeToQueue(onCreated: (order: Order) => void, onUpdated: (
 /** Live only — the offline demo has no diner-side buttons to raise these. */
 export const listServiceRequests = (): Promise<ServiceRequest[]> => (IS_LIVE_API ? live.listServiceRequests() : Promise.resolve([]));
 export const clearServiceRequest = (sessionId: string, kind: ServiceKind) => live.clearServiceRequest(sessionId, kind);
+export function subscribeToBilled(onBilled: (sessionId: string) => void, onResync: () => void): () => void {
+  return IS_LIVE_API ? live.subscribeToBilled(onBilled, onResync) : () => {};
+}
 export function subscribeToServiceRequests(onChange: (request: ServiceRequest) => void, onResync: () => void): () => void {
   return IS_LIVE_API ? live.subscribeToServiceRequests(onChange, onResync) : () => {};
 }

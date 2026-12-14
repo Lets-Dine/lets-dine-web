@@ -4,7 +4,7 @@ import type { ComponentType } from 'react';
 import { BRANCHES_ENABLED, STAFF_ORDERS_ENABLED, adminMenu, adminRestaurant, isSuspension, listQueue, subscribeToQueue, subscribeToTables } from '../../api/staff';
 import { IS_LIVE_API } from '../../api/http';
 import { resyncAfterFirst } from '../../api/socket';
-import { prefetchSessionLists } from '../../state/queries';
+import { prefetchSessionLists, watchBilled } from '../../state/queries';
 import { ROLE_LABEL } from '../../domain/permissions';
 import type { Permission } from '../../domain/permissions';
 import type { Menu, Order } from '../../domain/types';
@@ -351,6 +351,10 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
     // Every rejoin re-reads the queue to catch what was missed offline, except a first join right behind the page's own read.
     return subscribeToQueue(applyCreated, applyUpdated, resyncAfterFirst(() => ordersAskedAt.current, reloadOrders));
   }, [subscription.locked, reloadOrders, applyCreated, applyUpdated]);
+  useEffect(() => {
+    if (!IS_LIVE_API || subscription.locked) return;
+    return watchBilled();
+  }, [subscription.locked]);
   useEffect(() => {
     if (IS_LIVE_API || subscription.locked || !needsOrders) return;
     reloadOrders();

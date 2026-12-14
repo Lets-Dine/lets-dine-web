@@ -1769,6 +1769,22 @@ export function subscribeToServiceRequests(onChange: (request: ServiceRequest) =
   };
 }
 
+/**
+ * A bill was taken on a table's visit (here or on another device): `onBilled` with that visit's session. Rides the
+ * pass's room like the above; `onResync` on every fresh (re)join, when such events may have been missed.
+ */
+export function subscribeToBilled(onBilled: (sessionId: string) => void, onResync: () => void): () => void {
+  const socket = getSocket();
+  const handleBilled = ({ sessionId }: { sessionId: string }) => onBilled(sessionId);
+  const handleOk = (ack: { scope?: string }) => ack?.scope === 'queue' && onResync();
+  socket.on('session.billed', handleBilled);
+  socket.on('subscribe:ok', handleOk);
+  return () => {
+    socket.off('session.billed', handleBilled);
+    socket.off('subscribe:ok', handleOk);
+  };
+}
+
 /* ── Audit log ─────────────────────────────────────────────────── */
 
 /** §51 — every management action, most recent first, 80 at a time (or 20 as the audit log page scrolls). */

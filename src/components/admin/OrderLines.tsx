@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { comboSummary } from '../../domain/combo';
-import { advanceOrderItem, fetchBilledItems, removeOrderItem, undoOrderItemStart } from '../../api/staff';
+import { advanceOrderItem, removeOrderItem, undoOrderItemStart } from '../../api/staff';
 import {
   ITEM_ADVANCE_LABEL,
   ITEM_STATUS_LABEL,
@@ -14,7 +14,7 @@ import type { Focus } from '../../domain/orderStatus';
 import { formatMoney } from '../../domain/money';
 import type { Dish, ItemStatus, Menu, Order, OrderItem, OrderItemAddOn } from '../../domain/types';
 import { useAuth, useStaff } from '../../state/AuthContext';
-import { useAsync } from '../../state/useAsync';
+import { useBilledItems } from '../../state/queries';
 import { cx } from '../ui';
 import { Minus, Plus } from '../icons';
 import { ADMIN_TINY, Confirm, INPUT_BOX, useCommand } from './kit';
@@ -22,10 +22,11 @@ import { ADMIN_TINY, Confirm, INPUT_BOX, useCommand } from './kit';
 /**
  * How much of each line of a table order a split share has already paid, by order-line id. Read only while `enabled`
  * (a card is open, the sheet is up) so a closed card costs nothing; empty off the live backend and for any order that isn't a table's.
+ * Cached per visit: re-opening a card, or another card on the same table, reads no more until a bill is taken.
  */
 export function useBilledQuantities(order: Order, enabled: boolean): Map<string, number> {
   const wanted = enabled && Boolean(order.tableId);
-  const billed = useAsync(() => (wanted ? fetchBilledItems(order.sessionId) : Promise.resolve(null)), [order.sessionId, order.updatedAt, wanted]);
+  const billed = useBilledItems(order.sessionId, wanted);
   return useMemo(() => new Map((wanted ? (billed.data ?? []) : []).map((b) => [b.orderItemId, b.quantity])), [billed.data, wanted]);
 }
 
