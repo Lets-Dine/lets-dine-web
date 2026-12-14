@@ -51,6 +51,8 @@ export function joinRoom(event: string, payload: unknown, onResync: () => void):
   const client = getSocket();
   const scope = event.replace(/^subscribe:/, '');
   let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The server confirmed this room before the connection dropped — only then does a recovered reconnect still hold it. */
+  let joined = false;
 
   const clearRetry = () => {
     if (retryTimer) {
@@ -64,7 +66,12 @@ export function joinRoom(event: string, payload: unknown, onResync: () => void):
     client.emit(event, payload);
   };
 
-  client.on('connect', join);
+  // A recovered reconnect (the server's connection state recovery) kept the rooms joined before the drop and replayed
+  // what they missed: no re-join, and so no resync read. A fresh connection, or a room asked for while offline, joins.
+  const onConnect = () => {
+    if (!(client.recovered && joined)) join();
+  };
+  client.on('connect', onConnect);
   if (client.connected) join();
 
   // ponytail: matched by scope only, not a per-instance id — two simultaneous
@@ -74,11 +81,13 @@ export function joinRoom(event: string, payload: unknown, onResync: () => void):
   const handleOk = (ack: { scope?: string }) => {
     if (ack?.scope !== scope) return;
     clearRetry();
+    joined = true;
     onResync();
   };
   const handleError = (error: { scope?: string; message?: string }) => {
     if (error?.scope !== scope) return;
     console.warn(`[socket] ${event} failed`, error);
+    joined = false; // refused, or put out of the room (a suspension): a recovered reconnect must ask again
     clearRetry();
     retryTimer = setTimeout(join, SUBSCRIBE_RETRY_MS);
   };
@@ -87,7 +96,7 @@ export function joinRoom(event: string, payload: unknown, onResync: () => void):
 
   return () => {
     clearRetry();
-    client.off('connect', join);
+    client.off('connect', onConnect);
     client.off('subscribe:ok', handleOk);
     client.off('subscribe:error', handleError);
   };
