@@ -3,13 +3,13 @@ import { Sheet } from './Sheet';
 import { SheetHeader } from './delivery';
 import { BTN_GHOST, cx } from '../ui';
 import { IS_LIVE_API } from '../../api/http';
-import { subscribeToTicketChanges } from '../../api/kitchen';
+import { subscribeToPrintQueue } from '../../api/kitchen';
 import { claimJob, listPendingJobs, markJobFailed, markJobPrinted } from '../../api/printers';
 import type { PrintJob } from '../../api/printers';
 import { buildJobSlip } from '../../printing/escpos';
 import type { Paper } from '../../printing/escpos';
 import { connect, listLocalDevices, printRaw, targetOf } from '../../printing/qz';
-import { answerReceiptPrinter, clearFailure, setPickerReady, getState, pruneFailures, recordFailure, retryAll, subscribe, useStore } from '../../printing/store';
+import { answerReceiptPrinter, clearFailure, setPickerReady, getState, pruneFailures, recordFailure, retryAll, useStore } from '../../printing/store';
 import { useAuth } from '../../state/AuthContext';
 import { Alert } from '../icons';
 import { ADMIN_GHOST } from './kit';
@@ -17,7 +17,10 @@ import { usePrinters } from '../../state/queries';
 
 /** After a failed slip, wait this long before trying the same job again on its own. */
 const RETRY_AFTER_MS = 30_000;
-const POLL_MS = 30_000;
+/** Mirrors the server's claim TTL: a slip another PC or phone holds becomes ours to take this long after its claim. */
+const CLAIM_TTL_MS = 5 * 60_000;
+// ponytail: a slow safety net under the events and the timers below, for whatever they could still miss. Drop it if it never fires usefully.
+const SAFETY_LOOK_MS = 5 * 60_000;
 
 const SLIP_LABEL = { KITCHEN: 'KOT', BAR: 'BOT' } as const;
 const PAPER: Record<PrintJob['printer']['paperWidth'], Paper> = { MM80: '80mm', MM58: '58mm' };
@@ -101,12 +104,25 @@ async function pump(): Promise<void> {
     return;
   }
   working = true;
+  // When to look next with no event: the earliest moment something waiting here could print.
+  let next = Date.now() + SAFETY_LOOK_MS;
   try {
     do {
       again = false;
       if (!getState().agentOn) break;
       const jobs = await withTimeout(listPendingJobs(), LOAD_TIMEOUT_MS, 'Loading print jobs').catch(() => null);
-      if (!jobs) break;
+      if (!jobs) {
+        next = Math.min(next, Date.now() + RETRY_AFTER_MS);
+        break;
+      }
+      // Held (by another PC, the phone that placed the order, or this PC after a claim whose answer was lost): free to
+      // take once that claim goes stale. A slip already out here only needs reporting, covered below.
+      // Only a claim still fresh: a stale one was ours to take this pass, and if this PC couldn't print it, a failure or
+      // retry above decides when it tries again (else a slip only another device can print would be looked at in a loop).
+      for (const job of jobs) {
+        const staleAt = job.claimedAt ? Date.parse(job.claimedAt) + CLAIM_TTL_MS + 1000 : 0;
+        if (staleAt > Date.now() && !printedLocally.has(job.id)) next = Math.min(next, staleAt);
+      }
       pruneFailures(new Set(jobs.map((j) => j.id)));
       const here = jobs.some((job) => job.printer.link === 'BLUETOOTH')
         ? await listLocalDevices()
@@ -119,11 +135,28 @@ async function pump(): Promise<void> {
     } while (again);
   } finally {
     working = false;
+    // Scheduled even if the pass threw, so the next look is never lost.
+    const now = Date.now();
+    // A failed slip retries at its time; one already due that still didn't print (held elsewhere meanwhile) waits a
+    // full retry rather than being looked at again at once.
+    for (const problem of getState().failed) next = Math.min(next, problem.retryAt > now ? problem.retryAt : now + RETRY_AFTER_MS);
+    // Printed here but not yet reported: report again soon.
+    if (printedLocally.size) next = Math.min(next, now + RETRY_AFTER_MS);
+    if (active && getState().agentOn) lookAt(next);
   }
 }
 
 let working = false;
 let again = false;
+let lookTimer: ReturnType<typeof setTimeout> | undefined;
+/** The agent is mounted and running: a pass that ends after it stops (sign-out, switched off) schedules nothing. */
+let active = false;
+
+/** The one pending look-again, replaced by every pass. */
+function lookAt(at: number): void {
+  clearTimeout(lookTimer);
+  lookTimer = setTimeout(() => void pump(), Math.max(0, at - Date.now()));
+}
 
 /**
  * Prints the branch's kitchen and bar slips from whichever admin page is open on a PC that has "Use this PC to
@@ -147,15 +180,15 @@ export function PrintAgent() {
     if (!running) return;
     // Connect up front so QZ's "allow this site" prompt appears now, not in the middle of the first order.
     connect().catch(() => {});
+    active = true;
     void pump();
-    // A ticket event means jobs were just queued; the socket's (re)join and a slow poll cover anything missed.
-    const leave = subscribeToTicketChanges(() => void pump());
-    const unsubscribe = subscribe(() => void pump());
-    const poll = setInterval(() => void pump(), POLL_MS);
+    // Reads the queue only when slips were queued (the server says so), after a fresh rejoin, or when a pass above
+    // scheduled a look (a failed slip's retry, another device's claim going stale) — not on every ticket move.
+    const leave = subscribeToPrintQueue(() => void pump());
     return () => {
+      active = false;
       leave();
-      unsubscribe();
-      clearInterval(poll);
+      clearTimeout(lookTimer);
     };
   }, [running]);
 
@@ -176,7 +209,14 @@ export function PrintAgent() {
         </p>
         <p className="text-[12.5px] text-ink-4">{failed[0].error}</p>
       </div>
-      <button type="button" className={ADMIN_GHOST} onClick={retryAll}>
+      <button
+        type="button"
+        className={ADMIN_GHOST}
+        onClick={() => {
+          retryAll();
+          void pump();
+        }}
+      >
         Retry
       </button>
     </div>

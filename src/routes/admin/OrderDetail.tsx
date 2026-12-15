@@ -5,6 +5,7 @@ import { addOrderItem, fetchOrder, listPayments, reprintKitchenTickets } from '.
 import { formatMoney } from '../../domain/money';
 import { STATUS_LABEL, billableItems, canChangeCustomer, focusMap, unpaidTotal } from '../../domain/orderStatus';
 import type { Order, OrderStatus, Payment } from '../../domain/types';
+import type { DeliveryAssignment } from '../../domain/delivery';
 import { ChevronDown, ChevronLeft, Contact, Plus, Printer, RupeeCoin } from '../../components/icons';
 import { DishOptionsDialog } from '../../components/admin/DishOptionsDialog';
 import { DishTilePicker, LineNote, useTicketDraft } from '../../components/admin/DishTilePicker';
@@ -28,6 +29,8 @@ import { OrderCustomer } from '../../components/admin/OrderCustomer';
 import { useToast } from '../../state/ToastContext';
 import { useAsync } from '../../state/useAsync';
 import { useNow } from '../../state/useNow';
+import { usePaymentMethods } from '../../state/queries';
+import { flowOf } from '../../api/moneyAccounts';
 import { useDashboard } from './AdminLayout';
 
 /**
@@ -82,8 +85,11 @@ export function OrderDetail() {
 
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
 
-/** A stage's name on the line is its status name, except the first stop, which is stamped with when it was placed. */
-const STOP_LABEL: Partial<Record<OrderStatus, string>> = { PENDING: 'Placed' };
+/**
+ * A stage's name on the line is its status name, except the first stop, stamped with when it was placed, and a delivery's
+ * settle stop, which it reaches the moment the courier hands the food over (settling is the step after it).
+ */
+const STOP_LABEL: Partial<Record<OrderStatus, string>> = { PENDING: 'Placed', SETTLE: 'Delivered' };
 
 interface Stop {
   key: string;
@@ -92,8 +98,8 @@ interface Stop {
   state: 'done' | 'now' | 'next' | 'void';
 }
 
-/** The stops this order passes through, stamped with a time where the order records one. */
-function stopsOf(order: Order): Stop[] {
+/** The stops this order passes through, stamped with a time where the order (or a delivery's courier run) records one. */
+function stopsOf(order: Order, run: DeliveryAssignment | null): Stop[] {
   if (order.status === 'CANCELLED')
     return [
       { key: 'PENDING', label: 'Placed', at: order.createdAt, state: 'done' as const },
@@ -102,7 +108,13 @@ function stopsOf(order: Order): Stop[] {
     ];
   const stages = stagesFor(order);
   const at = Math.max(0, stages.indexOf(order.status));
-  const times: Partial<Record<OrderStatus, string | null>> = { PENDING: order.createdAt, ACCEPTED: order.acceptedAt, COMPLETED: order.completedAt };
+  const times: Partial<Record<OrderStatus, string | null>> = {
+    PENDING: order.createdAt,
+    ACCEPTED: order.acceptedAt,
+    OUT_FOR_DELIVERY: run?.assignedAt ?? null,
+    SETTLE: run?.deliveredAt ?? null,
+    COMPLETED: order.completedAt,
+  };
   return stages.map((s, i) => ({
     key: s,
     label: STOP_LABEL[s] ?? STATUS_LABEL[s],
@@ -115,8 +127,8 @@ function stopsOf(order: Order): Stop[] {
  * Where the order is on its way, said once: one line of stops, the current one lit, each stamped with its time where the
  * order records one. On a phone only the stop the order is at keeps its name, but every stop keeps its time.
  */
-function StageLine({ order }: { order: Order }) {
-  const stops = stopsOf(order);
+function StageLine({ order, run }: { order: Order; run: DeliveryAssignment | null }) {
+  const stops = stopsOf(order, run);
   return (
     <ol aria-label="Order stages" className="grid" style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}>
       {stops.map((s, i) => {
@@ -240,9 +252,7 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
     ).then(() => onResync());
   const printBill = (bill: Payment) =>
     printReceipt(
-      {
-        name: order.orderType === 'DELIVERY' ? 'Delivery' : order.orderType === 'PICKUP' ? 'Pick up' : (order.tableName ?? order.floorVisitorName ?? 'Quick sale'),
-      },
+      { name: receiptName },
       bill.items.map((i) => ({
         dishNameSnapshot: i.dishNameSnapshot,
         quantity: i.quantity,
@@ -265,9 +275,7 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
   // The guest asks for the bill, before or after paying: print what the order totals to.
   const printRunningBill = () =>
     printReceipt(
-      {
-        name: order.tableName ?? order.floorVisitorName ?? (order.orderType === 'DELIVERY' ? 'Delivery' : order.orderType === 'PICKUP' ? 'Pick up' : 'Quick sale'),
-      },
+      { name: receiptName },
       billableItems(order.items).map((i) => ({
         dishNameSnapshot: i.dishNameSnapshot,
         quantity: i.quantity,
@@ -288,15 +296,22 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
   const focus = useMemo(() => focusMap([order], now).get(order.id) ?? null, [order, now]);
 
   const isDelivery = order.orderType === 'DELIVERY';
+  const isPickup = order.orderType === 'PICKUP';
+  const onFloor = Boolean(order.floorName || order.floorVisitorName);
+  // Rung up at the counter: no table, no floor spot, not going anywhere.
+  const isQuick = !isDelivery && !isPickup && !order.tableId && !onFloor;
   const money = (n: number) => formatMoney(n, order.currency);
-  const place = isDelivery
-    ? order.deliveryCustomerName || 'Guest'
-    : order.orderType === 'PICKUP'
-      ? 'Pick up'
-      : (order.tableName ?? order.floorVisitorName ?? (order.floorName ? 'Floor order' : 'Quick sale'));
-  const kind = isDelivery ? 'Delivery' : order.orderType === 'PICKUP' ? 'Pick up' : order.floorName || (order.floorVisitorName ? 'Floor' : 'Dine-in');
+  const guest = isDelivery ? order.deliveryCustomerName : order.customerName;
+  const phone = isDelivery ? order.deliveryPhone : order.customerPhone;
+  // The heading is where the food goes: the table or the floor spot, else whoever it is for (a delivery, a pick-up, a
+  // named quick sale), else what kind of order it is.
+  const kind = isDelivery ? 'Delivery' : isPickup ? 'Pick up' : isQuick ? 'Quick sale' : order.floorName || (onFloor ? 'Floor' : 'Dine-in');
+  const place = order.tableName ?? order.floorVisitorName ?? (onFloor ? 'Floor order' : guest || kind);
   // The seat, minus whatever the heading and the kind already said.
   const seat = isDelivery ? '' : [order.floorName, order.floorVisitorName, order.tableName].filter((s) => s && s !== place && s !== kind).join(' · ');
+  const courierName = courierRun ? (courierRun.riderName ?? courierRun.partnerName ?? 'the courier') : null;
+  // What a printed bill is headed with: where it went, else what kind of order it is (the guest prints on its own line).
+  const receiptName = order.tableName ?? order.floorVisitorName ?? kind;
   const cancelled = order.status === 'CANCELLED';
   const canAddDishes = live && Boolean(order.tableId) && allows('orders:advance');
   // Counted in plates, as the bill counts them: four of one dish is four plates.
@@ -304,8 +319,6 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
   const dishCount = billable.reduce((n, i) => n + i.quantity, 0);
   const outCount = billable.filter((i) => i.status === 'READY' || i.status === 'SERVED').reduce((n, i) => n + i.quantity, 0);
   const editCustomer = canChangeCustomer(order);
-  const guest = isDelivery ? order.deliveryCustomerName : order.customerName;
-  const phone = isDelivery ? order.deliveryPhone : order.customerPhone;
   const due = cancelled || order.paidAt ? 0 : anyShare ? unpaidTotal(order, paidQty) : order.total;
   const payments = [...(bills.data ?? [])].sort((x, y) => Date.parse(x.createdAt) - Date.parse(y.createdAt));
 
@@ -330,12 +343,20 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
   const nextMove = move ?? (canPayHere ? payButton(true) : null);
 
   // The stage line names the status; this line only adds what it can't show. Money is said by the bill and the pay control.
+  // Once the food has left the kitchen, the line says who has it and what is owed on it instead of counting plates.
+  const held = courierRun?.status === 'DELIVERED' ? (courierRun.cashCollected ?? 0) : 0; // unrecorded: say nothing about it
   const sentence =
     order.status === 'PENDING'
       ? 'Waiting for someone to accept it'
-      : !cancelled && order.acceptedAt && dishCount > 0 && order.status !== 'COMPLETED'
-        ? `${outCount} of ${dishCount} ${dishCount === 1 ? 'plate' : 'plates'} out of the kitchen`
-        : null;
+      : order.status === 'OUT_FOR_DELIVERY' && courierRun
+        ? `On the way with ${courierName}`
+        : order.status === 'SETTLE' && held > 0
+          ? `${money(held)} with ${courierName} until it is settled`
+          : isPickup && order.status === 'READY'
+            ? `Waiting for ${guest || 'the guest'} to collect it`
+            : !cancelled && order.acceptedAt && dishCount > 0 && order.status !== 'COMPLETED' && order.status !== 'OUT_FOR_DELIVERY' && order.status !== 'SETTLE'
+              ? `${outCount} of ${dishCount} ${dishCount === 1 ? 'plate' : 'plates'} out of the kitchen`
+              : null;
 
   const prints = [
     { key: 'slip', label: 'Order slip', run: () => printOrderSlip(order) },
@@ -402,7 +423,9 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
       </Slip>
     ) : null;
 
-  const hasGuestBand = isDelivery || Boolean(order.customerId || guest || phone || editCustomer);
+  // A pick-up always says who collects it, even if that is "no name taken": it is how the counter hands the right bag over.
+  const hasGuestBand = isDelivery || isPickup || Boolean(order.customerId || guest || phone || editCustomer);
+  const noGuest = isPickup && !order.customerId && !guest && !editCustomer;
 
   return (
     <div className="mx-auto w-full max-w-[1320px]">
@@ -425,7 +448,8 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
               )}
             </h1>
             <p className="mt-3 text-[14px] text-ink-3 tnum">
-              <span className="font-mono text-ink-2">{order.reference}</span> · {kind}
+              <span className="font-mono text-ink-2">{order.reference}</span>
+              {kind !== place && ` · ${kind}`}
               {seat && ` · ${seat}`} · placed {clock(order.createdAt)}, {relativeTime(order.createdAt)}
             </p>
             {sentence && <p className="mt-4 text-[clamp(17px,2vw,20px)] font-medium leading-snug text-ink-2 tnum">{sentence}</p>}
@@ -481,7 +505,7 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
         </div>
 
         <div className="mt-8">
-          <StageLine order={order} />
+          <StageLine order={order} run={courierRun ?? null} />
         </div>
       </header>
 
@@ -526,15 +550,20 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
                     <Fact
                       k="Courier"
                       v={
-                        <span className="inline-flex flex-wrap items-center gap-x-2">
+                        <>
                           <CourierTag run={courierRun} />
-                          {courierRun.status === 'ASSIGNED' && courierRun.cashToCollect > 0 && <span className="text-[12.5px] text-ink-3">{money(courierRun.cashToCollect)} cash to collect</span>}
-                        </span>
+                          {courierRun.courierFee > 0 && <span className="mt-1 block text-[12.5px] text-ink-3 tnum">Courier fee {money(courierRun.courierFee)}</span>}
+                        </>
                       }
                     />
                   )}
+                  {courierRun && <Fact k={courierRun.status === 'DELIVERED' ? 'Collected at the door' : 'At the door'} v={<DoorCash run={courierRun} money={money} />} />}
                   {order.deliveryNote && <Fact k="Note" v={<span className="italic text-gold-ink">“{order.deliveryNote}”</span>} />}
                 </dl>
+              ) : noGuest ? (
+                <p className="text-[14px] text-ink-3">
+                  {live && !cancelled ? `No name taken for this pick-up. Hand it over by the reference, ${order.reference}.` : 'No name was taken for this pick-up.'}
+                </p>
               ) : (
                 <OrderCustomer order={order} onApply={onApply} editable={editCustomer} />
               )}
@@ -649,6 +678,53 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
       {sheets}
       <PayOrderHost order={payingOrder} onClose={() => setPayingId(null)} onPaid={onResync} />
     </div>
+  );
+}
+
+/**
+ * The cash side of a courier run. Out: what the courier is to take at the door, or that nothing is owed. Delivered: what
+ * actually came back and how the guest paid, with any gap against what was expected said plainly.
+ */
+function DoorCash({ run, money }: { run: DeliveryAssignment; money: (n: number) => string }) {
+  const methods = usePaymentMethods();
+  if (run.status === 'ASSIGNED') {
+    return run.cashToCollect > 0 ? <span className="tnum">Collect {money(run.cashToCollect)}</span> : <span>Nothing for the courier to collect</span>;
+  }
+  const chosen = run.paymentMethodConfigId ? (methods.data?.find((m) => m.id === run.paymentMethodConfigId) ?? null) : null;
+  // A card or QR payment at the door goes straight to the restaurant, never through the courier, and the whole bill is
+  // booked to it (the courier's cash stays 0). A method that can't be looked up here (no access, since removed) with no
+  // cash recorded is the same case.
+  const nonCash = chosen ? flowOf(chosen.kind) !== 'cash' : Boolean(run.paymentMethodConfigId) && !run.cashCollected;
+  if (nonCash) {
+    return (
+      <>
+        <span className="tnum">
+          {money(run.cashToCollect)}
+          {chosen && <span className="font-normal text-ink-3"> · {chosen.name}</span>}
+        </span>
+        <span className="mt-1 block text-[12.5px] text-ink-3">Paid straight to the restaurant, not through the courier</span>
+      </>
+    );
+  }
+  // Null is not zero: the amount was never recorded, so no figure and no gap is claimed.
+  if (run.cashCollected === null) return <span className="text-ink-3">Not recorded</span>;
+  const collected = run.cashCollected;
+  const method = chosen?.name ?? null;
+  // A gap only means something against cash the courier was meant to collect.
+  const gap = run.cashToCollect > 0 ? collected - run.cashToCollect : 0;
+  if (run.cashToCollect === 0 && collected === 0) return <span>Nothing collected by the courier</span>;
+  return (
+    <>
+      <span className="tnum">
+        {money(collected)}
+        {method && <span className="font-normal text-ink-3"> · {method}</span>}
+      </span>
+      {gap !== 0 && (
+        <span className={cx('mt-1 block text-[12.5px] font-semibold tnum', gap < 0 ? 'text-berry-ink' : 'text-gold-ink')}>
+          {money(Math.abs(gap))} {gap < 0 ? 'short of' : 'over'} the {money(run.cashToCollect)} expected
+        </span>
+      )}
+    </>
   );
 }
 

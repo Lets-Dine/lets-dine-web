@@ -177,19 +177,22 @@ export function OrderRounds({
                   >
                     {state.label}
                   </span>
-                  {t?.printError && !t.readyAt && !t.acknowledgedAt && (
+                  {t && !t.printedAt && !t.readyAt && !t.acknowledgedAt && (
                     <button
                       type="button"
                       onClick={() =>
                         retryFailedPrints(order.id).then(
-                          () => {
-                            push('Slip queued to print again', '🖨️');
+                          ({ jobs, held }) => {
+                            // Say what really happened rather than claim it went out.
+                            if (jobs > 0) push('Slip queued to print again', '🖨️');
+                            else if (held > 0) push(`A printer is printing this ${code} right now. If it doesn't come out, resend in a minute.`, '🖨️');
+                            else push(`No printer takes this ${code}. Check Settings → Printing: a printer must be on and set to print it.`, '⚠️');
                             onResync();
                           },
                           (e: Error) => push(e.message, '⚠️'),
                         )
                       }
-                      aria-label={`Resend ${code} ${t.number} and any other failed slips`}
+                      aria-label={`Resend ${code} ${t.number} and any other unprinted slips`}
                       className="text-[12.5px] font-semibold text-flame-1 underline-offset-4 transition-colors hover:underline"
                     >
                       Resend

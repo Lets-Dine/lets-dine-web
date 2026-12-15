@@ -51,6 +51,9 @@ export interface PrintJob {
   orderId: string;
   attempts: number;
   lastError: string | null;
+  /** Who holds the job and since when; null while nobody does. */
+  claimedAt: string | null;
+  claimedBy: string | null;
   printer: {
     id: string;
     name: string;

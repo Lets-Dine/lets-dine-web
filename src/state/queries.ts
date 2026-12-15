@@ -142,10 +142,16 @@ export function useBilledItems(sessionId: string, enabled: boolean) {
   });
 }
 
-/** Keeps the billed cache true: drops a visit's entry when a bill is taken on it, and every entry after a fresh reconnect (events may have been missed). */
+/**
+ * Keeps the billed cache true: drops a visit's entry when a bill is taken on it. After a fresh (not recovered) reconnect
+ * events may have been missed, so every billed entry goes, and the session lists too (edited on another device meanwhile).
+ */
 export function watchBilled(): () => void {
   return subscribeToBilled(
     (sessionId) => void queryClient.invalidateQueries({ queryKey: [BILLED, sessionId] }),
-    () => void queryClient.invalidateQueries({ queryKey: [BILLED] }),
+    () => {
+      void queryClient.invalidateQueries({ queryKey: [BILLED] });
+      for (const name of [MONEY_ACCOUNTS.name, PAYMENT_METHODS.name]) void queryClient.invalidateQueries({ queryKey: [SCOPE, name] });
+    },
   );
 }

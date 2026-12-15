@@ -878,8 +878,8 @@ export async function reprintKitchenTickets(orderId: string): Promise<{ jobs: nu
 }
 
 /** Puts an order's failed kitchen slips back in the print queue. Resolves to how many tickets were requeued. */
-export async function retryFailedPrints(orderId: string): Promise<{ jobs: number }> {
-  return apiRequest<{ jobs: number }>(`/restaurant/orders/${orderId}/retry-failed-prints`, { method: 'POST', headers: authHeaders() });
+export async function retryFailedPrints(orderId: string): Promise<{ jobs: number; held: number }> {
+  return apiRequest<{ jobs: number; held: number }>(`/restaurant/orders/${orderId}/retry-failed-prints`, { method: 'POST', headers: authHeaders() });
 }
 
 /** Takes somebody off the team. Their history stays; they can no longer sign in to this restaurant. */

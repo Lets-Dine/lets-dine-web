@@ -124,6 +124,21 @@ export function subscribeToTicketChanges(onChange: () => void, onResync: () => v
   };
 }
 
+/**
+ * Slips were queued on this branch (`print.queued`, on the pass's room), or the room was freshly (re)joined and some
+ * may have been missed: either way the printing PC reads its queue. A recovered reconnect replays the event instead.
+ */
+export function subscribeToPrintQueue(onQueued: () => void): () => void {
+  const socket = getSocket();
+  const handleOk = (ack: { scope?: string }) => ack?.scope === 'queue' && onQueued();
+  socket.on('print.queued', onQueued);
+  socket.on('subscribe:ok', handleOk);
+  return () => {
+    socket.off('print.queued', onQueued);
+    socket.off('subscribe:ok', handleOk);
+  };
+}
+
 /** A station finished a ticket — the floor should come and get it. Rides the pass's room, like the warning above. */
 export function subscribeToTicketReady(onReady: (ticket: KitchenTicket) => void): () => void {
   const socket = getSocket();

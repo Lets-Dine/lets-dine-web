@@ -20,7 +20,6 @@ import { formatMoney } from '../../domain/money';
 import type { Order, OrderStatus } from '../../domain/types';
 import { useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
-import { useRefreshOnOrderChange } from '../../state/useRefreshOnOrderChange';
 import { useNow } from '../../state/useNow';
 import { Change, Loading, Segmented } from '../../components/admin/kit';
 import { useCountUp } from '../../components/admin/profile';
@@ -92,12 +91,7 @@ export function DashboardV2() {
     [staff, compareBranches, branchesNear],
   );
   // A plan without analytics answers these with FEATURE_LOCKED. That is the plan talking, not something broken.
-  // Today's figures come from the server, so they are re-read as orders move — otherwise a screen left open all shift goes stale.
-  useRefreshOnOrderChange(queue, () => {
-    revenue.reload();
-    orderComparison.reload();
-    topDishes.reload();
-  });
+  // Read once when the dashboard opens, never on their own after that: reloading the page shows the latest.
   const analyticsLocked = isFeatureLocked(revenue.error) || isFeatureLocked(orderComparison.error);
   const trendLocked = isFeatureLocked(trend.error);
   const branchesLocked = isFeatureLocked(branchPerformance.error);
