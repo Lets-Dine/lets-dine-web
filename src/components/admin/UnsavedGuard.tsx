@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useBlocker, useNavigate } from 'react-router-dom';
 import { ADMIN_GHOST, ADMIN_PRIMARY } from './kit';
 
@@ -28,8 +29,9 @@ export function useUnsavedGuard(dirty: boolean): { dialog: ReactNode; leave: (to
     skipped.current = true;
   };
 
+  // Portalled so an animated (transformed) page wrapper can't turn `fixed` into "pinned to the page".
   const dialog =
-    blocker.state === 'blocked' ? (
+    blocker.state === 'blocked' ? createPortal(
       <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" role="presentation" onClick={blocker.reset}>
         <div
           className="animate-pop w-full max-w-sm rounded-3xl bg-surface p-5 text-ink shadow-deep ring-1 ring-hairline ring-inset sm:p-6"
@@ -51,7 +53,8 @@ export function useUnsavedGuard(dirty: boolean): { dialog: ReactNode; leave: (to
             </button>
           </div>
         </div>
-      </div>
+      </div>,
+      document.body,
     ) : null;
 
   return {

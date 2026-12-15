@@ -7,6 +7,7 @@ import { useStaff } from '../../state/AuthContext';
 import { PaymentSheet } from './PaymentSheet';
 import { TablePaySheet } from './TablePaySheet';
 import { useCommand } from './kit';
+import { isOrderable } from './DishOptionsDialog';
 
 /**
  * Takes payment for the one order a screen is paying: a table order opens its table's sheet on this order's
@@ -18,7 +19,7 @@ export function PayOrderHost({ order, onClose, onPaid }: { order: Order | null; 
   const { menu } = useDashboard();
   const staff = useStaff();
   const { pending, run } = useCommand();
-  const dishes = useMemo(() => menu.dishes.filter((d) => !d.isArchived && d.isAvailable), [menu.dishes]);
+  const dishes = useMemo(() => menu.dishes.filter(isOrderable), [menu.dishes]);
   // A table order whose visit has ended can no longer be paid as part of the table's tab; it is billed on its own, like a floor order.
   // Decided once, when this order starts being paid: paying the last share ends the visit, and re-deciding then would drop the
   // table sheet (and its "paid" screen) and open a second, whole-order payment sheet for the same order.

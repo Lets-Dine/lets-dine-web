@@ -23,7 +23,7 @@ import { placeName } from '../domain/location';
 import { PinMap } from '../components/PinMap';
 import type { LatLng } from '../domain/location';
 import type { PublicBranch } from '../domain/types';
-import { BillLines, PAGE, SPLIT, addOnLabels, lineUnitPrice, useBill, variantLabel } from './Cart';
+import { BillLines, PAGE, SPLIT, addOnLabels, lineUnitPrice, useBill, variantLabel, whatsappMessage, whatsappUrl } from './Cart';
 import { useRestaurant } from './RestaurantLayout';
 import { TopBar } from './Shell';
 
@@ -41,15 +41,16 @@ export function Checkout() {
   const phoneMode = customer !== null || guest;
   // §22/§16b — `customer` is the one field exclusive to a delivery session (a floor
   // session also has a null `table`, so that alone can't be the delivery check).
-  // A phone-number visit is delivery or pick-up, chosen here: delivery needs the restaurant to take delivery orders in the app,
+  // A phone-number visit is delivery or pick-up, chosen here: delivery may be in-app or WhatsApp,
   // pick-up needs its own switch. With only one on there is nothing to choose.
-  const canDeliver = menu.restaurant.deliveryEnabled !== false && menu.restaurant.deliveryChannel !== 'WHATSAPP';
+  const canDeliver = menu.restaurant.deliveryEnabled !== false;
   const canPickup = menu.restaurant.pickupEnabled === true;
   // With both on, nothing is preselected: a returning customer is not assumed to want what they ordered last time.
   const [chosen, setChosen] = useState<'DELIVERY' | 'PICKUP' | null>(null);
   const fulfilment = canDeliver && canPickup ? chosen : canPickup ? 'PICKUP' : 'DELIVERY';
   const isPickup = phoneMode && fulfilment === 'PICKUP';
   const isDelivery = phoneMode && fulfilment === 'DELIVERY';
+  const isWhatsappDelivery = isDelivery && menu.restaurant.deliveryChannel === 'WHATSAPP';
   const isFloor = floor !== null;
   // §16b — every dine-in order (table or floor) captures who it's for; only delivery
   // already has an identity, tied to the session by phone from the start.
@@ -66,7 +67,7 @@ export function Checkout() {
   const guestBranch = choices.find((c) => c.slug === pickedBranch) ?? choices.find((c) => c.isDefault) ?? choices[0];
   const startedVisit = useRef<DeliverySessionResult | null>(null);
   const who = customer ?? (guest ? { name: guestName.trim(), phone: guestPhone.trim() } : null);
-  const guestReady = !guest || isValidPhone(guestPhone);
+  const guestReady = !guest || isWhatsappDelivery || isValidPhone(guestPhone);
   usePageTitle(`Checkout · ${menu.restaurant.name}`);
   const cart = useCart();
   const { orders: sessionOrders, rememberOrder } = useSessionOrders();
@@ -107,7 +108,7 @@ export function Checkout() {
   const lockedOrder = isDineIn && !isFloor ? sessionOrders.find((o) => o.customerId) : undefined;
   const identityReady = !isDineIn || Boolean(lockedOrder) || (Boolean(dinerIdentity) && !editingIdentity);
   const placeReady = !isFloor || floorPlace.trim().length > 0;
-  const canSubmit = !submitting && !sessionEnded && !needsChoice && guestReady && (!isDelivery || address.trim().length > 0) && identityReady && placeReady;
+  const canSubmit = !submitting && !sessionEnded && !needsChoice && guestReady && (!isDelivery || address.trim().length > 0 || (isWhatsappDelivery && pin !== null)) && identityReady && placeReady;
 
   // The exact spot is saved at once; the place name is a label looked up after, and optional. Only the
   // newest lookup may write the box, so dragging the pin around never lands an old name.
@@ -171,6 +172,29 @@ export function Checkout() {
 
   const placeOrder = async () => {
     if (!canSubmit) return;
+    if (isWhatsappDelivery) {
+      haptic.select();
+      rememberPlace({ address: address.trim() || 'Pinned location', pin });
+      window.open(
+        whatsappUrl(
+          menu.restaurant.whatsappNumber ?? '',
+          whatsappMessage({
+            menu,
+            cart: cart.lines,
+            bill,
+            name: who?.name ?? '',
+            phone: who?.phone ?? '',
+            address,
+            pin,
+            note,
+            menuUrl: `${window.location.origin}${base}?ref=order`,
+          }),
+        ),
+        '_blank',
+        'noopener',
+      );
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
@@ -221,6 +245,49 @@ export function Checkout() {
       setSubmitting(false);
     }
   };
+
+  if (needsChoice) {
+    const fee = menu.restaurant.deliveryFeeAmount ?? 0;
+    const viaWhatsapp = menu.restaurant.deliveryChannel === 'WHATSAPP';
+    return (
+      <main className={SHELL}>
+        <TopBar title="Your order" subtitle={identityLabel} fallbackTo={`${base}/cart`} width={PAGE} />
+        <div className={cx(PAGE, 'flex flex-col gap-7 pt-8 lg:max-w-xl')}>
+          <header className="animate-rise flex flex-col gap-2">
+            <span className={cx(EYEBROW, 'text-flame-1/80')}>{menu.restaurant.name}</span>
+            <h1 className={cx(DISPLAY, 'text-[32px] leading-[1.1] text-ink')}>Would you like it delivered or picked up?</h1>
+          </header>
+          <div className="animate-rise grid gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                haptic.select();
+                setChosen('DELIVERY');
+              }}
+              className="flex cursor-pointer flex-col gap-1.5 rounded-3xl bg-surface p-5 text-left ring-1 ring-hairline ring-inset transition-colors hover:bg-surface-2 hover:ring-flame-2/45"
+            >
+              <b className={cx(DISPLAY, 'text-[22px]')}>Deliver it to me</b>
+              <span className="text-[14px] text-ink-3">
+                {viaWhatsapp ? 'Order via WhatsApp' : 'Brought to your door'}
+                {fee > 0 ? ` · ${formatMoney(fee, currency)} delivery fee` : ''}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                haptic.select();
+                setChosen('PICKUP');
+              }}
+              className="flex cursor-pointer flex-col gap-1.5 rounded-3xl bg-surface p-5 text-left ring-1 ring-hairline ring-inset transition-colors hover:bg-surface-2 hover:ring-flame-2/45"
+            >
+              <b className={cx(DISPLAY, 'text-[22px]')}>I'll pick it up</b>
+              <span className="text-[14px] text-ink-3">Collect at the counter — we'll call when it's ready</span>
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className={SHELL}>
@@ -539,7 +606,7 @@ export function Checkout() {
               onClick={placeOrder}
               disabled={!canSubmit}
             >
-              {sessionEnded ? (isDelivery || isPickup ? 'Order closed' : 'Table closed') : submitting ? 'Sending…' : 'Place order'}
+              {sessionEnded ? (isDelivery || isPickup ? 'Order closed' : 'Table closed') : submitting ? 'Sending…' : isWhatsappDelivery ? 'Order on WhatsApp' : 'Place order'}
             </button>
           </div>
         </aside>
@@ -565,7 +632,7 @@ export function Checkout() {
             onClick={placeOrder}
             disabled={!canSubmit}
           >
-            {sessionEnded ? (isDelivery || isPickup ? 'Order closed' : 'Table closed') : submitting ? 'Sending…' : 'Place order'}
+            {sessionEnded ? (isDelivery || isPickup ? 'Order closed' : 'Table closed') : submitting ? 'Sending…' : isWhatsappDelivery ? 'Order on WhatsApp' : 'Place order'}
           </button>
         </div>
       </div>

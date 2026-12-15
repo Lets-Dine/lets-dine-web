@@ -7,7 +7,7 @@ import { haptic } from '../../platform/haptics';
 import { DishImage, QuantityStepper } from '../Bits';
 import { Check, Plus, Search, X } from '../icons';
 import { CHIP, CHIP_OFF, CHIP_ON, cx } from '../ui';
-import { orderableOptions } from './DishOptionsDialog';
+import { isOrderable, orderableOptions } from './DishOptionsDialog';
 import type { DishSelection } from './DishOptionsDialog';
 import { PosDishTile } from './PosV2Grid';
 
@@ -213,7 +213,7 @@ export function DishMenu({
   const [query, setQuery] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
 
-  const orderable = useMemo(() => menu.dishes.filter((d) => !d.isArchived && d.isAvailable), [menu.dishes]);
+  const orderable = useMemo(() => menu.dishes.filter(isOrderable), [menu.dishes]);
   const categories = useMemo(() => menu.categories.filter((c) => orderable.some((d) => d.categoryId === c.id)), [menu.categories, orderable]);
   const matches = useMemo(() => {
     const needle = query.trim().toLowerCase();

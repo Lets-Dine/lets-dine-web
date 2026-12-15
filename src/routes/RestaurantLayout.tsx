@@ -122,13 +122,13 @@ export function RestaurantLayout({ kind }: { kind: RestaurantEntryKind }) {
   const qr = useAsync(() => (kind === 'table' ? resolveQr(slug, token ?? '') : Promise.resolve(null)), [slug, token, kind]);
   // A restaurant that has switched delivery off still shows its menu, just without a way to order.
   const deliveryInfo = useAsync(() => (phoneVisit ? getRestaurant(slug) : Promise.resolve(null)), [slug, phoneVisit]);
-  // Browse-only when neither way of getting the food is on. WhatsApp ordering only applies when pick-up is off: with it on the
-  // customer needs a real visit to place a pick-up, and delivery is then offered only if it takes orders in the app.
+  // Browse-only when neither way of getting the food is on. Sessionless WhatsApp ordering only applies when pick-up is off:
+  // with pick-up on, the customer chooses between delivery (WhatsApp) and pick-up (in-app) at checkout.
   const browseOnly = isDelivery && deliveryInfo.data?.deliveryEnabled === false && deliveryInfo.data?.pickupEnabled !== true;
   const whatsapp = isDelivery && !browseOnly && deliveryInfo.data?.deliveryChannel === 'WHATSAPP' && deliveryInfo.data?.pickupEnabled !== true;
   const sessionless = browseOnly || whatsapp;
   // What a phone-number visit is called until the order is finalised: the customer chooses delivery or pick-up at checkout.
-  const offersDelivery = deliveryInfo.data?.deliveryEnabled !== false && deliveryInfo.data?.deliveryChannel !== 'WHATSAPP';
+  const offersDelivery = deliveryInfo.data?.deliveryEnabled !== false;
   const offersPickup = deliveryInfo.data?.pickupEnabled === true;
   const phoneLabel = offersPickup ? (offersDelivery ? 'Delivery or pick-up' : 'Pick up') : 'Delivery';
   const deliveryResume = useAsync(

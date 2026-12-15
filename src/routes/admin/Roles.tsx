@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, NavLink, useNavigate, useParams } from 'react-router-dom';
 import { ROLES_ENABLED, createCustomRole, deleteCustomRole, updateCustomRole } from '../../api/staff';
-import { ROLE_LABEL, roleGrants } from '../../domain/permissions';
+import { PERMISSION_GROUPS, ROLE_LABEL, roleGrants } from '../../domain/permissions';
 import type { Permission } from '../../domain/permissions';
 import type { CustomRole, StaffMember, StaffRole } from '../../domain/types';
 import { useAuth } from '../../state/AuthContext';
@@ -19,7 +19,10 @@ const STARTS: { value: '' | StaffRole; label: string }[] = [
   { value: 'MANAGER', label: `${ROLE_LABEL.MANAGER} defaults` },
 ];
 
-const peopleLabel = (n: number) => (n === 0 ? 'Nobody yet' : n === 1 ? '1 person' : `${n} people`);
+/** What the checklist shows, so the server knows. A role's defaults also carry UI-only aliases (`finance:view`) the server rejects. */
+const ON_CHECKLIST = new Set<Permission>(PERMISSION_GROUPS.flatMap((g) => g.items.map((i) => i.permission)));
+
+const peopleLabel =(n: number) => (n === 0 ? 'Nobody yet' : n === 1 ? '1 person' : `${n} people`);
 
 /**
  * The restaurant's own roles: a list down the left, the selected one's name and permissions on the right. The selection
@@ -232,7 +235,7 @@ function RoleEditor({ role, holders, canEdit, onChanged }: { role?: CustomRole; 
               value={start}
               onChange={(next) => {
                 setStart(next);
-                setPerms(next ? roleGrants(next).filter(allows) : []);
+                setPerms(next ? roleGrants(next).filter((p) => ON_CHECKLIST.has(p) && allows(p)) : []);
               }}
               options={STARTS}
             />

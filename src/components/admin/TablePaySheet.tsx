@@ -8,6 +8,7 @@ import { useDashboard } from '../../routes/admin/AdminLayout';
 import { useCommand } from './kit';
 import { PaymentSheet } from './PaymentSheet';
 import type { CustomerPayQr } from './PaymentSheet';
+import { isOrderable } from './DishOptionsDialog';
 
 /**
  * Paying one table order without leaving the page it was opened from. It rides on split
@@ -48,7 +49,7 @@ export function TablePaySheet({
   const { pending, run } = useCommand();
   const visit = useAsync(() => fetchOrdersBySession(staff, order.sessionId), [staff, order.sessionId]);
   const billed = useAsync(() => fetchBilledItems(order.sessionId), [order.sessionId]);
-  const dishes = useMemo(() => menu.dishes.filter((d) => !d.isArchived && d.isAvailable), [menu.dishes]);
+  const dishes = useMemo(() => menu.dishes.filter(isOrderable), [menu.dishes]);
 
   // The sheet picks its starting selection when it mounts, so it waits for the visit and its paid lines.
   if (!visit.data || !billed.data) return null;

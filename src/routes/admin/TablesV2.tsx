@@ -17,6 +17,7 @@ import { DISPLAY, cx } from '../../components/ui';
 import { haptic } from '../../platform/haptics';
 import { isOccupied } from './Tables';
 import { useDashboard } from './AdminLayout';
+import { isOrderable } from '../../components/admin/DishOptionsDialog';
 
 /*
  * Tables, take two.
@@ -128,7 +129,7 @@ export function TablesV2() {
   const billed = useAsync(() => (sessionId ? fetchBilledItems(sessionId) : Promise.resolve(null)), [sessionId]);
   // The full visit, completed rounds included — a cashier should see what was already served and paid this session.
   const billOrders = bill.data ?? [];
-  const menuDishes = menu.dishes.filter((d) => !d.isArchived && d.isAvailable);
+  const menuDishes = menu.dishes.filter(isOrderable);
 
   return (
     <div className="w-full">

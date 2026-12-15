@@ -220,7 +220,7 @@ export function DishDetailV2() {
     window.setTimeout(goBack, reduceMotion() ? 0 : 520);
   };
 
-  const ctaLabel = !dish.isAvailable
+  const ctaLabel = !dish.isAvailable || (variantPriced && availableVariants.length === 0)
     ? 'Not available today'
     : needsVariant
       ? 'Choose an option to continue'

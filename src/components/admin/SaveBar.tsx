@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { Check } from '../icons';
 import { cx } from '../ui';
 import { ADMIN_GHOST, ADMIN_PRIMARY } from './kit';
@@ -21,7 +22,8 @@ export function SaveBar({
   onSave: () => void;
   onDiscard: () => void;
 }) {
-  return (
+  // Portalled: a page's entrance animation leaves a transform on its wrapper, which would pin `fixed` to the page, not the screen.
+  return createPortal(
     <div
       className={cx(
         'fixed inset-x-0 bottom-4 z-40 flex justify-center px-4 transition-[transform,opacity] duration-500 ease-spring motion-reduce:transition-none',
@@ -51,6 +53,7 @@ export function SaveBar({
           </span>
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -111,12 +111,12 @@ export function BillLines({
   );
 }
 
-function whatsappUrl(number: string, text: string): string {
+export function whatsappUrl(number: string, text: string): string {
   return `https://wa.me/${number.replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
 }
 
 /** A short WhatsApp message: headline + total, with the full order behind the link. Plain text only. */
-function whatsappMessage({
+export function whatsappMessage({
   menu,
   cart,
   bill,

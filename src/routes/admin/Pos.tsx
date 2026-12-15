@@ -17,7 +17,7 @@ import { useHeldTickets } from '../../state/useHeldTickets';
 import type { HeldTicket } from '../../state/useHeldTickets';
 import { Avatar } from '../../components/admin/Avatar';
 import { Tip } from '../../components/admin/Tip';
-import { DishOptionsDialog, orderableOptions } from '../../components/admin/DishOptionsDialog';
+import { DishOptionsDialog, isOrderable, orderableOptions } from '../../components/admin/DishOptionsDialog';
 import { DishMenu, useTicketDraft } from '../../components/admin/DishTilePicker';
 import { Empty, Loading, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { PaymentSheet } from '../../components/admin/PaymentSheet';
@@ -639,7 +639,7 @@ function Terminal({
   const [paidIds, setPaidIds] = useState<string[]>([]);
   /** The order whose payment sheet is open. Held here, not derived, so the sheet stays through its own "paid" screen. */
   const [paying, setPaying] = useState<Order | null>(null);
-  const menuDishes = useMemo(() => menu.dishes.filter((d) => !d.isArchived && d.isAvailable), [menu.dishes]);
+  const menuDishes = useMemo(() => menu.dishes.filter(isOrderable), [menu.dishes]);
 
   // A visit that has ended takes its orders off this table's ticket.
   const lastSession = useRef({ tableId, session });
@@ -742,7 +742,7 @@ function Terminal({
     // on a ticket. What cannot come back is held again rather than dropped, so nothing disappears without a word.
     const left: HeldTicket['lines'] = [];
     for (const line of recall.lines) {
-      const dish = menu.dishes.find((d) => d.id === line.dishId && !d.isArchived && d.isAvailable);
+      const dish = menu.dishes.find((d) => d.id === line.dishId && isOrderable(d));
       const options = dish ? orderableOptions(dish, menu) : null;
       const fits =
         dish &&

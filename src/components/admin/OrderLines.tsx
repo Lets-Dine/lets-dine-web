@@ -18,6 +18,7 @@ import { useBilledItems } from '../../state/queries';
 import { cx } from '../ui';
 import { Minus, Plus } from '../icons';
 import { ADMIN_TINY, Confirm, INPUT_BOX, useCommand } from './kit';
+import { isOrderable } from './DishOptionsDialog';
 
 /**
  * How much of each line of a table order a split share has already paid, by order-line id. Read only while `enabled`
@@ -301,7 +302,7 @@ export function DishPicker({
   const matches = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return menu.dishes
-      .filter((d) => !d.isArchived && d.isAvailable)
+      .filter(isOrderable)
       .filter((d) => (needle ? d.name.toLowerCase().includes(needle) : true))
       .slice(0, 40);
   }, [menu.dishes, query]);

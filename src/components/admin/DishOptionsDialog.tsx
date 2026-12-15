@@ -15,6 +15,15 @@ export interface DishSelection {
   quantity: number;
 }
 
+/**
+ * Whether staff can put this dish on an order right now. A dish with sizes needs one of them in
+ * stock — the server refuses a varianted dish without a variant, so with every size off it's sold out.
+ */
+export function isOrderable(dish: Dish) {
+  const live = dish.variants.filter((v) => !v.isArchived);
+  return !dish.isArchived && dish.isAvailable && (live.length === 0 || live.some((v) => v.isAvailable));
+}
+
 /** The variants and add-ons a dish can actually be ordered with right now. */
 export function orderableOptions(dish: Dish, menu: Menu) {
   return {

@@ -29,7 +29,7 @@ import { relativeTime } from '../../components/time';
 import { QrDialog, printSingleQr, tableUrl } from '../../components/admin/QrCard';
 import { PaymentSheet } from '../../components/admin/PaymentSheet';
 import type { DiningTable, Order } from '../../domain/types';
-import { DishOptionsDialog } from '../../components/admin/DishOptionsDialog';
+import { DishOptionsDialog, isOrderable } from '../../components/admin/DishOptionsDialog';
 import { ItemRow, Progress } from '../../components/admin/OrderLines';
 import { DishTilePicker, LineNote, useTicketDraft } from '../../components/admin/DishTilePicker';
 import { useCountUp } from '../../components/admin/profile';
@@ -240,7 +240,7 @@ export function TableDetailV2() {
   const occupied = isOccupied(table);
   const disabled = !table.isActive;
   const url = tableUrl(menu.restaurant.slug, table);
-  const menuDishes = menu.dishes.filter((d) => !d.isArchived && d.isAvailable);
+  const menuDishes = menu.dishes.filter(isOrderable);
   const oldest = visitOrders.reduce<string | null>((min, o) => (min === null || o.createdAt < min ? o.createdAt : min), null);
   const elapsedMinutes = oldest ? Math.max(0, Math.floor((now - Date.parse(oldest)) / 60_000)) : 0;
   const draftCount = draft.reduce((n, l) => n + l.qty, 0);

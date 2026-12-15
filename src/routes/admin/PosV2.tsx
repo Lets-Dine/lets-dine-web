@@ -20,7 +20,7 @@ import { useToast } from '../../state/ToastContext';
 import { useHeldTickets } from '../../state/useHeldTickets';
 import type { HeldTicket } from '../../state/useHeldTickets';
 import { Avatar } from '../../components/admin/Avatar';
-import { DishOptionsDialog, orderableOptions } from '../../components/admin/DishOptionsDialog';
+import { DishOptionsDialog, isOrderable, orderableOptions } from '../../components/admin/DishOptionsDialog';
 import { LineNote, useTicketDraft } from '../../components/admin/DishTilePicker';
 import { Empty, Loading, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { useOrderSheet } from '../../components/admin/OrderSheet';
@@ -804,7 +804,7 @@ function Terminal({
   const [paying, setPaying] = useState<Order | null>(null);
   /** The QR the customer screen should be showing, or null while they are just watching the bill. */
   const [payQr, setPayQr] = useState<CustomerPayQr | null>(null);
-  const menuDishes = useMemo(() => menu.dishes.filter((d) => !d.isArchived && d.isAvailable), [menu.dishes]);
+  const menuDishes = useMemo(() => menu.dishes.filter(isOrderable), [menu.dishes]);
 
   // A visit that has ended takes its orders off this table's ticket.
   const lastSession = useRef({ tableId, session });
@@ -952,7 +952,7 @@ function Terminal({
     // cannot go on a ticket. What cannot come back is parked again rather than dropped, so nothing disappears without a word.
     const left: HeldTicket['lines'] = [];
     for (const line of recall.lines) {
-      const dish = menu.dishes.find((d) => d.id === line.dishId && !d.isArchived && d.isAvailable);
+      const dish = menu.dishes.find((d) => d.id === line.dishId && isOrderable(d));
       const options = dish ? orderableOptions(dish, menu) : null;
       const fits =
         dish &&

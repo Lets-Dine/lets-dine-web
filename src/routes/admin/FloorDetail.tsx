@@ -25,6 +25,7 @@ import { cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
 import { usePayingOrder } from '../../components/admin/usePayingOrder';
 import { useFloors } from '../../state/queries';
+import { isOrderable } from '../../components/admin/DishOptionsDialog';
 
 /**
  * §16b continued. Every order a floor's shared QR has produced, with the one
@@ -51,7 +52,7 @@ export function FloorDetail() {
   const floor = floors.data?.find((f) => f.id === floorId) ?? null;
 
   const editable = allows('tables:edit');
-  const menuDishes = menu.dishes.filter((d) => !d.isArchived && d.isAvailable);
+  const menuDishes = menu.dishes.filter(isOrderable);
 
   const [showQr, setShowQr] = useState(false);
   const orderSheet = useOrderSheet({ orders, now, onApply: applyOrder, onResync: reloadOrders, onTakePayment: (o) => setPayingId(o.id) });

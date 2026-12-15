@@ -52,7 +52,8 @@ export function DishAddForm({
 }) {
   const [noteOpen, setNoteOpen] = useState(note.length > 0);
 
-  if (!dish.isAvailable) {
+  // Every size switched off leaves nothing to order — the server refuses a varianted dish without one.
+  if (!dish.isAvailable || (variants.length === 0 && dish.variants.some((v) => !v.isArchived))) {
     return (
       <button type="button" className={cx(BTN_GHOST, 'w-full')} disabled>
         Not available today

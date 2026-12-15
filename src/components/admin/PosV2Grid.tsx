@@ -6,7 +6,7 @@ import type { Dish, Menu, MenuCategory } from '../../domain/types';
 import { DietMarks, DishImage } from '../Bits';
 import { Minus, Search, Sliders, X } from '../icons';
 import { cx } from '../ui';
-import { orderableOptions } from './DishOptionsDialog';
+import { isOrderable, orderableOptions } from './DishOptionsDialog';
 
 /**
  * The menu as POS v2 reads it. A hook rather than internal state because the terminal's keyboard layer
@@ -14,7 +14,7 @@ import { orderableOptions } from './DishOptionsDialog';
  * that filter would drift apart the moment one of them lagged a render behind.
  */
 export function usePosMenu(menu: Menu, query: string, categoryId: string | null) {
-  const orderable = useMemo(() => menu.dishes.filter((d) => !d.isArchived && d.isAvailable), [menu.dishes]);
+  const orderable = useMemo(() => menu.dishes.filter(isOrderable), [menu.dishes]);
   const categories = useMemo(() => menu.categories.filter((c) => orderable.some((d) => d.categoryId === c.id)), [menu.categories, orderable]);
   const matches = useMemo(() => matchDishes(orderable, query, categoryId), [orderable, query, categoryId]);
   return { orderable, categories, matches };

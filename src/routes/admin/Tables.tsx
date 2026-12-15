@@ -37,6 +37,7 @@ import { Receipt } from '../../components/icons';
 import { SessionCode } from '../../components/Bits';
 import { DISPLAY, cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
+import { isOrderable } from '../../components/admin/DishOptionsDialog';
 
 /**
  * §29. Tables and their codes.
@@ -127,7 +128,7 @@ export function Tables() {
   // The full visit, completed rounds included — PaymentSheet only bills what's still open,
   // but a cashier should still see what was already served and paid for this session.
   const billOrders = bill.data ?? [];
-  const menuDishes = menu.dishes.filter((d) => !d.isArchived && d.isAvailable);
+  const menuDishes = menu.dishes.filter(isOrderable);
 
   return (
     <>

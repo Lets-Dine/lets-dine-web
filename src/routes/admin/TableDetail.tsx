@@ -24,7 +24,7 @@ import { relativeTime } from '../../components/time';
 import { QrDialog, printSingleQr, tableUrl } from '../../components/admin/QrCard';
 import { PaymentSheet } from '../../components/admin/PaymentSheet';
 import type { Dish } from '../../domain/types';
-import { DishOptionsDialog, orderableOptions } from '../../components/admin/DishOptionsDialog';
+import { DishOptionsDialog, isOrderable, orderableOptions } from '../../components/admin/DishOptionsDialog';
 import type { DishSelection } from '../../components/admin/DishOptionsDialog';
 import { DishPicker, ItemRow, Progress } from '../../components/admin/OrderLines';
 import {
@@ -183,7 +183,7 @@ export function TableDetail() {
   const occupied = isOccupied(table);
   const disabled = !table.isActive;
   const url = tableUrl(menu.restaurant.slug, table);
-  const menuDishes = menu.dishes.filter((d) => !d.isArchived && d.isAvailable);
+  const menuDishes = menu.dishes.filter(isOrderable);
   const oldest = visitOrders.reduce<string | null>(
     (min, o) => (min === null || o.createdAt < min ? o.createdAt : min),
     null,

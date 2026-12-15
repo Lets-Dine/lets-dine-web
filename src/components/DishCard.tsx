@@ -34,7 +34,9 @@ function AddControl({
 
   if (browseOnly) return null;
 
-  if (!dish.isAvailable) {
+  // Every size switched off is sold out too — there's nothing left to pick.
+  const live = dish.variants.filter((v) => !v.isArchived);
+  if (!dish.isAvailable || (live.length > 0 && !live.some((v) => v.isAvailable))) {
     return (
       <span className="inline-flex h-7.5 cursor-default items-center rounded-full bg-surface-2 px-3 text-[12px] font-bold text-ink-4 ring-1 ring-hairline ring-inset">
         Sold out
