@@ -100,20 +100,19 @@ export function Customers() {
       .finally(() => setLoadingMore(false));
   };
 
-  const add = (input: NewCustomer) => {
-    // Design preview: the live backend has no create endpoint yet, so nothing is saved.
-    if (!CUSTOMER_WRITES) {
-      push(`Preview only — ${input.name.trim()} wasn't saved. Adding customers isn't connected yet.`);
-      return;
+  const add = async (input: NewCustomer) => {
+    try {
+      const created = await createCustomer(input);
+      setFilter('all');
+      setQuery('');
+      setDebounced('');
+      setSort('lastVisit');
+      setFresh(created.id);
+      setNonce((n) => n + 1);
+      push(`${created.name} added to your customers`);
+    } catch (e) {
+      push(e instanceof Error ? e.message : "Couldn't add customer", '⚠️');
     }
-    const created = createCustomer(input);
-    setFilter('all');
-    setQuery('');
-    setDebounced('');
-    setSort('lastVisit');
-    setFresh(created.id);
-    setNonce((n) => n + 1);
-    push(`${created.name} added to your customers`);
   };
 
   const filtering = debounced.trim() !== '' || filter !== 'all';

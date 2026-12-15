@@ -64,7 +64,30 @@ export async function fetchCustomer(id: string): Promise<CustomerListItem | null
   return null;
 }
 
-export const createCustomer = (input: NewCustomer) => addCustomer(input);
+export async function createCustomer(input: NewCustomer): Promise<{ id: string; name: string }> {
+  if (!IS_LIVE_API) return addCustomer(input);
+  const created = await apiRequest<{ id: string; name: string }>('/restaurant/customers', {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ name: input.name.trim(), phone: input.phone.trim() }),
+  });
+  const hasProfile =
+    input.email.trim() !== '' ||
+    input.birthday !== '' ||
+    input.tags.length > 0 ||
+    input.notes.trim() !== '' ||
+    !input.offersOk;
+  if (hasProfile) {
+    await updateCustomerProfile(created.id, {
+      email: input.email.trim(),
+      birthday: input.birthday,
+      tags: input.tags,
+      notes: input.notes.trim(),
+      offersOk: input.offersOk,
+    });
+  }
+  return created;
+}
 
 /** What a customer's points are worth and what they may be spent on — live backend only; the offline demo has no points. */
 export interface CustomerLoyalty {
