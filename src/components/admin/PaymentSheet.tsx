@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { isTableOpen } from '../../api/admin';
 import { randomId } from '../../api/store';
 import { lastSettledPayment } from '../../api/staff';
+import type { TenderInput } from '../../api/staff';
 import { setBuyer } from '../../api/buyer';
 import { fetchCustomerLoyalty, listCustomers } from '../../api/customers';
 import { flowOf } from '../../api/moneyAccounts';
@@ -18,6 +19,7 @@ import { useAsync } from '../../state/useAsync';
 import { Check, ChevronLeft, Contact, MethodKindIcon, Receipt, Search, X } from '../icons';
 import { DISPLAY, cx } from '../ui';
 import { QrImage } from './QrCard';
+import { Select } from './kit';
 import { useDiscardBack } from './useDiscardBack';
 import { printReceipt } from './receipt';
 import type { ReceiptLine, ReceiptTotals } from './receipt';
@@ -104,6 +106,8 @@ interface PendingBillChanges {
   paidNow?: number;
   /** With `credit`: days until the rest is due; left out, it counts from the bill date. */
   dueInDays?: number;
+  /** Split payment across multiple tenders. */
+  tenders?: TenderInput[];
 }
 
 /** What's actually being charged, frozen the moment "Take payment" is tapped — so an in-flight QR
@@ -131,7 +135,15 @@ const BILL_PRIMARY =
 const BILL_SECONDARY =
   'w-full rounded-[14px] bg-[oklch(0.232_0.019_70)] px-4 py-3.5 text-[13px] font-bold text-[oklch(0.943_0.024_85)] transition-transform active:translate-y-px disabled:opacity-40';
 
-type PayStep = 'bill' | 'method' | 'credit' | 'qr' | 'static' | 'done';
+type PayStep = 'bill' | 'method' | 'credit' | 'split' | 'qr' | 'static' | 'done';
+
+interface SplitTenderRow {
+  id: string;
+  configId: string;
+  accountId: string | null;
+  amount: number;
+  text: string;
+}
 
 export interface CustomerPayQr {
   url: string;
@@ -228,7 +240,8 @@ export function PaymentSheet({
     setDismissed(true);
     onCloseProp();
   };
-  const [method, setMethod] = useState<'cash' | 'card' | 'qr' | 'credit' | null>(null);
+  const [method, setMethod] = useState<'cash' | 'card' | 'qr' | 'credit' | 'split' | null>(null);
+  const [splitTenders, setSplitTenders] = useState<SplitTenderRow[]>([]);
   // The configured method picked on the method step; its id goes with the bill so the server routes the money.
   const [chosen, setChosen] = useState<PaymentMethodConfig | null>(null);
   const [committed, setCommitted] = useState<CommittedBill | null>(null);
@@ -297,6 +310,7 @@ export function PaymentSheet({
     setDueInDays(14);
     setBuyerName('');
     setBuyerPan('');
+    setSplitTenders([]);
     // Opened from one order's "Pay this order": start in split mode with that order's lines taken (clamped to what's unbilled below),
     // unless that order is the whole bill.
     const only = payOrderId && canSplit ? orders.find((o) => o.id === payOrderId) : undefined;
@@ -351,6 +365,50 @@ export function PaymentSheet({
   };
   const finalizeRef = useRef(finalize);
   finalizeRef.current = finalize;
+
+  const openSplit = () => {
+    if (!committed || enabledMethods.length < 2) return;
+    const first = enabledMethods[0];
+    const second = enabledMethods[1];
+    setSplitTenders([
+      { id: randomId(), configId: first.id, accountId: null, amount: 0, text: '' },
+      { id: randomId(), configId: second.id, accountId: null, amount: 0, text: '' },
+    ]);
+    setStep('split');
+  };
+
+  const finalizeSplit = async () => {
+    if (!committed) return;
+    const tenders: TenderInput[] = [];
+    for (const row of splitTenders) {
+      const cfg = enabledMethods.find((m) => m.id === row.configId);
+      if (!cfg || row.amount <= 0) return;
+      const flow = flowOf(cfg.kind);
+      const accountOverride =
+        row.accountId && cfg.allowAccountOverride && row.accountId !== cfg.accountId ? row.accountId : undefined;
+      tenders.push({
+        method: flow === 'qr' ? 'QR' : flow === 'card' ? 'CARD' : 'CASH',
+        paymentMethodConfigId: cfg.id,
+        accountId: accountOverride,
+        amount: row.amount,
+      });
+    }
+    setMethod('split');
+    setBuyer(buyerName.trim() || buyerPan ? { buyerName: effectiveBuyer, buyerPan: buyerPan || undefined } : null);
+    const ok = await onSettle({
+      items: committed.items,
+      split: committed.split,
+      shareId: committed.shareId,
+      method: tenders[0].method,
+      tenders,
+      discount: committed.manualDiscount,
+      redeemPoints: committed.redeemPoints,
+      endSession: true,
+      customerId: committed.customerId,
+    }).finally(() => setBuyer(null));
+    if (!ok) loyalty.reload();
+    setStep(ok ? 'done' : 'split');
+  };
 
   // The QR step is a stand-in for a real gateway callback: it counts down on its own, but "Mark as
   // paid now" lets a cashier who already has the cash in hand (or whose customer paid off-screen)
@@ -1241,6 +1299,16 @@ export function PaymentSheet({
                     : 'Choose how they are paying'}
               </button>
               {methods.error && <p className="text-[13px] text-[oklch(0.539_0.163_36)]">Couldn't load the payment methods. Try again in a moment.</p>}
+              {enabledMethods.length >= 2 && committed.totals.total > 1 && (
+                <button
+                  type="button"
+                  disabled={busy || buyerBad}
+                  onClick={openSplit}
+                  className="flex items-center justify-center gap-2 rounded-2xl py-3.5 text-[oklch(0.232_0.019_70)] ring-1 ring-[oklch(0.232_0.019_70)]/25 transition-move active:scale-[0.98] disabled:opacity-40"
+                >
+                  <span className="text-[13px] font-bold tracking-wide uppercase">Split across methods</span>
+                </button>
+              )}
               {/* Credit has its own step: the cashier either settles now (above) or leaves some of it owed (next screen). */}
               <button
                 type="button"
@@ -1255,6 +1323,165 @@ export function PaymentSheet({
             </div>
           </div>
         )}
+
+        {step === 'split' && committed && (() => {
+          const allocated = splitTenders.reduce((sum, r) => sum + r.amount, 0);
+          const remaining = committed.totals.total - allocated;
+          const canSubmit = !busy && !buyerBad && remaining === 0 && splitTenders.length >= 2 && splitTenders.every((r) => r.amount > 0 && enabledMethods.some((m) => m.id === r.configId));
+          const updateRow = (id: string, patch: Partial<SplitTenderRow>) =>
+            setSplitTenders((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+          const fillRow = (id: string) => {
+            if (remaining <= 0) return;
+            setSplitTenders((prev) =>
+              prev.map((r) => {
+                if (r.id !== id) return r;
+                const nextAmount = r.amount + remaining;
+                return { ...r, amount: nextAmount, text: (nextAmount / 100).toFixed(2) };
+              }),
+            );
+          };
+          const addRow = () => {
+            if (splitTenders.length >= 10 || enabledMethods.length === 0) return;
+            const usedIds = new Set(splitTenders.map((r) => r.configId));
+            const nextMethod = enabledMethods.find((m) => !usedIds.has(m.id)) ?? enabledMethods[0];
+            setSplitTenders((prev) => [
+              ...prev,
+              { id: randomId(), configId: nextMethod.id, accountId: null, amount: 0, text: '' },
+            ]);
+          };
+          return (
+            <div className="flex flex-col gap-5 py-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setStep('method')}
+                className="flex w-fit items-center gap-1 text-[13px] font-bold text-[oklch(0.463_0.031_74)] active:translate-y-px disabled:opacity-40"
+              >
+                <ChevronLeft size={14} /> Back to payment methods
+              </button>
+
+              <div className="flex flex-col items-center gap-1 py-1 text-center">
+                <span className="text-[13px] text-[oklch(0.463_0.031_74)]">{table.name} · split payment</span>
+                <span className={cx(DISPLAY, 'text-[34px] leading-none font-black tnum text-[oklch(0.232_0.019_70)]')}>
+                  {formatMoney(committed.totals.total, committed.totals.currency)}
+                </span>
+              </div>
+
+              <CommittedSummary committed={committed} />
+
+              <div className="flex flex-col gap-2.5">
+                {splitTenders.map((row, idx) => {
+                  const cfg = enabledMethods.find((m) => m.id === row.configId) ?? enabledMethods[0];
+                  const eligible = eligibleAccounts(cfg);
+                  const showAccounts = Boolean(cfg?.allowAccountOverride && eligible.length > 1);
+                  return (
+                    <div key={row.id} className="flex flex-col gap-2 rounded-2xl bg-[oklch(0.965_0.016_85)] p-3 ring-1 ring-[oklch(0.232_0.019_70)]/10">
+                      <div className="flex items-center gap-2">
+                        <Select
+                          aria-label={`Payment method ${idx + 1}`}
+                          disabled={busy}
+                          value={row.configId}
+                          onChange={(next) => updateRow(row.id, { configId: next, accountId: null })}
+                          options={enabledMethods.map((m) => ({ value: m.id, label: m.name }))}
+                          className="min-w-0 flex-1"
+                        />
+                        <label className="relative w-32 shrink-0">
+                          <span className="sr-only">Amount for tender {idx + 1}</span>
+                          <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[12.5px] font-semibold text-[oklch(0.463_0.031_74)]">
+                            {symbolFor(committed.totals.currency)}
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={row.text}
+                            placeholder="0.00"
+                            disabled={busy}
+                            onChange={(e) => {
+                              const next = e.target.value.replace(/[^0-9.]/g, '');
+                              const cents = Math.max(0, Math.round((Number.parseFloat(next) || 0) * 100));
+                              updateRow(row.id, { text: next, amount: cents });
+                            }}
+                            onBlur={() => updateRow(row.id, { text: row.amount > 0 ? (row.amount / 100).toFixed(2) : '' })}
+                            className="w-full rounded-full bg-[oklch(0.879_0.033_85)] py-2.5 pr-3 pl-7 text-right text-[13.5px] font-bold tnum text-[oklch(0.232_0.019_70)] outline-none placeholder:font-normal placeholder:text-[oklch(0.463_0.031_74)]/60 disabled:opacity-40"
+                          />
+                        </label>
+                        {remaining > 0 && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => fillRow(row.id)}
+                            className="shrink-0 rounded-full bg-[oklch(0.879_0.033_85)] px-2.5 py-2 text-[11.5px] font-bold text-[oklch(0.42_0.13_36)] active:translate-y-px disabled:opacity-40"
+                          >
+                            Fill
+                          </button>
+                        )}
+                        {splitTenders.length > 2 && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            aria-label={`Remove payment method ${idx + 1}`}
+                            onClick={() => setSplitTenders((prev) => prev.filter((r) => r.id !== row.id))}
+                            className="grid size-8 shrink-0 place-items-center rounded-full bg-[oklch(0.879_0.033_85)] text-[oklch(0.463_0.031_74)] active:translate-y-px disabled:opacity-40"
+                          >
+                            <X size={14} />
+                          </button>
+                        )}
+                      </div>
+                      {showAccounts && cfg && (
+                        <Select
+                          aria-label={`Account for tender ${idx + 1}`}
+                          disabled={busy}
+                          value={row.accountId ?? cfg.accountId}
+                          onChange={(next) => updateRow(row.id, { accountId: next })}
+                          options={eligible.map((a) => ({ value: a.id, label: `Into: ${a.name}` }))}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+
+                {splitTenders.length < 10 && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={addRow}
+                    className="w-full rounded-2xl border border-dashed border-[oklch(0.232_0.019_70)]/30 py-2.5 text-[12.5px] font-bold text-[oklch(0.463_0.031_74)] active:translate-y-px disabled:opacity-40"
+                  >
+                    + Add another method
+                  </button>
+                )}
+              </div>
+
+              <dl className="space-y-1 text-[12.5px] text-[oklch(0.463_0.031_74)]">
+                <div className="flex items-baseline justify-between">
+                  <dt>Allocated</dt>
+                  <dd className="tnum font-bold text-[oklch(0.232_0.019_70)]">{formatMoney(allocated, committed.totals.currency)}</dd>
+                </div>
+                <div className="flex items-baseline justify-between">
+                  <dt>{remaining < 0 ? 'Over by' : 'Remaining'}</dt>
+                  <dd className={cx('tnum font-bold', remaining === 0 ? 'text-[oklch(0.42_0.1_150)]' : 'text-[oklch(0.539_0.163_36)]')}>
+                    {formatMoney(Math.abs(remaining), committed.totals.currency)}
+                  </dd>
+                </div>
+              </dl>
+
+              <button
+                type="button"
+                disabled={!canSubmit}
+                onClick={() => void finalizeSplit()}
+                className={BILL_PRIMARY}
+              >
+                {busy
+                  ? 'Processing…'
+                  : remaining === 0
+                    ? `Take split payment · ${formatMoney(committed.totals.total, committed.totals.currency)}`
+                    : remaining > 0
+                      ? `${formatMoney(remaining, committed.totals.currency)} left to assign`
+                      : `Over by ${formatMoney(-remaining, committed.totals.currency)}`}
+              </button>
+            </div>
+          );
+        })()}
 
         {step === 'credit' && committed && owedBy && (
           <div className="flex flex-col gap-5 py-2">
@@ -1464,7 +1691,13 @@ export function PaymentSheet({
             <div>
               <h3 className={cx(DISPLAY, 'text-[24px] font-black text-[oklch(0.232_0.019_70)]')}>Payment successful</h3>
               <p className="mt-1 text-[12.5px] text-[oklch(0.463_0.031_74)]">
-                {method === 'cash' ? 'Collected in cash' : method === 'credit' ? (paidNow > 0 ? `${formatMoney(paidNow, committed.totals.currency)} collected, rest on credit` : 'Left on credit, nothing collected') : 'Paid by QR'} ·{' '}
+                {method === 'cash'
+                  ? 'Collected in cash'
+                  : method === 'split'
+                    ? `Split across ${splitTenders.length} methods`
+                    : method === 'credit'
+                      ? (paidNow > 0 ? `${formatMoney(paidNow, committed.totals.currency)} collected, rest on credit` : 'Left on credit, nothing collected')
+                      : 'Paid by QR'} ·{' '}
                 {formatMoney(committed.totals.total, committed.totals.currency)}
               </p>
             </div>
@@ -1481,7 +1714,12 @@ export function PaymentSheet({
                     : committed.totals;
                   return printReceipt(table, lines, totals, { name: restaurantName, legalName, vatPanNumber, vatRegistered }, {
                     method: method === 'qr' ? 'QR' : 'CASH',
-                    label: method === 'credit' ? (paidNow > 0 ? 'Part paid — rest on credit' : 'On credit — unpaid') : undefined,
+                    label:
+                      method === 'credit'
+                        ? (paidNow > 0 ? 'Part paid — rest on credit' : 'On credit — unpaid')
+                        : method === 'split'
+                          ? [...new Set(splitTenders.map((r) => enabledMethods.find((m) => m.id === r.configId)?.name).filter(Boolean))].join(' + ') || 'Split payment'
+                          : undefined,
                     takenBy: staff.name,
                   }, committed.customerName, settled);
                 }}

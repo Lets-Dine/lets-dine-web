@@ -753,6 +753,9 @@ export function TableDetailV2() {
                 changes.dueInDays,
                 changes.split,
                 changes.shareId,
+                changes.paymentMethodConfigId,
+                changes.accountId,
+                changes.tenders,
               ),
             changes.split ? 'Share paid' : changes.endSession ? `${table.name} paid up and cleared` : `${table.name} paid up`,
           ).then((ok) => {

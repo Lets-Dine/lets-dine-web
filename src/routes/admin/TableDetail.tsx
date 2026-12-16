@@ -506,7 +506,7 @@ export function TableDetail() {
           const currentSessionId = table.currentSessionId;
           return run(
             table.id,
-            () => completePayment(staff, currentSessionId, changes.items, changes.method, changes.discount, changes.endSession, changes.redeemPoints, changes.customerId, changes.credit, changes.paidNow, changes.dueInDays),
+            () => completePayment(staff, currentSessionId, changes.items, changes.method, changes.discount, changes.endSession, changes.redeemPoints, changes.customerId, changes.credit, changes.paidNow, changes.dueInDays, changes.split, changes.shareId, changes.paymentMethodConfigId, changes.accountId, changes.tenders),
             changes.endSession ? `${table.name} paid up and cleared` : `${table.name} paid up`,
           ).then((ok) => {
             if (ok) {

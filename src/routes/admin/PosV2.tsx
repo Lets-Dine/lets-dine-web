@@ -1401,7 +1401,7 @@ function Terminal({
           onSettle={(c) => {
             const order = paying;
             if (!order) return Promise.resolve(false);
-            return run(order.id, () => completeOrderPayment(staff, order, c.items, c.method, c.discount, c.redeemPoints, c.customerId, c.credit, undefined, undefined, c.paymentMethodConfigId, c.accountId), `${order.reference} paid up`).then((ok) => {
+            return run(order.id, () => completeOrderPayment(staff, order, c.items, c.method, c.discount, c.redeemPoints, c.customerId, c.credit, c.paidNow, c.dueInDays, c.paymentMethodConfigId, c.accountId, c.tenders), `${order.reference} paid up`).then((ok) => {
               if (ok) {
                 setPaidIds((ids) => [...ids, order.id]);
                 reloadOrders();

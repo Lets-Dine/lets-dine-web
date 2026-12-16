@@ -1482,6 +1482,13 @@ const pendingBillKeys = new Map<string, string>();
  * session's tab — only that order is marked paid, and `endSession` is ignored server-side
  * when it's set (see the backend's `CompletePaymentUsecase`).
  */
+export interface TenderInput {
+  method: PaymentMethod;
+  paymentMethodConfigId?: string;
+  accountId?: string;
+  amount: number;
+}
+
 export async function completePayment(
   sessionId: string,
   items: BillLine[],
@@ -1506,10 +1513,12 @@ export async function completePayment(
   paymentMethodConfigId?: string,
   /** Override destination account when the chosen method allows it. */
   accountId?: string,
+  /** Split tenders across multiple payment methods. When set, replaces single-method settlement. */
+  tenders?: TenderInput[],
 ): Promise<Payment> {
   // One key per distinct bill, kept until it lands: a retry after a dropped response (or a double-tap) sends the same key and
   // gets the first bill back, where a fresh key per call would bill again.
-  const fingerprint = JSON.stringify([sessionId, orderId, items, credit ? 'CREDIT' : method, paymentMethodConfigId, accountId, paidNow, discount, endSession, redeemPoints, customerId, split, shareId]);
+  const fingerprint = JSON.stringify([sessionId, orderId, items, credit ? 'CREDIT' : method, paymentMethodConfigId, accountId, paidNow, discount, endSession, redeemPoints, customerId, split, shareId, tenders]);
   const idempotencyKey = pendingBillKeys.get(fingerprint) ?? randomId();
   pendingBillKeys.set(fingerprint, idempotencyKey);
   const payment = await apiRequest<ApiPayment>('/restaurant/payments', {
@@ -1520,12 +1529,16 @@ export async function completePayment(
       orderId,
       items: split ? undefined : items,
       split,
-      method: credit ? undefined : method,
-      paymentMethodConfigId: credit ? undefined : paymentMethodConfigId,
-      accountId: credit ? undefined : accountId,
+      method: credit || tenders?.length ? undefined : method,
+      paymentMethodConfigId: credit || tenders?.length ? undefined : paymentMethodConfigId,
+      accountId: credit || tenders?.length ? undefined : accountId,
       credit: credit || undefined,
       dueDate: credit && dueInDays ? new Date(Date.now() + dueInDays * 86_400_000).toISOString() : undefined,
-      tenders: credit && paidNow > 0 ? [{ method, paymentMethodConfigId, accountId, amount: paidNow }] : undefined,
+      tenders: tenders?.length
+        ? tenders
+        : credit && paidNow > 0
+          ? [{ method, paymentMethodConfigId, accountId, amount: paidNow }]
+          : undefined,
       discount,
       endSession,
       redeemPoints: redeemPoints || undefined,

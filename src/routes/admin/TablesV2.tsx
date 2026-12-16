@@ -336,7 +336,7 @@ export function TablesV2() {
           const currentSessionId = billTable.currentSessionId;
           return run(
             billTable.id,
-            () => completePayment(staff, currentSessionId, changes.items, changes.method, changes.discount, changes.endSession, changes.redeemPoints, changes.customerId, changes.credit, changes.paidNow, changes.dueInDays, changes.split, changes.shareId),
+            () => completePayment(staff, currentSessionId, changes.items, changes.method, changes.discount, changes.endSession, changes.redeemPoints, changes.customerId, changes.credit, changes.paidNow, changes.dueInDays, changes.split, changes.shareId, changes.paymentMethodConfigId, changes.accountId, changes.tenders),
             changes.split ? 'Share paid' : changes.endSession ? `${billTable.name} paid up and cleared` : `${billTable.name} paid up`,
           ).then((ok) => {
             if (ok) {

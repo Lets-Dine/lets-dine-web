@@ -302,6 +302,11 @@ export function Tables() {
                 changes.credit,
                 changes.paidNow,
                 changes.dueInDays,
+                changes.split,
+                changes.shareId,
+                changes.paymentMethodConfigId,
+                changes.accountId,
+                changes.tenders,
               ),
             changes.endSession ? `${billTable.name} paid up and cleared` : `${billTable.name} paid up`,
           ).then((ok) => {

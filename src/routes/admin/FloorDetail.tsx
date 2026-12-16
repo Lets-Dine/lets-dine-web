@@ -230,7 +230,7 @@ export function FloorDetail() {
           const order = payingOrder;
           return run(
             order.id,
-            () => completeOrderPayment(staff, order, changes.items, changes.method, changes.discount, changes.redeemPoints, changes.customerId, changes.credit),
+            () => completeOrderPayment(staff, order, changes.items, changes.method, changes.discount, changes.redeemPoints, changes.customerId, changes.credit, changes.paidNow, changes.dueInDays, changes.paymentMethodConfigId, changes.accountId, changes.tenders),
             `${order.reference} paid up`,
           ).then((ok) => {
             if (ok) reloadOrders();

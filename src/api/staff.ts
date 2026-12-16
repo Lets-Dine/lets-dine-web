@@ -299,6 +299,8 @@ export function settleTable(actor: StaffMember, tableId: string): Promise<Order[
   return IS_LIVE_API ? live.settleTable(tableId) : mock.settleTable(actor, tableId);
 }
 
+export type { TenderInput } from './live-admin';
+
 export function completePayment(
   actor: StaffMember,
   sessionId: string,
@@ -315,9 +317,10 @@ export function completePayment(
   shareId?: string,
   paymentMethodConfigId?: string,
   accountId?: string,
+  tenders?: live.TenderInput[],
 ): Promise<Payment> {
   return IS_LIVE_API
-    ? live.completePayment(sessionId, items, method, discount, endSession, undefined, redeemPoints, customerId, credit, paidNow, dueInDays, split, shareId, paymentMethodConfigId, accountId)
+    ? live.completePayment(sessionId, items, method, discount, endSession, undefined, redeemPoints, customerId, credit, paidNow, dueInDays, split, shareId, paymentMethodConfigId, accountId, tenders)
     : mock.completePayment(actor, sessionId, items, method, discount, endSession);
 }
 
@@ -345,9 +348,10 @@ export function completeOrderPayment(
   dueInDays?: number,
   paymentMethodConfigId?: string,
   accountId?: string,
+  tenders?: live.TenderInput[],
 ): Promise<Payment> {
   return IS_LIVE_API
-    ? live.completePayment(order.sessionId, items, method, discount, false, order.id, redeemPoints, customerId, credit, paidNow, dueInDays, undefined, undefined, paymentMethodConfigId, accountId)
+    ? live.completePayment(order.sessionId, items, method, discount, false, order.id, redeemPoints, customerId, credit, paidNow, dueInDays, undefined, undefined, paymentMethodConfigId, accountId, tenders)
     : mock.completeOrderPayment(actor, order.id, items, method, discount);
 }
 

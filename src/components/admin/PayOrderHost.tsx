@@ -47,7 +47,7 @@ export function PayOrderHost({ order, onClose, onPaid }: { order: Order | null; 
           if (!own) return Promise.resolve(false);
           return run(
             own.id,
-            () => completeOrderPayment(staff, own, changes.items, changes.method, changes.discount, changes.redeemPoints, changes.customerId, changes.credit, undefined, undefined, changes.paymentMethodConfigId, changes.accountId),
+            () => completeOrderPayment(staff, own, changes.items, changes.method, changes.discount, changes.redeemPoints, changes.customerId, changes.credit, changes.paidNow, changes.dueInDays, changes.paymentMethodConfigId, changes.accountId, changes.tenders),
             `${own.reference} paid up`,
           ).then((ok) => {
             if (ok) onPaid();
