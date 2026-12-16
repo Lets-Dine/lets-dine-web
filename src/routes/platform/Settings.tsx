@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { getSettings, rotateKey, saveSettings } from '../../api/platformConsole';
 import type { PlatformSettings } from '../../api/platformConsole';
-import { storePlatformKey } from '../../api/platform';
+import { fetchOutboxStats, pruneOutbox, storePlatformKey } from '../../api/platform';
 import { useAsync } from '../../state/useAsync';
 import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Confirm, Field, Loading, PageTitle, PercentInput, Panel, Segmented, Select, TextArea, TextInput, Toggle, useCommand } from '../../components/admin/kit';
@@ -96,6 +96,8 @@ export function PlatformSettingsPage() {
           <Toggle checked={draft.maintenance} onChange={(v) => set('maintenance', v)} label="Pause new orders on the whole platform" hint="Diners scanning a QR see a friendly “back in a few minutes” screen. Use it for migrations only." />
         </Section>
 
+        <RealtimeOutbox />
+
         <PlatformKey settings={draft} />
       </div>
 
@@ -160,6 +162,54 @@ function Timeline({ d }: { d: PlatformSettings['dunning'] }) {
         </li>
       ))}
     </ol>
+  );
+}
+
+function RealtimeOutbox() {
+  const toast = useToast();
+  const { busy, run } = useCommand();
+  const stats = useAsync(fetchOutboxStats, []);
+  const [olderThan, setOlderThan] = useState('15');
+
+  return (
+    <Panel title="Realtime outbox" hint="Event rows buffered for polling clients. Old rows prune automatically on writes, or you can clear them here.">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-end gap-4">
+          <div>
+            <div className="text-[12px] font-semibold uppercase tracking-[0.06em] text-ink-4">Buffered rows</div>
+            <div className="text-[20px] font-bold tnum">{stats.data ? stats.data.total.toLocaleString() : '—'}</div>
+            <div className="text-[12.5px] text-ink-3">
+              {stats.data?.oldestAt ? `Oldest ${relTime(stats.data.oldestAt)}` : 'Outbox is empty'}
+            </div>
+          </div>
+          <Field label="Delete rows">
+            <Select
+              value={olderThan}
+              onChange={setOlderThan}
+              options={[
+                { value: '15', label: 'Older than 15 min' },
+                { value: '60', label: 'Older than 1 hour' },
+                { value: '1440', label: 'Older than 24 hours' },
+                { value: '0', label: 'All rows' },
+              ]}
+            />
+          </Field>
+        </div>
+        <Confirm
+          label={<span className="inline-flex h-9 items-center rounded-lg bg-surface-2 px-3.5 text-[13px] font-semibold ring-1 ring-hairline ring-inset">Prune outbox</span>}
+          question={olderThan === '0' ? 'Delete all realtime outbox rows? Active polling clients will resync on their next tick.' : `Delete outbox rows older than ${olderThan} minutes?`}
+          confirmLabel="Prune"
+          disabled={busy || stats.loading}
+          onConfirm={() =>
+            void run('prune-outbox', async () => {
+              const res = await pruneOutbox(Number(olderThan));
+              toast(`Pruned ${res.deleted.toLocaleString()} rows (${res.remaining.toLocaleString()} remaining).`);
+              stats.reload();
+            })
+          }
+        />
+      </div>
+    </Panel>
   );
 }
 

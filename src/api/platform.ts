@@ -89,6 +89,30 @@ export function platformHeaders(): Record<string, string> {
   return { 'x-platform-key': key };
 }
 
+export interface OutboxStats {
+  total: number;
+  oldestAt: string | null;
+}
+
+export interface OutboxPruneResult {
+  deleted: number;
+  remaining: number;
+}
+
+export async function fetchOutboxStats(): Promise<OutboxStats> {
+  if (!IS_LIVE_API) return { total: 0, oldestAt: null };
+  return apiRequest<OutboxStats>('/platform/realtime-outbox', { headers: platformHeaders() });
+}
+
+export async function pruneOutbox(olderThanMinutes = 15): Promise<OutboxPruneResult> {
+  if (!IS_LIVE_API) return { deleted: 0, remaining: 0 };
+  return apiRequest<OutboxPruneResult>('/platform/realtime-outbox/prune', {
+    method: 'POST',
+    headers: platformHeaders(),
+    body: JSON.stringify({ olderThanMinutes }),
+  });
+}
+
 function asIso(value: string | Date): string {
   return typeof value === 'string' ? value : value.toISOString();
 }
