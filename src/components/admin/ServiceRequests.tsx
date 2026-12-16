@@ -1,61 +1,70 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { clearServiceRequest, listServiceRequests, subscribeToServiceRequests } from '../../api/staff';
 import type { ServiceKind, ServiceRequest } from '../../domain/types';
 import { playNewOrderSound } from '../../platform/sound';
-import { resyncAfterFirst } from '../../api/socket';
+import { useStaff } from '../../state/AuthContext';
 import { useToast } from '../../state/ToastContext';
 import { Bell, Receipt } from '../icons';
 import { relativeTime } from '../time';
 
+// Initial load happens once per signed-in branch session; toggling POS mode remounts this component without re-fetching.
+let cachedKey = '';
+let cachedRequests: ServiceRequest[] = [];
+
+function mergeRequest(prev: ServiceRequest[], next: ServiceRequest): ServiceRequest[] {
+  const rest = prev.filter((r) => r.sessionId !== next.sessionId);
+  return next.waiterCalledAt || next.billRequestedAt ? [...rest, next] : rest;
+}
+
 /**
- * Diners at a table asking for a waiter or the bill. Rides the pass's socket room for instant updates; the
- * list is also re-read on mount and when the tab comes back after 30s or more away, which covers anything
- * missed while offline. Nothing renders while nobody is asking.
+ * Diners at a table asking for a waiter or the bill. Read once on initial app load;
+ * afterwards only `service.requested` socket events update it. Nothing renders while nobody is asking.
  */
 export function ServiceRequests() {
+  const staff = useStaff();
+  const sessionKey = `${staff.id}:${staff.branchId ?? ''}`;
   const toast = useToast();
-  const [requests, setRequests] = useState<ServiceRequest[]>([]);
-
-  const readAt = useRef(0);
-  const reload = useCallback(() => {
-    readAt.current = Date.now();
-    listServiceRequests()
-      .then(setRequests)
-      .catch(() => {
-        /* the next event or reconnect re-reads it */
-      });
-  }, []);
+  const [requests, setRequests] = useState<ServiceRequest[]>(() => (cachedKey === sessionKey ? cachedRequests : []));
 
   useEffect(() => {
-    reload();
+    let alive = true;
+    if (cachedKey !== sessionKey) {
+      cachedKey = sessionKey;
+      cachedRequests = [];
+      listServiceRequests()
+        .then((rows) => {
+          if (cachedKey !== sessionKey) return;
+          cachedRequests = rows;
+          if (alive) setRequests(rows);
+        })
+        .catch(() => {
+          /* socket events still populate new requests */
+        });
+    }
     const leave = subscribeToServiceRequests((next) => {
-      setRequests((prev) => {
-        const old = prev.find((r) => r.sessionId === next.sessionId);
-        // Sound only for a genuinely newer ask — clearing one of two must not ring again.
-        if ((next.waiterCalledAt ?? '') > (old?.waiterCalledAt ?? '') || (next.billRequestedAt ?? '') > (old?.billRequestedAt ?? '')) {
-          playNewOrderSound();
-        }
-        const rest = prev.filter((r) => r.sessionId !== next.sessionId);
-        return next.waiterCalledAt || next.billRequestedAt ? [...rest, next] : rest;
-      });
-    }, resyncAfterFirst(() => readAt.current, reload));
+      const old = cachedRequests.find((r) => r.sessionId === next.sessionId);
+      // Sound only for a genuinely newer ask — clearing one of two must not ring again.
+      if ((next.waiterCalledAt ?? '') > (old?.waiterCalledAt ?? '') || (next.billRequestedAt ?? '') > (old?.billRequestedAt ?? '')) {
+        playNewOrderSound();
+      }
+      cachedRequests = mergeRequest(cachedRequests, next);
+      if (alive) setRequests(cachedRequests);
+    }, () => {});
     return () => {
+      alive = false;
       leave();
     };
-  }, [reload]);
+  }, [sessionKey]);
 
   const clear = (sessionId: string, kind: ServiceKind) => {
     clearServiceRequest(sessionId, kind)
-      .then((next) =>
-        setRequests((prev) => {
-          const rest = prev.filter((r) => r.sessionId !== sessionId);
-          return next.waiterCalledAt || next.billRequestedAt ? [...rest, next] : rest;
-        }),
-      )
+      .then((next) => {
+        cachedRequests = mergeRequest(cachedRequests, next);
+        setRequests(cachedRequests);
+      })
       .catch((e: Error) => {
-      toast(e.message);
-      reload();
-    });
+        toast(e.message);
+      });
   };
 
   if (requests.length === 0) return null;

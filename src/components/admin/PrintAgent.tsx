@@ -15,8 +15,11 @@ import { Alert } from '../icons';
 import { ADMIN_GHOST } from './kit';
 import { usePrinters } from '../../state/queries';
 
-/** After a failed slip, wait this long before trying the same job again on its own. */
+/** After a failed slip, wait this long before trying the same job again on its own; doubles each failure in a row. */
 const RETRY_AFTER_MS = 30_000;
+const RETRY_CAP_MS = 10 * 60_000;
+// ponytail: no max attempts; a slip that never prints still tries every 10 minutes. Cap it + require manual Retry if that's too chatty.
+const retryDelayMs = (attempts: number) => Math.min(RETRY_AFTER_MS * 2 ** (attempts - 1), RETRY_CAP_MS);
 /** Mirrors the server's claim TTL: a slip another PC or phone holds becomes ours to take this long after its claim. */
 const CLAIM_TTL_MS = 5 * 60_000;
 // ponytail: a slow safety net under the events and the timers below, for whatever they could still miss. Drop it if it never fires usefully.
@@ -82,7 +85,8 @@ async function runPrinter(jobs: PrintJob[], here: Set<string>): Promise<void> {
       );
     } catch (e) {
       const error = (e instanceof Error && e.message) || 'Print failed';
-      recordFailure({ id: job.id, label: labelOf(job), error, retryAt: Date.now() + RETRY_AFTER_MS });
+      const attempts = (getState().failed.find((p) => p.id === job.id)?.attempts ?? 0) + 1;
+      recordFailure({ id: job.id, label: labelOf(job), error, attempts, retryAt: Date.now() + retryDelayMs(attempts) });
       await markJobFailed(job.id, CLAIMANT, error).catch(() => {});
       return;
     }

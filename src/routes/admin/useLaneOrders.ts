@@ -14,11 +14,14 @@ export function useLaneOrders(statuses: OrderStatus[] | null): { orders: Order[]
   const staff = useStaff();
   const { orders: live } = useDashboard();
   const key = statuses?.join(',') ?? '';
-  const fetched = useAsync(() => (statuses ? listOrdersByStatus(staff, statuses) : Promise.resolve([] as Order[])), [staff, key]);
+  // The layout already holds every open order (all statuses but COMPLETED, which the queue never carries), so only a lane
+  // with a finished status needs its own read. ponytail: the queue is capped at 100 open orders, so a busier branch loses the tail here.
+  const needsRead = statuses?.some((s) => s === 'COMPLETED' || s === 'CANCELLED') ?? false;
+  const fetched = useAsync(() => (needsRead ? listOrdersByStatus(staff, statuses!) : Promise.resolve([] as Order[])), [staff, key]);
   const orders = useMemo(() => {
     const byId = new Map((fetched.data ?? []).map((o) => [o.id, o]));
     for (const o of live) byId.set(o.id, o);
     return [...byId.values()];
   }, [fetched.data, live]);
-  return { orders, loading: fetched.loading };
+  return { orders, loading: needsRead && fetched.loading };
 }

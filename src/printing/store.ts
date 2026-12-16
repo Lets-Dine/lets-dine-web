@@ -10,6 +10,8 @@ export interface JobProblem {
   /** "KOT #12 → Bar printer", for the failure banner. */
   label: string;
   error: string;
+  /** Failed prints in a row for this slip; sets how long the next retry waits. */
+  attempts: number;
   /** Don't retry on its own before this moment; a manual Retry clears it. */
   retryAt: number;
 }

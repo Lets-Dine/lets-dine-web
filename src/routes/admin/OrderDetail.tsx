@@ -92,18 +92,30 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour:
 const STOP_LABEL: Partial<Record<OrderStatus, string>> = { PENDING: 'Placed', SETTLE: 'Delivered' };
 
 interface Stop {
-  key: string;
+  key: OrderStatus;
   label: string;
   at: string | null;
   state: 'done' | 'now' | 'next' | 'void';
 }
+
+const STOP_COLOR: Record<OrderStatus, { solid: string; ring: string; line: string }> = {
+  PENDING: { solid: 'bg-flame-3', ring: 'ring-flame-3/45', line: 'bg-flame-3/50' },
+  ACCEPTED: { solid: 'bg-gold', ring: 'ring-gold/45', line: 'bg-gold/50' },
+  PREPARING: { solid: 'bg-pass', ring: 'ring-pass/45', line: 'bg-pass/50' },
+  READY: { solid: 'bg-mint', ring: 'ring-mint/45', line: 'bg-mint/50' },
+  OUT_FOR_DELIVERY: { solid: 'bg-mint', ring: 'ring-mint/45', line: 'bg-mint/50' },
+  SETTLE: { solid: 'bg-flame-2', ring: 'ring-flame-2/45', line: 'bg-flame-2/50' },
+  UNPAID: { solid: 'bg-flame-2', ring: 'ring-flame-2/45', line: 'bg-flame-2/50' },
+  COMPLETED: { solid: 'bg-mint', ring: 'ring-mint/45', line: 'bg-mint/50' },
+  CANCELLED: { solid: 'bg-berry', ring: 'ring-berry/45', line: 'bg-berry/50' },
+};
 
 /** The stops this order passes through, stamped with a time where the order (or a delivery's courier run) records one. */
 function stopsOf(order: Order, run: DeliveryAssignment | null): Stop[] {
   if (order.status === 'CANCELLED')
     return [
       { key: 'PENDING', label: 'Placed', at: order.createdAt, state: 'done' as const },
-      ...(order.acceptedAt ? [{ key: 'ACCEPTED', label: 'Accepted', at: order.acceptedAt, state: 'done' as const }] : []),
+      ...(order.acceptedAt ? [{ key: 'ACCEPTED' as const, label: 'Accepted', at: order.acceptedAt, state: 'done' as const }] : []),
       { key: 'CANCELLED', label: 'Cancelled', at: order.cancelledAt, state: 'void' as const },
     ];
   const stages = stagesFor(order);
@@ -124,34 +136,76 @@ function stopsOf(order: Order, run: DeliveryAssignment | null): Stop[] {
 }
 
 /**
- * Where the order is on its way, said once: one line of stops, the current one lit, each stamped with its time where the
- * order records one. On a phone only the stop the order is at keeps its name, but every stop keeps its time.
+ * Where the order is on its way, said once: one compact horizontal line of color-coded stops, each stamped with its time
+ * where the order records one. Tap or hover any dot to reveal its stage and time.
  */
 function StageLine({ order, run }: { order: Order; run: DeliveryAssignment | null }) {
   const stops = stopsOf(order, run);
+  const [openKey, setOpenKey] = useState<OrderStatus | null>(null);
+  const railRef = useRef<HTMLOListElement>(null);
+
+  useEffect(() => {
+    if (!openKey) return;
+    const close = (e: Event) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !railRef.current?.contains(e.target as Node)) setOpenKey(null);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [openKey]);
+
   return (
-    <ol aria-label="Order stages" className="grid" style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}>
+    <ol ref={railRef} aria-label="Order stages" className="grid" style={{ gridTemplateColumns: `repeat(${stops.length}, minmax(0, 1fr))` }}>
       {stops.map((s, i) => {
         const now = s.state === 'now';
-        // A finished order is at its last stop.
+        const open = openKey === s.key;
+        const tone = STOP_COLOR[s.key];
         const speaks = now || s.state === 'void' || (order.status === 'COMPLETED' && i === stops.length - 1);
+        const align = i === 0 ? 'left-0' : i === stops.length - 1 ? 'right-0' : 'left-2 -translate-x-1/2';
         return (
           <li key={s.key} aria-current={now ? 'step' : undefined} className="relative min-w-0 pt-6">
             {i < stops.length - 1 && (
-              <span aria-hidden className={cx('absolute left-4 right-0 top-[7px] h-0.5 rounded-full', s.state === 'done' ? 'bg-brass' : 'bg-ink/12')} />
+              <span aria-hidden className={cx('absolute left-4 right-0 top-[7px] h-0.5 rounded-full', s.state === 'done' ? tone.line : 'bg-ink/12')} />
             )}
-            <span
-              aria-hidden
-              className={cx(
-                'absolute left-0 top-0 grid size-4 place-items-center rounded-full',
-                s.state === 'done' && 'bg-brass',
-                s.state === 'next' && 'ring-2 ring-ink/15 ring-inset',
-                s.state === 'void' && 'bg-berry',
-                now && 'bg-flame-2 shadow-flame',
-              )}
+            <button
+              type="button"
+              aria-label={`${s.label}${s.at ? `, ${clock(s.at)}` : ''}${now ? ', current stage' : ''}`}
+              aria-expanded={open}
+              onClick={() => setOpenKey((k) => (k === s.key ? null : s.key))}
+              className="group absolute -left-2.5 -top-2.5 z-10 grid size-9 place-items-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-flame-2"
             >
-              {now && <span className="size-1.5 animate-breathe rounded-full bg-white" />}
-            </span>
+              <span
+                aria-hidden
+                className={cx(
+                  'grid size-4 place-items-center rounded-full transition-transform group-hover:scale-110',
+                  s.state === 'done' && cx(tone.solid, 'text-white'),
+                  s.state === 'next' && cx('bg-surface ring-2 ring-inset', tone.ring),
+                  s.state === 'void' && cx(tone.solid, 'text-white'),
+                  now && cx(tone.solid, 'ring-4 ring-ink/10'),
+                )}
+              >
+                {now && <span className="size-1.5 animate-breathe rounded-full bg-white" />}
+                {s.state === 'done' && (
+                  <svg viewBox="0 0 12 12" className="size-2.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M2.5 6.2 5 8.7 9.5 3.5" />
+                  </svg>
+                )}
+              </span>
+              <span
+                role="tooltip"
+                className={cx(
+                  'pointer-events-none absolute bottom-full mb-1 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1 text-[11.5px] font-medium text-surface shadow-lift transition-opacity',
+                  align,
+                  open ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100',
+                )}
+              >
+                <span>{s.label}</span>
+                {s.at && <span className="ml-1.5 font-mono text-[10.5px] opacity-75 tnum">{clock(s.at)}</span>}
+              </span>
+            </button>
             <p
               className={cx(
                 'truncate pr-2 text-[12.5px] font-semibold',
