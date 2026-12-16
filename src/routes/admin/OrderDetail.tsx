@@ -871,7 +871,6 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
                     onChange={(n) => setMoveItemQty(Math.max(1, Math.min(movingItem.quantity, n)))}
                     size="sm"
                     min={1}
-                    max={movingItem.quantity}
                   />
                 </div>
               )}

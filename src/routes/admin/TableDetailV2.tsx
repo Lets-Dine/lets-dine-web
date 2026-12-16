@@ -805,7 +805,6 @@ export function TableDetailV2() {
                     onChange={(n) => setMoveItemQty(Math.max(1, Math.min(movingItem.item.quantity, n)))}
                     size="sm"
                     min={1}
-                    max={movingItem.item.quantity}
                   />
                 </div>
               )}
