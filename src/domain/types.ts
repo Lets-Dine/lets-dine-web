@@ -406,6 +406,9 @@ export interface OrderItem {
   notes: string;
   status: ItemStatus;
   statusUpdatedAt: string;
+  preparingAt?: string | null;
+  readyAt?: string | null;
+  servedAt?: string | null;
   addOns: OrderItemAddOn[];
   variantId: string | null;
   variantNameSnapshot: string | null;

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { formatMoney } from '../../domain/money';
-import { STATUS_LABEL, STATUS_ORDER, canChangeCustomer, itemStatusSummary, unpaidTotal } from '../../domain/orderStatus';
+import { STATUS_LABEL, STATUS_ORDER, canChangeCustomer, itemStatusSummary, orderStageTimes, unpaidTotal } from '../../domain/orderStatus';
 import type { Focus } from '../../domain/orderStatus';
 import type { Order, OrderStatus } from '../../domain/types';
 import { Contact, RupeeCoin, X } from '../icons';
@@ -79,9 +79,13 @@ export function OrderSheet({
   const phone = isDelivery ? order.deliveryPhone : order.customerPhone;
   const digits = phone?.replace(/[^\d+]/g, '') ?? '';
   const where = isDelivery ? order.deliveryAddress : [order.floorName, order.floorVisitorName, order.tableName].filter(Boolean).join(' · ');
+  const { preparingAt, readyAt, servedAt } = orderStageTimes(order);
   const events = [
     { label: 'Placed', at: order.createdAt },
     { label: 'Accepted', at: order.acceptedAt },
+    { label: 'Preparing', at: preparingAt },
+    { label: 'Ready', at: readyAt },
+    { label: 'Served', at: servedAt },
     { label: 'Paid', at: order.paidAt },
     { label: 'Completed', at: order.completedAt },
     { label: 'Cancelled', at: order.cancelledAt },

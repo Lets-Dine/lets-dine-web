@@ -239,6 +239,9 @@ interface ApiOrderItem {
   notes: string;
   status: Order['items'][number]['status'];
   statusUpdatedAt: string;
+  preparingAt?: string | null;
+  readyAt?: string | null;
+  servedAt?: string | null;
   addOns?: ApiOrderItemAddOn[];
   comboSnapshot?: { name: string; quantity: number; variantName?: string | null; addOnNames?: string[] }[] | null;
   variantId?: string | null;
@@ -462,6 +465,9 @@ function toOrder(api: ApiOrder): Order {
       notes: item.notes,
       status: item.status,
       statusUpdatedAt: item.statusUpdatedAt,
+      preparingAt: item.preparingAt ?? null,
+      readyAt: item.readyAt ?? null,
+      servedAt: item.servedAt ?? null,
       addOns: (item.addOns ?? []).map((a) => ({ addOnId: a.addOnId, nameSnapshot: a.nameSnapshot, price: a.price })),
       comboSnapshot: item.comboSnapshot?.map((c) => ({ name: c.name, quantity: c.quantity, variantName: c.variantName, addOnNames: c.addOnNames })),
       variantId: item.variantId ?? null,

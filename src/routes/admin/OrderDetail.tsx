@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { addOrderItem, fetchOrder, listPayments, reprintKitchenTickets } from '../../api/staff';
 import { formatMoney } from '../../domain/money';
-import { STATUS_LABEL, billableItems, canChangeCustomer, focusMap, unpaidTotal } from '../../domain/orderStatus';
+import { STATUS_LABEL, billableItems, canChangeCustomer, focusMap, orderStageTimes, unpaidTotal } from '../../domain/orderStatus';
 import type { Order, OrderStatus, Payment } from '../../domain/types';
 import type { DeliveryAssignment } from '../../domain/delivery';
 import { ChevronDown, ChevronLeft, Contact, Plus, Printer, RupeeCoin } from '../../components/icons';
@@ -89,20 +89,23 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour:
  * A stage's name on the line is its status name, except the first stop, stamped with when it was placed, and a delivery's
  * settle stop, which it reaches the moment the courier hands the food over (settling is the step after it).
  */
-const STOP_LABEL: Partial<Record<OrderStatus, string>> = { PENDING: 'Placed', SETTLE: 'Delivered' };
+type StopKey = OrderStatus | 'SERVED';
+
+const STOP_LABEL: Partial<Record<StopKey, string>> = { PENDING: 'Placed', SETTLE: 'Delivered', SERVED: 'Served' };
 
 interface Stop {
-  key: OrderStatus;
+  key: StopKey;
   label: string;
   at: string | null;
   state: 'done' | 'now' | 'next' | 'void';
 }
 
-const STOP_COLOR: Record<OrderStatus, { solid: string; ring: string; line: string }> = {
+const STOP_COLOR: Record<StopKey, { solid: string; ring: string; line: string }> = {
   PENDING: { solid: 'bg-flame-3', ring: 'ring-flame-3/45', line: 'bg-flame-3/50' },
   ACCEPTED: { solid: 'bg-gold', ring: 'ring-gold/45', line: 'bg-gold/50' },
   PREPARING: { solid: 'bg-pass', ring: 'ring-pass/45', line: 'bg-pass/50' },
   READY: { solid: 'bg-mint', ring: 'ring-mint/45', line: 'bg-mint/50' },
+  SERVED: { solid: 'bg-mint', ring: 'ring-mint/45', line: 'bg-mint/50' },
   OUT_FOR_DELIVERY: { solid: 'bg-mint', ring: 'ring-mint/45', line: 'bg-mint/50' },
   SETTLE: { solid: 'bg-flame-2', ring: 'ring-flame-2/45', line: 'bg-flame-2/50' },
   UNPAID: { solid: 'bg-flame-2', ring: 'ring-flame-2/45', line: 'bg-flame-2/50' },
@@ -118,20 +121,30 @@ function stopsOf(order: Order, run: DeliveryAssignment | null): Stop[] {
       ...(order.acceptedAt ? [{ key: 'ACCEPTED' as const, label: 'Accepted', at: order.acceptedAt, state: 'done' as const }] : []),
       { key: 'CANCELLED', label: 'Cancelled', at: order.cancelledAt, state: 'void' as const },
     ];
-  const stages = stagesFor(order);
+  const base = stagesFor(order);
+  const { preparingAt, readyAt, servedAt } = orderStageTimes(order);
+  // Dine-in table orders skip UNPAID, so insert a Served stop after READY to show when all dishes were served.
+  const stages: StopKey[] =
+    order.orderType !== 'DELIVERY' && !base.includes('UNPAID')
+      ? base.flatMap((s): StopKey[] => (s === 'READY' ? ['READY', 'SERVED'] : [s]))
+      : base;
   const at = Math.max(0, stages.indexOf(order.status));
-  const times: Partial<Record<OrderStatus, string | null>> = {
+  const times: Partial<Record<StopKey, string | null>> = {
     PENDING: order.createdAt,
     ACCEPTED: order.acceptedAt,
+    PREPARING: preparingAt,
+    READY: readyAt,
+    SERVED: servedAt,
     OUT_FOR_DELIVERY: run?.assignedAt ?? null,
     SETTLE: run?.deliveredAt ?? null,
+    UNPAID: servedAt,
     COMPLETED: order.completedAt,
   };
   return stages.map((s, i) => ({
     key: s,
-    label: STOP_LABEL[s] ?? STATUS_LABEL[s],
+    label: STOP_LABEL[s] ?? STATUS_LABEL[s as OrderStatus],
     at: times[s] ?? null,
-    state: i < at || (i === at && s === 'COMPLETED') ? 'done' : i === at ? 'now' : 'next',
+    state: i < at || (i === at && s === 'COMPLETED') || (s === 'SERVED' && Boolean(servedAt)) ? 'done' : i === at ? 'now' : 'next',
   }));
 }
 
@@ -141,7 +154,7 @@ function stopsOf(order: Order, run: DeliveryAssignment | null): Stop[] {
  */
 function StageLine({ order, run }: { order: Order; run: DeliveryAssignment | null }) {
   const stops = stopsOf(order, run);
-  const [openKey, setOpenKey] = useState<OrderStatus | null>(null);
+  const [openKey, setOpenKey] = useState<StopKey | null>(null);
   const railRef = useRef<HTMLOListElement>(null);
 
   useEffect(() => {

@@ -451,3 +451,29 @@ export function unpaidTotal(order: Order, paid: Map<string, number>): number {
   const left = lines.reduce((sum, i) => sum + i.unitPrice * Math.max(0, i.quantity - (paid.get(i.id) ?? 0)), 0);
   return all > 0 ? Math.round((order.total * left) / all) : order.total;
 }
+
+/**
+ * Consolidates dish-level stage timestamps into order-level milestones across live (non-cancelled) items:
+ * - `preparingAt`: earliest time any dish started preparing
+ * - `readyAt`: latest time a dish became ready, once every live dish is at least READY
+ * - `servedAt`: latest time a dish was served, once every live dish is SERVED
+ */
+export function orderStageTimes(order: Pick<Order, 'items'>): {
+  preparingAt: string | null;
+  readyAt: string | null;
+  servedAt: string | null;
+} {
+  const live = order.items.filter((i) => i.status !== 'CANCELLED');
+  if (live.length === 0) return { preparingAt: null, readyAt: null, servedAt: null };
+  const earliest = (vals: (string | null | undefined)[]) =>
+    vals.filter((v): v is string => Boolean(v)).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null;
+  const latest = (vals: (string | null | undefined)[]) =>
+    vals.filter((v): v is string => Boolean(v)).sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
+  const allReady = live.every((i) => i.status === 'READY' || i.status === 'SERVED');
+  const allServed = live.every((i) => i.status === 'SERVED');
+  return {
+    preparingAt: earliest(live.map((i) => i.preparingAt)),
+    readyAt: allReady ? latest(live.map((i) => i.readyAt)) : null,
+    servedAt: allServed ? latest(live.map((i) => i.servedAt)) : null,
+  };
+}
