@@ -1279,6 +1279,28 @@ export async function mergeTableSession(sourceTableId: string, targetTableId: st
   return toTable(table);
 }
 
+/** Moves a single order line (or part of a PENDING line) to another table. */
+export async function moveOrderItem(
+  orderId: string,
+  itemId: string,
+  targetTableId: string,
+  quantity?: number,
+): Promise<{ sourceOrder: Order; targetOrder: Order; targetTable: DiningTable }> {
+  const res = await apiRequest<{ sourceOrder: ApiOrder; targetOrder: ApiOrder; targetTable: ApiDiningTable }>(
+    `/restaurant/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(itemId)}/move`,
+    {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ targetTableId, ...(quantity !== undefined && { quantity }) }),
+    },
+  );
+  return {
+    sourceOrder: toOrder(res.sourceOrder),
+    targetOrder: toOrder(res.targetOrder),
+    targetTable: toTable(res.targetTable),
+  };
+}
+
 /* ── Floors ────────────────────────────────────────────────────── */
 
 interface ApiFloor {

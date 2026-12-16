@@ -136,6 +136,7 @@ export function ItemRow({
   now,
   canEdit,
   paid = 0,
+  onMove,
   onApply,
   onResync,
 }: {
@@ -145,6 +146,7 @@ export function ItemRow({
   canEdit: boolean;
   /** Units of this line a split share has already paid. */
   paid?: number;
+  onMove?: () => void;
   onApply: (order: Order) => void;
   onResync: () => void;
 }) {
@@ -235,6 +237,17 @@ export function ItemRow({
 
           {editable && (
             <Confirm label="Void" question="Take it off?" confirmLabel="Void" disabled={pending !== null} onConfirm={voidLine} />
+          )}
+
+          {onMove && !cancelled && paid === 0 && (
+            <button
+              type="button"
+              disabled={pending !== null}
+              className={cx(ADMIN_TINY, 'px-2.5 text-ink-3 ring-1 ring-hairline ring-inset hover:text-ink')}
+              onClick={onMove}
+            >
+              Move
+            </button>
           )}
 
           {cancelled ? (

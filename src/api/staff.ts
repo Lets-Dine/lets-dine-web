@@ -285,6 +285,16 @@ export function removeOrderItem(actor: StaffMember, orderId: string, itemId: str
   return IS_LIVE_API ? live.removeOrderItem(orderId, itemId) : mock.removeOrderItem(actor, orderId, itemId);
 }
 
+/** Live only — moves a single dine-in order line (or part of a PENDING line) to another table. */
+export function moveOrderItem(
+  orderId: string,
+  itemId: string,
+  targetTableId: string,
+  quantity?: number,
+): Promise<{ sourceOrder: Order; targetOrder: Order; targetTable: DiningTable }> {
+  return live.moveOrderItem(orderId, itemId, targetTableId, quantity);
+}
+
 export function settleTable(actor: StaffMember, tableId: string): Promise<Order[]> {
   return IS_LIVE_API ? live.settleTable(tableId) : mock.settleTable(actor, tableId);
 }

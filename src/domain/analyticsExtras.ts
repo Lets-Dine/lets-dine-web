@@ -101,47 +101,119 @@ export function tableTurnover(orders: Order[], from: number, to: number): TableT
 
 /* ── Prep time ─────────────────────────────────────────────────────── */
 
+export interface StageDuration {
+  averageMinutes: number | null;
+  samples: number;
+}
+
 export interface PrepTime {
-  /** Mean minutes from the order being accepted to a dish reaching READY (or later). */
+  /** Mean minutes from preparing (or accepted) to ready across all order types. */
   averageMinutes: number | null;
   /** 9 in 10 dishes were ready within this. */
   p90Minutes: number | null;
   samples: number;
-  slowest: { dishId: string; name: string; averageMinutes: number; samples: number }[];
+  stages?: {
+    placedToPreparing: StageDuration;
+    preparingToReady: StageDuration;
+    readyToServed: StageDuration;
+    placedToServed: StageDuration;
+    placedToCompleted: StageDuration;
+  };
+  slowest: {
+    dishId: string;
+    name: string;
+    averageMinutes: number;
+    samples: number;
+    placedToPreparingMinutes?: number | null;
+    preparingToReadyMinutes?: number | null;
+    readyToServedMinutes?: number | null;
+  }[];
 }
 
 /**
- * Accepted → ready, per dish line. An item only records the time of its latest status, so a SERVED
- * line's `statusUpdatedAt` is when it was served, not when it was ready — those overstate the wait
- * and are left out; only lines still sitting at READY give a clean figure. That makes this a sample
- * of dishes currently waiting at the pass, not of everything served.
+ * Stage durations across all order types (dine-in, takeaway/pickup, delivery),
+ * measured from per-dish `preparingAt`, `readyAt`, and `servedAt` timestamps (with a fallback
+ * to `statusUpdatedAt` on legacy still-READY lines).
  */
 export function prepTime(orders: Order[], from: number, to: number): PrepTime {
   const all: number[] = [];
-  const perDish = new Map<string, { name: string; total: number; n: number }>();
+  const placedToPrep: number[] = [];
+  const prepToReady: number[] = [];
+  const readyToServed: number[] = [];
+  const placedToServed: number[] = [];
+  const placedToCompleted: number[] = [];
+  const perDish = new Map<
+    string,
+    { name: string; total: number; n: number; p2pSum: number; p2pN: number; p2rSum: number; p2rN: number; r2sSum: number; r2sN: number }
+  >();
 
   for (const order of placedIn(orders, from, to)) {
-    if (!order.acceptedAt || !isRevenue(order)) continue;
+    if (!isRevenue(order)) continue;
+    if (order.completedAt) {
+      const m = minutesBetween(order.createdAt, order.completedAt);
+      if (m >= 0) placedToCompleted.push(m);
+    }
     for (const item of order.items) {
-      if (item.status !== 'READY') continue;
-      const minutes = minutesBetween(order.acceptedAt, item.statusUpdatedAt);
+      if (item.status === 'CANCELLED') continue;
+      const start = item.preparingAt ?? order.acceptedAt;
+      const readyAt = item.readyAt ?? (item.status === 'READY' ? item.statusUpdatedAt : null);
+      const p2p = item.preparingAt ? minutesBetween(order.createdAt, item.preparingAt) : null;
+      const p2r = item.preparingAt && item.readyAt ? minutesBetween(item.preparingAt, item.readyAt) : null;
+      const r2s = item.readyAt && item.servedAt ? minutesBetween(item.readyAt, item.servedAt) : null;
+      const p2s = item.servedAt ? minutesBetween(order.createdAt, item.servedAt) : null;
+
+      if (p2p !== null && p2p >= 0) placedToPrep.push(p2p);
+      if (p2r !== null && p2r >= 0) prepToReady.push(p2r);
+      if (r2s !== null && r2s >= 0) readyToServed.push(r2s);
+      if (p2s !== null && p2s >= 0) placedToServed.push(p2s);
+
+      if (!start || !readyAt) continue;
+      const minutes = minutesBetween(start, readyAt);
       if (!(minutes >= 0)) continue;
       all.push(minutes);
-      const row = perDish.get(item.dishId) ?? { name: item.dishNameSnapshot, total: 0, n: 0 };
+      const row = perDish.get(item.dishId) ?? { name: item.dishNameSnapshot, total: 0, n: 0, p2pSum: 0, p2pN: 0, p2rSum: 0, p2rN: 0, r2sSum: 0, r2sN: 0 };
       row.total += minutes;
       row.n += 1;
+      if (p2p !== null && p2p >= 0) {
+        row.p2pSum += p2p;
+        row.p2pN += 1;
+      }
+      if (p2r !== null && p2r >= 0) {
+        row.p2rSum += p2r;
+        row.p2rN += 1;
+      }
+      if (r2s !== null && r2s >= 0) {
+        row.r2sSum += r2s;
+        row.r2sN += 1;
+      }
       perDish.set(item.dishId, row);
     }
   }
 
+  const avg = (xs: number[]): StageDuration => ({ averageMinutes: xs.length ? xs.reduce((s, m) => s + m, 0) / xs.length : null, samples: xs.length });
   all.sort((a, b) => a - b);
   return {
     averageMinutes: all.length ? all.reduce((s, m) => s + m, 0) / all.length : null,
     p90Minutes: all.length ? all[Math.ceil(all.length * 0.9) - 1] : null,
     samples: all.length,
+    stages: {
+      placedToPreparing: avg(placedToPrep),
+      preparingToReady: avg(prepToReady),
+      readyToServed: avg(readyToServed),
+      placedToServed: avg(placedToServed),
+      placedToCompleted: avg(placedToCompleted),
+    },
     slowest: [...perDish.entries()]
-      .filter(([, r]) => r.n >= 2)
-      .map(([dishId, r]) => ({ dishId, name: r.name, averageMinutes: r.total / r.n, samples: r.n }))
+      .filter(([, r]) => r.n >= 1)
+      .map(([dishId, r]) => ({
+        dishId,
+        name: r.name,
+        averageMinutes: r.total / r.n,
+        samples: r.n,
+        placedToPreparingMinutes: r.p2pN ? r.p2pSum / r.p2pN : null,
+        preparingToReadyMinutes: r.p2rN ? r.p2rSum / r.p2rN : null,
+        readyToServedMinutes: r.r2sN ? r.r2sSum / r.r2sN : null,
+      }))
       .sort((a, b) => b.averageMinutes - a.averageMinutes)
       .slice(0, 5),
   };

@@ -104,6 +104,7 @@ export function OrderRounds({
   canEdit,
   paid,
   lead,
+  onMoveItem,
   onApply,
   onResync,
 }: {
@@ -112,6 +113,7 @@ export function OrderRounds({
   canEdit: boolean;
   paid: Map<string, number>;
   lead?: ReactNode;
+  onMoveItem?: (item: OrderItem) => (() => void) | undefined;
   onApply: (o: Order) => void;
   onResync: () => void;
 }) {
@@ -205,7 +207,7 @@ export function OrderRounds({
             {t && round.items.length === 0 && <p className="px-5 pt-3 text-[13px] text-docket-inksoft">{followUp(order, t)}</p>}
             <ul className="divide-y divide-dashed divide-docket-line px-5">
               {round.items.map((item) => (
-                <ItemRow key={item.id} order={order} item={item} now={now} canEdit={canEdit} paid={paid.get(item.id)} onApply={onApply} onResync={onResync} />
+                <ItemRow key={item.id} order={order} item={item} now={now} canEdit={canEdit} paid={paid.get(item.id)} onMove={onMoveItem?.(item)} onApply={onApply} onResync={onResync} />
               ))}
             </ul>
           </Slip>

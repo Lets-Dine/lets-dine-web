@@ -179,7 +179,7 @@ export function Analytics() {
             <Panel title="Tables" hint="Ranked by revenue. Time is order placed to completed." bare>
               <TableList rows={report.tables} currency={currency} />
             </Panel>
-            <Panel title="Kitchen speed" hint="Accepted to ready, for delivery orders and dishes waiting at the pass" bare>
+            <Panel title="Kitchen speed" hint="Measured across all order types from dish stage timestamps" bare>
               <PrepPanel prep={report.prep} />
             </Panel>
           </div>
@@ -793,29 +793,69 @@ function TableList({ rows, currency }: { rows: AnalyticsReport['tables']; curren
 }
 
 function PrepPanel({ prep }: { prep: PrepTime | null }) {
-  if (!prep || prep.samples === 0) {
-    return <p className="px-5 py-8 text-center text-[13.5px] text-ink-3">Kitchen speed is measured on delivery orders and dishes marked ready that haven't been served yet. None right now.</p>;
+  const stages = prep?.stages;
+  const stageRows = stages
+    ? [
+        { label: 'Placed → Preparing', ...stages.placedToPreparing },
+        { label: 'Preparing → Ready', ...stages.preparingToReady },
+        { label: 'Ready → Served', ...stages.readyToServed },
+        { label: 'Placed → Served', ...stages.placedToServed },
+        { label: 'Order total (placed → completed)', ...stages.placedToCompleted },
+      ].filter((s) => s.samples > 0)
+    : [];
+
+  if (!prep || (prep.samples === 0 && stageRows.length === 0)) {
+    return (
+      <p className="px-5 py-8 text-center text-[13.5px] text-ink-3">
+        Measured across dine-in, takeaway and delivery orders once dishes move through preparing, ready and served. None in this period.
+      </p>
+    );
   }
   return (
     <div>
-      <div className="grid grid-cols-2 border-b border-hairline">
-        <div className="px-5 py-3">
-          <Metric label="Average" value={minutesLabel(prep.averageMinutes)} />
+      {prep.samples > 0 && (
+        <div className="grid grid-cols-2 border-b border-hairline">
+          <div className="px-5 py-3">
+            <Metric label="Average" value={minutesLabel(prep.averageMinutes)} />
+          </div>
+          <div className="px-5 py-3">
+            <Metric label="9 in 10 within" value={minutesLabel(prep.p90Minutes)} />
+          </div>
         </div>
-        <div className="px-5 py-3">
-          <Metric label="9 in 10 within" value={minutesLabel(prep.p90Minutes)} />
-        </div>
-      </div>
+      )}
+      {stageRows.length > 0 && (
+        <dl className="divide-y divide-hairline border-b border-hairline">
+          {stageRows.map((s) => (
+            <div key={s.label} className="flex items-baseline justify-between gap-3 px-5 py-2.5 text-[13.5px]">
+              <dt className="text-ink-2">
+                {s.label}
+                <span className="ml-1.5 text-[12px] text-ink-4 tnum">({s.samples})</span>
+              </dt>
+              <dd className="font-mono font-semibold text-ink tnum">{minutesLabel(s.averageMinutes)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {prep.slowest.length > 0 && (
         <ol>
-          {prep.slowest.map((row) => (
-            <li key={row.dishId}>
-              <Row>
-                <span className="min-w-0 flex-1 truncate text-[14px] font-semibold">{row.name}</span>
-                <span className="shrink-0 text-[14.5px] font-bold tnum">{minutesLabel(row.averageMinutes)}</span>
-              </Row>
-            </li>
-          ))}
+          {prep.slowest.map((row) => {
+            const parts = [
+              row.placedToPreparingMinutes != null ? `Start ${minutesLabel(row.placedToPreparingMinutes)}` : null,
+              row.preparingToReadyMinutes != null ? `Prep ${minutesLabel(row.preparingToReadyMinutes)}` : null,
+              row.readyToServedMinutes != null ? `Serve ${minutesLabel(row.readyToServedMinutes)}` : null,
+            ].filter(Boolean);
+            return (
+              <li key={row.dishId}>
+                <Row>
+                  <div className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] font-semibold">{row.name}</span>
+                    {parts.length > 0 && <span className="block truncate text-[12px] text-ink-3 tnum">{parts.join(' · ')}</span>}
+                  </div>
+                  <span className="shrink-0 text-[14.5px] font-bold tnum">{minutesLabel(row.averageMinutes)}</span>
+                </Row>
+              </li>
+            );
+          })}
         </ol>
       )}
     </div>

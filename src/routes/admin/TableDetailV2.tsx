@@ -13,6 +13,7 @@ import {
   fetchOrdersBySession,
   listTables,
   mergeTableSession,
+  moveOrderItem,
   regenerateQr,
   rejectOrder,
   setOrderCustomer,
@@ -28,7 +29,7 @@ import { useNow } from '../../state/useNow';
 import { relativeTime } from '../../components/time';
 import { QrDialog, printSingleQr, tableUrl } from '../../components/admin/QrCard';
 import { PaymentSheet } from '../../components/admin/PaymentSheet';
-import type { DiningTable, Order } from '../../domain/types';
+import type { DiningTable, Order, OrderItem } from '../../domain/types';
 import { DishOptionsDialog, isOrderable } from '../../components/admin/DishOptionsDialog';
 import { ItemRow, Progress } from '../../components/admin/OrderLines';
 import { DishTilePicker, LineNote, useTicketDraft } from '../../components/admin/DishTilePicker';
@@ -95,6 +96,9 @@ export function TableDetailV2() {
   const editable = allows('tables:edit');
   const navigate = useNavigate();
   const [moveTo, setMoveTo] = useState('');
+  const [movingItem, setMovingItem] = useState<{ order: Order; item: OrderItem } | null>(null);
+  const [moveItemTableId, setMoveItemTableId] = useState('');
+  const [moveItemQty, setMoveItemQty] = useState(1);
   const [choosingCustomer, setChoosingCustomer] = useState(false);
   const canOrder = allows('orders:advance');
 
@@ -218,6 +222,40 @@ export function TableDetailV2() {
       tables.reload();
       navigate(`/admin/tables/${moveTo}`);
     });
+  };
+
+  const canMoveItem = (order: Order, item: OrderItem) =>
+    IS_LIVE_API &&
+    moveTargets.length > 0 &&
+    isTableOpen(order.status) &&
+    !order.paidAt &&
+    item.status !== 'CANCELLED' &&
+    (billedQty.get(item.id) ?? 0) === 0 &&
+    (item.status === 'PENDING' ? allows('orders:advance') : allows('orders:cancel'));
+
+  const openMoveItem = (order: Order, item: OrderItem) => {
+    setMovingItem({ order, item });
+    setMoveItemTableId(moveTargets[0]?.value ?? '');
+    setMoveItemQty(item.quantity);
+  };
+
+  const confirmMoveItem = () => {
+    if (!movingItem || !moveItemTableId) return;
+    const { order, item } = movingItem;
+    const target = tables.data?.find((t) => t.id === moveItemTableId);
+    const qty = item.status === 'PENDING' ? moveItemQty : item.quantity;
+    act(
+      `move:${item.id}`,
+      () => moveOrderItem(order.id, item.id, moveItemTableId, qty < item.quantity ? qty : undefined),
+      `Moved ${qty}× ${item.dishNameSnapshot} to ${target?.name ?? 'table'}`,
+      (res) => {
+        patchOrder(res.sourceOrder);
+        applyOrder(res.targetOrder);
+        patchTable(res.targetTable);
+        setMovingItem(null);
+        billed.reload();
+      },
+    );
   };
 
   if (tables.loading && !table) return <Loading label="Opening the table…" />;
@@ -481,6 +519,7 @@ export function TableDetailV2() {
                               now={now}
                               canEdit={isTableOpen(order.status) && canOrder}
                               paid={billedQty.get(item.id)}
+                              onMove={canMoveItem(order, item) ? () => openMoveItem(order, item) : undefined}
                               onApply={patchOrder}
                               onResync={() => visit.reload()}
                             />
@@ -732,6 +771,78 @@ export function TableDetailV2() {
           setShowQr(true);
         }}
       />
+      {movingItem && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-ink/40 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Move dish to another table"
+        >
+          <div className="w-full max-w-md rounded-3xl bg-surface p-6 shadow-2xl ring-1 ring-hairline">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className={cx(DISPLAY, 'text-[20px]')}>Move dish</h2>
+                <p className="mt-1 text-[13.5px] text-ink-3">
+                  {movingItem.item.quantity}× {movingItem.item.dishNameSnapshot} from {table.name}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setMovingItem(null)}
+                className="grid size-8 place-items-center rounded-full text-ink-4 hover:bg-surface-2 hover:text-ink"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="mt-5 grid gap-4">
+              {movingItem.item.status === 'PENDING' && movingItem.item.quantity > 1 && (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[13.5px] font-medium text-ink-2">Quantity to move</span>
+                  <QuantityStepper
+                    value={moveItemQty}
+                    onChange={(n) => setMoveItemQty(Math.max(1, Math.min(movingItem.item.quantity, n)))}
+                    size="sm"
+                    min={1}
+                    max={movingItem.item.quantity}
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1.5 block text-[13px] font-medium text-ink-2">Destination table</label>
+                <Select
+                  value={moveItemTableId}
+                  onChange={setMoveItemTableId}
+                  options={moveTargets.map((t) => ({ value: t.value, label: t.label.replace(' · busy, merge bills', ' · busy') }))}
+                  placeholder="Pick a table…"
+                />
+              </div>
+
+              {movingItem.item.status !== 'PENDING' && (
+                <p className="text-[12.5px] leading-relaxed text-ink-3">
+                  Already {movingItem.item.status.toLowerCase()} — moves the whole line without re-printing a kitchen ticket.
+                </p>
+              )}
+            </div>
+
+            <div className="mt-6 flex justify-end gap-2">
+              <button type="button" className={ADMIN_GHOST} disabled={busy} onClick={() => setMovingItem(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className={ADMIN_PRIMARY}
+                disabled={busy || !moveItemTableId}
+                onClick={confirmMoveItem}
+              >
+                {pending === `move:${movingItem.item.id}` ? 'Moving…' : 'Move dish'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
