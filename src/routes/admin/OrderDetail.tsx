@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { addOrderItem, fetchOrder, listPayments, reprintKitchenTickets } from '../../api/staff';
 import { formatMoney } from '../../domain/money';
-import { STATUS_LABEL, billableItems, canChangeCustomer, focusMap, orderStageTimes, unpaidTotal } from '../../domain/orderStatus';
+import { STATUS_LABEL, billableItems, canChangeCustomer, focusMap, unpaidTotal } from '../../domain/orderStatus';
 import type { Order, OrderStatus, Payment } from '../../domain/types';
 import type { DeliveryAssignment } from '../../domain/delivery';
 import { ChevronDown, ChevronLeft, Contact, Plus, Printer, RupeeCoin } from '../../components/icons';
@@ -98,6 +98,7 @@ interface Stop {
   label: string;
   at: string | null;
   state: 'done' | 'now' | 'next' | 'void';
+  dishes?: { name: string; at: string }[];
 }
 
 const STOP_COLOR: Record<StopKey, { solid: string; ring: string; line: string }> = {
@@ -122,8 +123,16 @@ function stopsOf(order: Order, run: DeliveryAssignment | null): Stop[] {
       { key: 'CANCELLED', label: 'Cancelled', at: order.cancelledAt, state: 'void' as const },
     ];
   const base = stagesFor(order);
-  const { preparingAt, readyAt, servedAt } = orderStageTimes(order);
-  // Dine-in table orders skip UNPAID, so insert a Served stop after READY to show when all dishes were served.
+  const live = order.items.filter((i) => i.status !== 'CANCELLED');
+  const dishTimes = (field: 'preparingAt' | 'readyAt' | 'servedAt') => {
+    const rows = live.flatMap((i) => (i[field] ? [{ name: i.dishNameSnapshot, at: i[field]! }] : []));
+    const avg = rows.length ? new Date(Math.round(rows.reduce((sum, r) => sum + Date.parse(r.at), 0) / rows.length)).toISOString() : null;
+    return { rows, avg };
+  };
+  const prep = dishTimes('preparingAt');
+  const ready = dishTimes('readyAt');
+  const served = dishTimes('servedAt');
+  // Dine-in table orders skip UNPAID, so insert a Served stop after READY to show when dishes were served.
   const stages: StopKey[] =
     order.orderType !== 'DELIVERY' && !base.includes('UNPAID')
       ? base.flatMap((s): StopKey[] => (s === 'READY' ? ['READY', 'SERVED'] : [s]))
@@ -132,19 +141,27 @@ function stopsOf(order: Order, run: DeliveryAssignment | null): Stop[] {
   const times: Partial<Record<StopKey, string | null>> = {
     PENDING: order.createdAt,
     ACCEPTED: order.acceptedAt,
-    PREPARING: preparingAt,
-    READY: readyAt,
-    SERVED: servedAt,
+    PREPARING: prep.avg,
+    READY: ready.avg,
+    SERVED: served.avg,
     OUT_FOR_DELIVERY: run?.assignedAt ?? null,
     SETTLE: run?.deliveredAt ?? null,
-    UNPAID: servedAt,
+    UNPAID: served.avg,
     COMPLETED: order.completedAt,
   };
+  const dishesByStop: Partial<Record<StopKey, { name: string; at: string }[]>> = {
+    PREPARING: prep.rows,
+    READY: ready.rows,
+    SERVED: served.rows,
+    UNPAID: served.rows,
+  };
+  const allServed = live.length > 0 && live.every((i) => i.status === 'SERVED');
   return stages.map((s, i) => ({
     key: s,
     label: STOP_LABEL[s] ?? STATUS_LABEL[s as OrderStatus],
     at: times[s] ?? null,
-    state: i < at || (i === at && s === 'COMPLETED') || (s === 'SERVED' && Boolean(servedAt)) ? 'done' : i === at ? 'now' : 'next',
+    dishes: dishesByStop[s],
+    state: i < at || (i === at && s === 'COMPLETED') || (s === 'SERVED' && allServed) ? 'done' : i === at ? 'now' : 'next',
   }));
 }
 
@@ -210,13 +227,25 @@ function StageLine({ order, run }: { order: Order; run: DeliveryAssignment | nul
               <span
                 role="tooltip"
                 className={cx(
-                  'pointer-events-none absolute bottom-full mb-1 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1 text-[11.5px] font-medium text-surface shadow-lift transition-opacity',
+                  'pointer-events-none absolute bottom-full mb-1 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1.5 text-left text-[11.5px] font-medium text-surface shadow-lift transition-opacity',
                   align,
                   open ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100',
                 )}
               >
-                <span>{s.label}</span>
-                {s.at && <span className="ml-1.5 font-mono text-[10.5px] opacity-75 tnum">{clock(s.at)}</span>}
+                <span className="flex items-baseline justify-between gap-3">
+                  <span>{s.label}</span>
+                  {s.at && <span className="font-mono text-[10.5px] opacity-75 tnum">{clock(s.at)}</span>}
+                </span>
+                {s.dishes && s.dishes.length > 0 && (
+                  <span className="mt-1 flex flex-col gap-0.5 border-t border-surface/15 pt-1">
+                    {s.dishes.map((d, idx) => (
+                      <span key={`${d.name}-${idx}`} className="flex items-baseline justify-between gap-3 text-[11px] font-normal opacity-85">
+                        <span className="max-w-[160px] truncate">{d.name}</span>
+                        <span className="font-mono text-[10.5px] opacity-75 tnum">{clock(d.at)}</span>
+                      </span>
+                    ))}
+                  </span>
+                )}
               </span>
             </button>
             <p
@@ -660,34 +689,44 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
                 {order.discount > 0 && <TapeLine k="Discount" v={`−${money(order.discount)}`} />}
               </dl>
               <Perforation className="mx-0 my-4 border-t-2" />
-              <dl className={cx('text-[15px]', cancelled && 'line-through decoration-docket-inksoft/60')}>
+              <dl className={cx('grid gap-1.5 text-[15px]', cancelled && 'line-through decoration-docket-inksoft/60')}>
                 <TapeLine k="Total" v={money(order.total)} strong />
+                {anyShare && !order.paidAt && !cancelled && <TapeLine k="Split billed" v={`−${money(order.total - due)}`} />}
               </dl>
 
               {payments.length > 0 && (
                 <ul aria-label="Payments" className="mt-5 grid gap-4 border-t border-dashed border-docket-line pt-5">
                   {order.tableId && <li className="text-[12.5px] font-semibold text-docket-inksoft">Payments on this table’s visit</li>}
-                  {payments.map((bill, i) => (
-                    <li key={bill.id} className="text-[13.5px]">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="font-semibold">{payments.length > 1 ? `Payment ${i + 1} of ${payments.length}` : 'Payment'}</span>
-                        <span className="font-mono font-bold tnum">{money(bill.total)}</span>
-                      </div>
-                      <p className="mt-0.5 text-[12.5px] text-docket-inksoft">{[bill.method, clock(bill.createdAt), bill.customerName].filter(Boolean).join(' · ')}</p>
-                      {bill.paymentStatus !== 'PAID' && <p className="mt-0.5 text-[12.5px] font-semibold text-gold-ink">{money(bill.total - bill.paidAmount)} still owed</p>}
-                      {bill.items.length > 0 && payments.length > 1 && (
-                        <p className="mt-0.5 truncate text-[12px] text-docket-inksoft">{bill.items.map((it) => `${it.quantity}× ${it.dishNameSnapshot}`).join(', ')}</p>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => printBill(bill)}
-                        className="mt-1.5 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-flame-1 underline-offset-4 hover:underline"
-                      >
-                        <Printer size={13} />
-                        {bill.invoiceNumber != null && bill.fiscalYear ? `Invoice ${bill.invoiceNumber} · ${bill.fiscalYear}` : 'Print bill'}
-                      </button>
-                    </li>
-                  ))}
+                  {payments.map((bill, i) => {
+                    const isSplit = payments.length > 1 || anyShare;
+                    const label = isSplit
+                      ? payments.length > 1
+                        ? `Split ${i + 1} of ${payments.length}`
+                        : 'Split payment'
+                      : 'Payment';
+                    return (
+                      <li key={bill.id} className="text-[13.5px]">
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="font-semibold">{label}</span>
+                          <span className="font-mono font-bold tnum">{money(bill.total)}</span>
+                        </div>
+                        <p className="mt-0.5 text-[12.5px] text-docket-inksoft">{[bill.method, clock(bill.createdAt), bill.customerName].filter(Boolean).join(' · ')}</p>
+                        {bill.discount > 0 && <p className="mt-0.5 font-mono text-[12px] text-docket-mint tnum">Discount −{money(bill.discount)}</p>}
+                        {bill.paymentStatus !== 'PAID' && <p className="mt-0.5 text-[12.5px] font-semibold text-gold-ink">{money(bill.total - bill.paidAmount)} still owed</p>}
+                        {bill.items.length > 0 && isSplit && (
+                          <p className="mt-0.5 text-[12px] leading-snug text-docket-inksoft">{bill.items.map((it) => `${it.quantity}× ${it.dishNameSnapshot}`).join(', ')}</p>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => printBill(bill)}
+                          className="mt-1.5 inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-flame-1 underline-offset-4 hover:underline"
+                        >
+                          <Printer size={13} />
+                          {bill.invoiceNumber != null && bill.fiscalYear ? `Invoice ${bill.invoiceNumber} · ${bill.fiscalYear}` : 'Print bill'}
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
 
