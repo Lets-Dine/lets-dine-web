@@ -14,8 +14,8 @@ import { DishTilePicker, LineNote, useTicketDraft } from '../../components/admin
 import { MapLink } from '../../components/admin/MapLink';
 import { CourierTag } from '../../components/admin/delivery';
 import { TORN_ENDS } from '../../components/admin/docket';
-import { ADMIN_GHOST, ADMIN_PRIMARY, Loading, Select, useCommand } from '../../components/admin/kit';
-import { FocusRibbon, useBilledQuantities } from '../../components/admin/OrderLines';
+import { ADMIN_GHOST, ADMIN_PRIMARY, Loading, Segmented, Select, useCommand } from '../../components/admin/kit';
+import { FocusRibbon, ItemRow, useBilledQuantities } from '../../components/admin/OrderLines';
 import { OrderRounds, Perforation, Slip } from '../../components/admin/OrderRounds';
 import { useOrderMoves } from '../../components/admin/OrderMoves';
 import { stagesFor, stamp } from '../../components/admin/OrderSheet';
@@ -286,6 +286,7 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
   const { allows } = useAuth();
   const push = useToast();
   const [printOpen, setPrintOpen] = useState(false);
+  const [view, setView] = useState<'dishes' | 'kot'>('dishes');
   const [movingItem, setMovingItem] = useState<OrderItem | null>(null);
   const [moveItemTableId, setMoveItemTableId] = useState('');
   const [moveItemQty, setMoveItemQty] = useState(1);
@@ -518,6 +519,58 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
     })),
   ];
 
+  const draftBody = (inSlip: boolean) => (
+    <>
+      <ul className={cx('grid gap-3 text-[14px]', inSlip ? 'px-5 pt-3' : 'mt-3')}>
+        {draft.map((l) => (
+          <li key={l.key}>
+            <div className="flex items-baseline gap-3">
+              <span className="min-w-6 font-bold tnum text-flame-1">{l.qty}×</span>
+              <span className="min-w-0 flex-1 font-semibold">
+                {l.dish.name}
+                {describe(l) && (
+                  <span className={cx('mt-0.5 block text-[12.5px] font-normal', inSlip ? 'text-docket-inksoft' : 'text-ink-3')}>
+                    {describe(l)}
+                  </span>
+                )}
+              </span>
+              <button
+                type="button"
+                aria-label={`One fewer ${l.dish.name}`}
+                className={cx(
+                  'grid size-8 shrink-0 place-items-center rounded-lg ring-1 ring-inset transition-colors',
+                  inSlip ? 'text-docket-inksoft ring-docket-line hover:text-docket-ink' : 'text-ink-3 ring-hairline hover:text-ink',
+                )}
+                onClick={() => changeQty(l.key, -1)}
+              >
+                <span aria-hidden className="h-0.5 w-3 rounded-full bg-current" />
+              </button>
+            </div>
+            <div className="mt-1.5 pl-9">
+              <LineNote value={l.note} onChange={(note) => setNote(l.key, note)} tone={inSlip ? 'text-docket-inksoft' : 'text-ink-3'} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className={cx('mt-4 flex flex-wrap items-center gap-2', inSlip && 'px-5')}>
+        <button type="button" disabled={busy} className={cx(ADMIN_PRIMARY, 'rounded-full')} onClick={sendDraft}>
+          {busy ? 'Sending…' : 'Send to kitchen'}
+        </button>
+        <button type="button" disabled={busy} className={cx(ADMIN_GHOST, 'rounded-full')} onClick={() => setPickingDish(true)}>
+          Add more
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          className={cx('px-2 text-[13px] font-semibold', inSlip ? 'text-docket-inksoft hover:text-docket-ink' : 'text-ink-3 hover:text-ink')}
+          onClick={() => setDraft([])}
+        >
+          Clear
+        </button>
+      </div>
+    </>
+  );
+
   const draftSlip =
     draft.length > 0 ? (
       <Slip label="New round, not sent" loose={!busy} edge="border-flame-2/55">
@@ -526,43 +579,18 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
           <span className="text-[12px] font-semibold text-flame-1">{busy ? 'Sending…' : 'Not sent'}</span>
         </header>
         <Perforation />
-        <ul className="grid gap-3 px-5 pt-3 text-[14px]">
-          {draft.map((l) => (
-            <li key={l.key}>
-              <div className="flex items-baseline gap-3">
-                <span className="min-w-6 font-bold tnum text-flame-1">{l.qty}×</span>
-                <span className="min-w-0 flex-1 font-semibold">
-                  {l.dish.name}
-                  {describe(l) && <span className="mt-0.5 block text-[12.5px] font-normal text-docket-inksoft">{describe(l)}</span>}
-                </span>
-                <button
-                  type="button"
-                  aria-label={`One fewer ${l.dish.name}`}
-                  className="grid size-8 shrink-0 place-items-center rounded-lg text-docket-inksoft ring-1 ring-docket-line ring-inset transition-colors hover:text-docket-ink"
-                  onClick={() => changeQty(l.key, -1)}
-                >
-                  <span aria-hidden className="h-0.5 w-3 rounded-full bg-current" />
-                </button>
-              </div>
-              <div className="mt-1.5 pl-9">
-                <LineNote value={l.note} onChange={(note) => setNote(l.key, note)} tone="text-docket-inksoft" />
-              </div>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-4 flex flex-wrap items-center gap-2 px-5">
-          <button type="button" disabled={busy} className={cx(ADMIN_PRIMARY, 'rounded-full')} onClick={sendDraft}>
-            {busy ? 'Sending…' : 'Send to kitchen'}
-          </button>
-          <button type="button" disabled={busy} className={cx(ADMIN_GHOST, 'rounded-full')} onClick={() => setPickingDish(true)}>
-            Add more
-          </button>
-          <button type="button" disabled={busy} className="px-2 text-[13px] font-semibold text-docket-inksoft hover:text-docket-ink" onClick={() => setDraft([])}>
-            Clear
-          </button>
-        </div>
+        {draftBody(true)}
       </Slip>
     ) : null;
+
+  const ticketCount = (order.tickets ?? []).length;
+  const orderedItems = useMemo(
+    () => [
+      ...order.items.filter((i) => i.status !== 'CANCELLED'),
+      ...order.items.filter((i) => i.status === 'CANCELLED'),
+    ],
+    [order.items],
+  );
 
   // A pick-up always says who collects it, even if that is "no name taken": it is how the counter hands the right bag over.
   const hasGuestBand = isDelivery || isPickup || Boolean(order.customerId || guest || phone || editCustomer);
@@ -711,16 +739,77 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
             </section>
           )}
 
-          <OrderRounds
-            order={order}
-            now={now}
-            canEdit={live}
-            paid={paidQty}
-            lead={draftSlip}
-            onMoveItem={(item) => (canMoveItem(item) ? () => openMoveItem(item) : undefined)}
-            onApply={onApply}
-            onResync={onResync}
-          />
+          <section aria-label={view === 'dishes' ? 'Dishes' : 'Kitchen slips'} className="grid gap-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-baseline gap-2.5">
+                <h2 className={cx(DISPLAY, 'text-[22px] leading-none')}>
+                  {view === 'dishes' ? 'Dishes' : 'KOT slips'}
+                </h2>
+                {dishCount > 0 && (
+                  <span className="text-[13px] font-medium text-ink-3 tnum">
+                    {dishCount} {dishCount === 1 ? 'plate' : 'plates'}
+                  </span>
+                )}
+              </div>
+              <Segmented
+                value={view}
+                onChange={setView}
+                label="Order view"
+                options={[
+                  { value: 'dishes', label: 'Dishes' },
+                  { value: 'kot', label: ticketCount > 0 ? `KOT (${ticketCount})` : 'KOT' },
+                ]}
+              />
+            </div>
+
+            {view === 'dishes' ? (
+              <div className="grid gap-4">
+                {draft.length > 0 && (
+                  <div className="rounded-2xl border border-dashed border-flame-2/55 bg-surface p-5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h3 className="text-[15px] font-semibold text-ink">New round</h3>
+                      <span className="text-[12px] font-semibold text-flame-1">{busy ? 'Sending…' : 'Not sent'}</span>
+                    </div>
+                    {draftBody(false)}
+                  </div>
+                )}
+                {orderedItems.length === 0 ? (
+                  draft.length === 0 && (
+                    <p className="rounded-2xl border border-dashed border-hairline-strong px-6 py-12 text-center text-[14px] text-ink-3">
+                      Nothing on this order yet.
+                    </p>
+                  )
+                ) : (
+                  <ul className="divide-y divide-hairline rounded-2xl bg-surface px-5 py-1 ring-1 ring-hairline ring-inset">
+                    {orderedItems.map((item) => (
+                      <ItemRow
+                        key={item.id}
+                        order={order}
+                        item={item}
+                        now={now}
+                        canEdit={live}
+                        paid={paidQty.get(item.id)}
+                        onMove={canMoveItem(item) ? () => openMoveItem(item) : undefined}
+                        onApply={onApply}
+                        onResync={onResync}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : (
+              <OrderRounds
+                order={order}
+                now={now}
+                canEdit={live}
+                paid={paidQty}
+                lead={draftSlip}
+                onMoveItem={(item) => (canMoveItem(item) ? () => openMoveItem(item) : undefined)}
+                onApply={onApply}
+                onResync={onResync}
+              />
+            )}
+          </section>
         </div>
 
         {/* The bill, as one length of till roll: what it comes to, what has been paid against it, and what is left. */}

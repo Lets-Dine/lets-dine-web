@@ -24,6 +24,18 @@ import { useDiscardBack } from './useDiscardBack';
 import { printReceipt } from './receipt';
 import type { ReceiptLine, ReceiptTotals } from './receipt';
 import { useActiveMoneyAccounts, useEnabledPaymentMethods } from '../../state/queries';
+import { PaymentSheetV2 } from './PaymentSheetV2';
+import type { V2PayMode } from './PaymentSheetV2';
+
+const PREVIEW_STORAGE_KEY = 'feastox:payment-sheet-preview';
+
+function readPreviewPref(): boolean {
+  try {
+    return window.localStorage.getItem(PREVIEW_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 /**
  * The bill for one table's visit — read, add, remove, take payment — shared
@@ -62,7 +74,7 @@ interface DraftLineSource {
   quantity: number;
 }
 
-interface DraftLine {
+export interface DraftLine {
   rowId: string;
   dishId: string;
   /** The size and extras this line was ordered with — what it is priced by, and what it must be charged as. */
@@ -81,6 +93,18 @@ interface DraftLine {
   served: boolean;
   /** The item(s) this line's quantity actually comes from — where +/- apply. Several only when served lines merged. */
   sources: DraftLineSource[];
+}
+
+export interface SplitBillRow {
+  id: string;
+  orderId: string;
+  dishId: string;
+  name: string;
+  unitPrice: number;
+  quantity: number;
+  paid: number;
+  left: number;
+  taken: number;
 }
 
 interface PendingBillChanges {
@@ -112,7 +136,7 @@ interface PendingBillChanges {
 
 /** What's actually being charged, frozen the moment "Take payment" is tapped — so an in-flight QR
  *  wait (or the reload that follows a successful cash payment) can never shift the total underfoot. */
-interface CommittedBill {
+export interface CommittedBill {
   items: BillLine[];
   split?: SplitLine[];
   shareId?: string;
@@ -137,7 +161,7 @@ const BILL_SECONDARY =
 
 type PayStep = 'bill' | 'method' | 'credit' | 'split' | 'qr' | 'static' | 'done';
 
-interface SplitTenderRow {
+export interface SplitTenderRow {
   id: string;
   configId: string;
   accountId: string | null;
@@ -193,6 +217,22 @@ export function PaymentSheet({
   onCustomerQr?: (next: CustomerPayQr | null) => void;
 }) {
   const staff = useStaff();
+  const [preview, setPreviewState] = useState<boolean>(readPreviewPref);
+  const setPreview = (next: boolean) => {
+    setPreviewState(next);
+    try {
+      window.localStorage.setItem(PREVIEW_STORAGE_KEY, next ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+    if (next && step !== 'done' && step !== 'qr') {
+      if (step === 'split') setV2PayMode('split');
+      else if (step === 'credit') setV2PayMode('credit');
+      else setV2PayMode('single');
+      setStep('bill');
+    }
+  };
+  const [v2PayMode, setV2PayMode] = useState<V2PayMode>('single');
   const canDiscount = can(staff.role, 'payments:discount');
   const canSplit = billed !== undefined && can(staff.role, 'payments:split');
   const [splitOn, setSplitOn] = useState(false);
@@ -311,6 +351,7 @@ export function PaymentSheet({
     setBuyerName('');
     setBuyerPan('');
     setSplitTenders([]);
+    setV2PayMode('single');
     // Opened from one order's "Pay this order": start in split mode with that order's lines taken (clamped to what's unbilled below),
     // unless that order is the whole bill.
     const only = payOrderId && canSplit ? orders.find((o) => o.id === payOrderId) : undefined;
@@ -332,8 +373,9 @@ export function PaymentSheet({
     flow: 'cash' | 'card' | 'qr' | 'credit',
     config: PaymentMethodConfig | null = chosen,
     targetAccountId: string | null = overrideAccountId,
+    snap: CommittedBill | null = committed,
   ) => {
-    if (!committed) return;
+    if (!snap) return;
     setMethod(flow);
     setBuyer(buyerName.trim() || buyerPan ? { buyerName: effectiveBuyer, buyerPan: buyerPan || undefined } : null);
     const activeConfig = flow === 'credit' ? paidNowConfig : config;
@@ -345,26 +387,37 @@ export function PaymentSheet({
           ? targetAccountId
           : undefined;
     const ok = await onSettle({
-      items: committed.items,
-      split: committed.split,
-      shareId: committed.shareId,
+      items: snap.items,
+      split: snap.split,
+      shareId: snap.shareId,
       method: activeFlow === 'qr' ? 'QR' : activeFlow === 'card' ? 'CARD' : 'CASH',
       paymentMethodConfigId: flow === 'credit' && paidNow <= 0 ? undefined : (activeConfig?.id ?? undefined),
       accountId: accountOverride,
       credit: flow === 'credit',
       dueInDays: flow === 'credit' && dueInDays ? dueInDays : undefined,
-      paidNow: flow === 'credit' ? Math.min(paidNow, committed.totals.total - 1) : undefined,
-      discount: committed.manualDiscount,
-      redeemPoints: committed.redeemPoints,
+      paidNow: flow === 'credit' ? Math.min(paidNow, snap.totals.total - 1) : undefined,
+      discount: snap.manualDiscount,
+      redeemPoints: snap.redeemPoints,
       endSession: true,
-      customerId: committed.customerId,
+      customerId: snap.customerId,
     }).finally(() => setBuyer(null));
     // A refusal may mean the balance moved: read it again so the next try starts from what is true.
     if (!ok) loyalty.reload();
-    setStep(ok ? 'done' : flow === 'credit' ? 'credit' : 'method');
+    setStep(ok ? 'done' : preview ? 'bill' : flow === 'credit' ? 'credit' : 'method');
   };
   const finalizeRef = useRef(finalize);
   finalizeRef.current = finalize;
+
+  const ensureSplitRows = () => {
+    if (enabledMethods.length < 2) return;
+    setSplitTenders((prev) => {
+      if (prev.length >= 2) return prev;
+      return [
+        { id: randomId(), configId: enabledMethods[0].id, accountId: null, amount: 0, text: '' },
+        { id: randomId(), configId: enabledMethods[1].id, accountId: null, amount: 0, text: '' },
+      ];
+    });
+  };
 
   const openSplit = () => {
     if (!committed || enabledMethods.length < 2) return;
@@ -377,8 +430,8 @@ export function PaymentSheet({
     setStep('split');
   };
 
-  const finalizeSplit = async () => {
-    if (!committed) return;
+  const finalizeSplit = async (snap: CommittedBill | null = committed) => {
+    if (!snap) return;
     const tenders: TenderInput[] = [];
     for (const row of splitTenders) {
       const cfg = enabledMethods.find((m) => m.id === row.configId);
@@ -396,18 +449,18 @@ export function PaymentSheet({
     setMethod('split');
     setBuyer(buyerName.trim() || buyerPan ? { buyerName: effectiveBuyer, buyerPan: buyerPan || undefined } : null);
     const ok = await onSettle({
-      items: committed.items,
-      split: committed.split,
-      shareId: committed.shareId,
+      items: snap.items,
+      split: snap.split,
+      shareId: snap.shareId,
       method: tenders[0].method,
       tenders,
-      discount: committed.manualDiscount,
-      redeemPoints: committed.redeemPoints,
+      discount: snap.manualDiscount,
+      redeemPoints: snap.redeemPoints,
       endSession: true,
-      customerId: committed.customerId,
+      customerId: snap.customerId,
     }).finally(() => setBuyer(null));
     if (!ok) loyalty.reload();
-    setStep(ok ? 'done' : 'split');
+    setStep(ok ? 'done' : preview ? 'bill' : 'split');
   };
 
   // The QR step is a stand-in for a real gateway callback: it counts down on its own, but "Mark as
@@ -428,11 +481,12 @@ export function PaymentSheet({
   onCustomerQrRef.current = onCustomerQr;
   const scanAmount = step === 'credit' ? paidNow : (committed?.totals.total ?? 0);
   const activeQrImage = step === 'credit' ? qrImageFor(paidNowConfig) : qrImageFor(chosen);
-  const showingQr = Boolean(activeQrImage) && (step === 'static' || (step === 'credit' && paidNowIsQr && paidNow > 0));
+  const showingQr = !preview && Boolean(activeQrImage) && (step === 'static' || (step === 'credit' && paidNowIsQr && paidNow > 0));
   useEffect(() => {
+    if (preview) return;
     onCustomerQrRef.current?.(showingQr && activeQrImage ? { url: activeQrImage, amount: scanAmount } : null);
     return () => onCustomerQrRef.current?.(null);
-  }, [showingQr, activeQrImage, scanAmount]);
+  }, [preview, showingQr, activeQrImage, scanAmount]);
 
   if (!table) return null;
 
@@ -653,11 +707,10 @@ export function PaymentSheet({
   const billTotals: ReceiptTotals = { currency, subtotal, serviceCharge, tax, discount: appliedDiscount + pointsDiscount, total };
   const printBill = () => printReceipt(table, billLines, billTotals, { name: restaurantName, legalName, vatPanNumber, vatRegistered }, undefined, customerName);
 
-  // "Take payment" freezes the bill into `committed` and hands off to the method step. Nothing is charged until then.
-  const takePayment = () => {
-    setEditing(false);
+  // Build a frozen bill snapshot from the current draft / split state.
+  const buildCommittedBill = (): CommittedBill => {
     if (inSplit) {
-      setCommitted({
+      return {
         items: [],
         shareId: randomId(),
         split: takenRows.map((r) => ({ orderItemId: r.id, quantity: r.taken })),
@@ -668,12 +721,8 @@ export function PaymentSheet({
         customerName,
         // Always explicit: the server never defaults a split share to anyone.
         customerId,
-      });
-      setStep('method');
-      return;
+      };
     }
-    // The draft, collapsed to what's actually being charged — dish + quantity, nothing tied to a specific order row,
-    // since the cashier's edits are what defines the bill.
     const merged = new Map<string, BillLine>();
     for (const line of draftLines) {
       const key = lineKey(line);
@@ -681,7 +730,7 @@ export function PaymentSheet({
       if (seen) seen.quantity += line.quantity;
       else merged.set(key, { dishId: line.dishId, variantId: line.variantId, addOnIds: line.addOnIds, quantity: line.quantity });
     }
-    setCommitted({
+    return {
       items: [...merged.values()],
       lines: billLines,
       totals: billTotals,
@@ -689,17 +738,247 @@ export function PaymentSheet({
       redeemPoints,
       customerName,
       customerId: picked === undefined ? undefined : (picked?.id ?? null),
-    });
-    setPendingAdds([]);
-    setPendingRemoves([]);
-    setEndSessionOnPay(false);
+    };
+  };
+
+  // "Take payment" freezes the bill into `committed` and hands off to the method step. Nothing is charged until then.
+  const takePayment = () => {
+    setEditing(false);
+    const snap = buildCommittedBill();
+    setCommitted(snap);
+    if (!inSplit) {
+      setPendingAdds([]);
+      setPendingRemoves([]);
+      setEndSessionOnPay(false);
+    }
     setStep('method');
   };
+
+  const printSettledReceipt = () => {
+    if (!committed) return;
+    // The recorded bill, not the screen's own sums: the server priced it, and the invoice must match the register.
+    const settled = lastSettledPayment();
+    const lines = settled ? settled.items.map((i) => ({ dishNameSnapshot: i.dishNameSnapshot, quantity: i.quantity, total: i.unitPrice * i.quantity })) : committed.lines;
+    const totals = settled
+      ? { currency: settled.currency, subtotal: settled.subtotal, serviceCharge: settled.serviceCharge, tax: settled.tax, discount: settled.discount, total: settled.total }
+      : committed.totals;
+    return printReceipt(table, lines, totals, { name: restaurantName, legalName, vatPanNumber, vatRegistered }, {
+      method: method === 'qr' ? 'QR' : 'CASH',
+      label:
+        method === 'credit'
+          ? (paidNow > 0 ? 'Part paid — rest on credit' : 'On credit — unpaid')
+          : method === 'split'
+            ? [...new Set(splitTenders.map((r) => enabledMethods.find((m) => m.id === r.configId)?.name).filter(Boolean))].join(' + ') || 'Split payment'
+            : undefined,
+      takenBy: staff.name,
+    }, committed.customerName, settled);
+  };
+
   const oldest = orders.reduce<string | null>(
     (min, o) => (min === null || o.createdAt < min ? o.createdAt : min),
     null,
   );
   const elapsedMinutes = oldest ? Math.max(0, Math.floor((Date.now() - Date.parse(oldest)) / 60_000)) : 0;
+
+  if (preview) {
+    const v2Selected = pendingMethod ?? chosen ?? enabledMethods[0] ?? null;
+    const commitAndClearDraft = () => {
+      setEditing(false);
+      const snap = buildCommittedBill();
+      setCommitted(snap);
+      if (!inSplit) {
+        setPendingAdds([]);
+        setPendingRemoves([]);
+        setEndSessionOnPay(false);
+      }
+      return snap;
+    };
+    const doneMethodLabel =
+      method === 'cash'
+        ? 'Collected in cash'
+        : method === 'card'
+          ? 'Paid by card'
+          : method === 'split'
+            ? `Split across ${splitTenders.length} methods`
+            : method === 'credit'
+              ? (paidNow > 0 ? `${formatMoney(paidNow, committed?.totals.currency ?? currency)} collected, rest on credit` : 'Recorded on credit')
+              : 'Paid by QR';
+
+    return (
+      <>
+        <HoldBack />
+        <PaymentSheetV2
+          table={table}
+          currency={currency}
+          openOrderCount={openOrderCount}
+          elapsedMinutes={elapsedMinutes}
+          busy={busy}
+          step={step === 'done' ? 'done' : step === 'qr' ? 'qr' : 'bill'}
+          onSwitchClassic={() => setPreview(false)}
+          onClose={() => {
+            setAdding(false);
+            onClose();
+          }}
+          onPrintBill={printBill}
+          onPrintReceipt={printSettledReceipt}
+          onEndSession={onEndSession}
+          draftLines={draftLines}
+          canSplit={canSplit}
+          inSplit={inSplit}
+          hasPaidShares={(billed?.length ?? 0) > 0}
+          onToggleSplit={() => {
+            setSplitOn((on) => !on);
+            setTake({});
+            setEditing(false);
+          }}
+          splitRows={splitRows}
+          paidRows={paidRows}
+          paidBefore={paidBefore}
+          unbilledAfter={unbilledAfter}
+          unitsLeft={unitsLeft}
+          takenUnits={takenUnits}
+          onSelectAllSplit={() => setTake(Object.fromEntries(splitRows.map((r) => [r.id, r.left])))}
+          onClearSplit={() => setTake({})}
+          onSetTake={(itemId, qty) => setTake((prev) => ({ ...prev, [itemId]: qty }))}
+          hasItems={hasItems}
+          canTake={canTake}
+          editing={editing}
+          setEditing={setEditing}
+          adding={adding}
+          setAdding={setAdding}
+          canEdit={Boolean(latestOrder && (!inSplit || editItems))}
+          dishes={dishes}
+          pendingAdds={pendingAdds}
+          hasPendingEdits={pendingAdds.length > 0 || pendingRemoves.length > 0}
+          onAddDish={queueAdd}
+          onRemoveDraftLine={queueRemove}
+          onRemoveSplitRow={editItems ? (orderId, itemId) => void editItems.remove(orderId, itemId) : undefined}
+          onAddSplitDish={editItems ? (dishId) => void editItems.add(dishId) : undefined}
+          subtotal={subtotal}
+          appliedDiscount={appliedDiscount}
+          discountText={discountText}
+          onDiscountChange={(raw) => {
+            const next = raw.replace(/[^0-9.]/g, '');
+            setDiscountText(next);
+            const parsed = Number.parseFloat(next);
+            setDiscount(Number.isFinite(parsed) ? Math.max(0, Math.round(parsed * 100)) : 0);
+          }}
+          onDiscountBlur={() => setDiscountText(appliedDiscount > 0 ? (appliedDiscount / 100).toFixed(2) : '')}
+          onSetDiscountMinor={(minor) => {
+            const clamped = Math.max(0, Math.min(minor, subtotal));
+            setDiscount(clamped);
+            setDiscountText(clamped > 0 ? (clamped / 100).toFixed(2) : '');
+          }}
+          canDiscount={canDiscount}
+          pointsDiscount={pointsDiscount}
+          redeemPoints={redeemPoints}
+          maxPoints={maxPoints}
+          pointsValue={program?.redeemValue ?? 0}
+          pointsText={pointsText}
+          onPointsChange={(raw) => {
+            const digits = raw.replace(/\D/g, '').slice(0, 7);
+            setPointsText(digits === '' ? '' : String(Math.min(Number.parseInt(digits, 10), maxPoints)));
+          }}
+          onPointsMax={() => setPointsText(String(maxPoints))}
+          serviceCharge={serviceCharge}
+          tax={tax}
+          total={total}
+          customerId={customerId}
+          customerName={customerName}
+          onPickCustomer={setPicked}
+          showVatBuyer={taxRate > 0 && vatRegistered && Boolean(vatPanNumber)}
+          defaultBuyer={defaultBuyer}
+          buyerName={buyerName}
+          setBuyerName={setBuyerName}
+          buyerPan={buyerPan}
+          setBuyerPan={setBuyerPan}
+          buyerBad={buyerBad}
+          enabledMethods={enabledMethods}
+          methodsError={Boolean(methods.error)}
+          eligibleAccounts={eligibleAccounts}
+          selectedMethod={v2Selected}
+          onSelectMethod={(m) => {
+            setChosen(m);
+            setPendingMethod(m);
+            const eligible = eligibleAccounts(m);
+            setOverrideAccountId(m.allowAccountOverride && eligible.length > 1 ? m.accountId : null);
+          }}
+          overrideAccountId={overrideAccountId}
+          setOverrideAccountId={setOverrideAccountId}
+          payMode={v2PayMode}
+          setPayMode={(mode) => {
+            setV2PayMode(mode);
+            if (mode === 'split') ensureSplitRows();
+          }}
+          splitTenders={splitTenders}
+          onUpdateSplitTender={(id, patch) =>
+            setSplitTenders((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)))
+          }
+          onFillSplitTender={(id) => {
+            const allocated = splitTenders.reduce((sum, r) => sum + r.amount, 0);
+            const rem = total - allocated;
+            if (rem <= 0) return;
+            setSplitTenders((prev) =>
+              prev.map((r) => {
+                if (r.id !== id) return r;
+                const nextAmount = r.amount + rem;
+                return { ...r, amount: nextAmount, text: (nextAmount / 100).toFixed(2) };
+              }),
+            );
+          }}
+          onAddSplitTender={() => {
+            if (splitTenders.length >= 10 || enabledMethods.length === 0) return;
+            const usedIds = new Set(splitTenders.map((r) => r.configId));
+            const nextMethod = enabledMethods.find((m) => !usedIds.has(m.id)) ?? enabledMethods[0];
+            setSplitTenders((prev) => [
+              ...prev,
+              { id: randomId(), configId: nextMethod.id, accountId: null, amount: 0, text: '' },
+            ]);
+          }}
+          onRemoveSplitTender={(id) => setSplitTenders((prev) => prev.filter((r) => r.id !== id))}
+          paidNow={paidNow}
+          paidNowText={paidNowText}
+          onPaidNowChange={(raw) => {
+            const next = raw.replace(/[^0-9.]/g, '');
+            const cents = Math.max(0, Math.round((Number.parseFloat(next) || 0) * 100));
+            const capped = Math.min(cents, Math.max(0, total - 1));
+            setPaidNow(capped);
+            setPaidNowText(capped < cents ? (capped / 100).toFixed(2) : next);
+          }}
+          paidNowConfig={paidNowConfig}
+          onSelectPaidNowConfig={setPaidNowConfigId}
+          dueInDays={dueInDays}
+          setDueInDays={setDueInDays}
+          onSubmitSingle={() => {
+            if (!v2Selected || !canTake) return;
+            const snap = commitAndClearDraft();
+            void finalize(flowOf(v2Selected.kind), v2Selected, overrideAccountId, snap);
+          }}
+          onSubmitSplit={() => {
+            if (!canTake) return;
+            const snap = commitAndClearDraft();
+            void finalizeSplit(snap);
+          }}
+          onSubmitCredit={() => {
+            if (!canTake || !customerId) return;
+            const snap = commitAndClearDraft();
+            void finalize('credit', paidNowConfig, overrideAccountId, snap);
+          }}
+          onCustomerQr={onCustomerQr}
+          qrPayload={qrPayload}
+          qrProgress={qrProgress}
+          qrAutoMs={QR_AUTO_MS}
+          onCancelQr={() => setStep('bill')}
+          onForceCompleteQr={() => void finalize('qr')}
+          doneSummary={
+            committed
+              ? { committed, methodLabel: doneMethodLabel, total: committed.totals.total }
+              : null
+          }
+        />
+      </>
+    );
+  }
 
   return (
     <div
@@ -718,6 +997,18 @@ export function PaymentSheet({
         aria-modal="true"
         aria-label={`${table.name} bill`}
       >
+        {step !== 'bill' && step !== 'done' && (
+          <div className="mb-1 flex justify-end">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => setPreview(true)}
+              className="rounded-full bg-[oklch(0.232_0.019_70)] px-3 py-1 text-[11.5px] font-bold text-[oklch(0.943_0.024_85)] transition-transform active:translate-y-px disabled:opacity-40"
+            >
+              Try new fullscreen view
+            </button>
+          </div>
+        )}
         {step === 'bill' && (
           <>
             <div className="flex items-start justify-between gap-3 pt-1">
@@ -728,17 +1019,27 @@ export function PaymentSheet({
                   {table.capacity !== undefined && ` · ${table.capacity} seat${table.capacity === 1 ? '' : 's'}`}
                 </p>
               </div>
-              <button
-                type="button"
-                aria-label="Close bill"
-                onClick={() => {
-                  setAdding(false);
-                  onClose();
-                }}
-                className="grid size-10 shrink-0 place-items-center rounded-full bg-[oklch(0.879_0.033_85)] text-[oklch(0.232_0.019_70)] active:translate-y-px"
-              >
-                <X size={16} />
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setPreview(true)}
+                  className="rounded-full bg-[oklch(0.232_0.019_70)] px-3.5 py-2 text-[12px] font-bold text-[oklch(0.943_0.024_85)] transition-transform active:translate-y-px disabled:opacity-40"
+                >
+                  Try new preview
+                </button>
+                <button
+                  type="button"
+                  aria-label="Close bill"
+                  onClick={() => {
+                    setAdding(false);
+                    onClose();
+                  }}
+                  className="grid size-10 shrink-0 place-items-center rounded-full bg-[oklch(0.879_0.033_85)] text-[oklch(0.232_0.019_70)] active:translate-y-px"
+                >
+                  <X size={16} />
+                </button>
+              </div>
             </div>
 
             <div className="my-3 border-t border-dashed border-[oklch(0.232_0.019_70)]/25" />
@@ -1825,7 +2126,7 @@ export const PICKER_SEARCH =
   'w-full rounded-full bg-[oklch(0.879_0.033_85)] py-2.5 pr-3 pl-9 text-[13px] font-semibold text-[oklch(0.232_0.019_70)] outline-none placeholder:text-[oklch(0.463_0.031_74)]/70';
 
 /** The menu, searchable. Stays open while items are added, with a count on each, so a round can be built in one go. */
-function DishList({ dishes, added, disabled, onAdd, onDone }: { dishes: Dish[]; added: string[]; disabled: boolean; onAdd: (dishId: string) => void; onDone: () => void }) {
+export function DishList({ dishes, added, disabled, onAdd, onDone }: { dishes: Dish[]; added: string[]; disabled: boolean; onAdd: (dishId: string) => void; onDone: () => void }) {
   const [q, setQ] = useState('');
   const shown = dishes.filter((d) => d.name.toLowerCase().includes(q.trim().toLowerCase()));
   return (
@@ -1864,21 +2165,60 @@ function DishList({ dishes, added, disabled, onAdd, onDone }: { dishes: Dish[]; 
   );
 }
 
-/** Who the bill is for. Points are earned and spent against this person, so it can be changed — or cleared — before payment. */
-function CustomerPicker({ name, disabled, onPick }: { name: string | null; disabled: boolean; onPick: (c: { id: string; name: string } | null) => void }) {
-  const [open, setOpen] = useState(false);
+/** Searchable modal for choosing who the bill belongs to. Shared by Classic and V2 preview. */
+export function CustomerPickerModal({
+  name,
+  onPick,
+  onClose,
+}: {
+  name: string | null;
+  onPick: (c: { id: string; name: string } | null) => void;
+  onClose: () => void;
+}) {
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
   useEffect(() => {
     const id = setTimeout(() => setDebounced(q), 250);
     return () => clearTimeout(id);
   }, [q]);
-  const found = useAsync(() => (open ? listCustomers({ q: debounced, limit: 8 }) : Promise.resolve(null)), [open, debounced]);
+  const found = useAsync(() => listCustomers({ q: debounced, limit: 8 }), [debounced]);
   const choose = (c: { id: string; name: string } | null) => {
     onPick(c);
-    setOpen(false);
-    setQ('');
+    onClose();
   };
+
+  return (
+    <PickerModal title="Who is this bill for?" onClose={onClose}>
+      <label className="relative mb-2 block">
+        <span className="sr-only">Search customers by name or phone</span>
+        <Search size={14} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2" />
+        <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or phone" className={PICKER_SEARCH} />
+      </label>
+      <ul className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
+        {found.data?.rows.map((c) => (
+          <li key={c.id}>
+            <button type="button" onClick={() => choose({ id: c.id, name: c.name })} className="flex w-full items-baseline justify-between gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-[oklch(0.879_0.033_85)]">
+              <span className="truncate text-[13px] text-[oklch(0.232_0.019_70)]">{c.name}</span>
+              <span className="shrink-0 font-normal tnum">{c.phone}</span>
+            </button>
+          </li>
+        ))}
+        {found.data && found.data.rows.length === 0 && <li className="px-3 py-3 font-normal">Nobody matches that.</li>}
+        {found.loading && !found.data && <li className="px-3 py-3 font-normal">Searching…</li>}
+        {found.error && <li className="px-3 py-3 font-normal text-[oklch(0.5_0.18_25)]">Couldn't search just now.</li>}
+      </ul>
+      {name && (
+        <button type="button" onClick={() => choose(null)} className="mt-2 w-full rounded-xl px-3 py-2.5 text-left text-[12px] font-bold text-[oklch(0.5_0.18_25)] hover:bg-[oklch(0.879_0.033_85)]">
+          Take this bill off {name}
+        </button>
+      )}
+    </PickerModal>
+  );
+}
+
+/** Who the bill is for. Points are earned and spent against this person, so it can be changed — or cleared — before payment. */
+function CustomerPicker({ name, disabled, onPick }: { name: string | null; disabled: boolean; onPick: (c: { id: string; name: string } | null) => void }) {
+  const [open, setOpen] = useState(false);
 
   return (
     <div className="text-[13px] font-semibold text-[oklch(0.463_0.031_74)]">
@@ -1896,33 +2236,7 @@ function CustomerPicker({ name, disabled, onPick }: { name: string | null; disab
           {name ? 'Change' : 'Add customer'}
         </button>
       </div>
-      {open && (
-        <PickerModal title="Who is this bill for?" onClose={() => setOpen(false)}>
-          <label className="relative mb-2 block">
-            <span className="sr-only">Search customers by name or phone</span>
-            <Search size={14} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2" />
-            <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name or phone" className={PICKER_SEARCH} />
-          </label>
-          <ul className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
-            {found.data?.rows.map((c) => (
-              <li key={c.id}>
-                <button type="button" onClick={() => choose({ id: c.id, name: c.name })} className="flex w-full items-baseline justify-between gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-[oklch(0.879_0.033_85)]">
-                  <span className="truncate text-[13px] text-[oklch(0.232_0.019_70)]">{c.name}</span>
-                  <span className="shrink-0 font-normal tnum">{c.phone}</span>
-                </button>
-              </li>
-            ))}
-            {found.data && found.data.rows.length === 0 && <li className="px-3 py-3 font-normal">Nobody matches that.</li>}
-            {found.loading && !found.data && <li className="px-3 py-3 font-normal">Searching…</li>}
-            {found.error && <li className="px-3 py-3 font-normal text-[oklch(0.5_0.18_25)]">Couldn't search just now.</li>}
-          </ul>
-          {name && (
-            <button type="button" onClick={() => choose(null)} className="mt-2 w-full rounded-xl px-3 py-2.5 text-left text-[12px] font-bold text-[oklch(0.5_0.18_25)] hover:bg-[oklch(0.879_0.033_85)]">
-              Take this bill off {name}
-            </button>
-          )}
-        </PickerModal>
-      )}
+      {open && <CustomerPickerModal name={name} onPick={onPick} onClose={() => setOpen(false)} />}
     </div>
   );
 }
