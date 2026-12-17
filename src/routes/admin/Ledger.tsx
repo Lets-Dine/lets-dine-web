@@ -165,12 +165,15 @@ export function Ledger() {
             accountId: a.id,
             name: a.name,
             type: a.type,
+            isDefault: a.isDefault,
             archived: Boolean(a.archivedAt),
             opening: tape[0]?.accountBalances[a.id] ?? null,
             receipts,
             payments,
             transfersIn: 0,
             transfersOut: 0,
+            // No cash-up inside the open period yet, so nothing has been counted beyond the movements.
+            adjustment: null,
             closing: lastBal === undefined ? null : lastBal,
           };
         });
