@@ -1687,6 +1687,32 @@ export async function undoOrderItemStart(orderId: string, itemId: string): Promi
   return toOrder(order);
 }
 
+/** Undoes a ready tap by mistake: `READY -> PREPARING`. */
+export async function undoOrderItemReady(orderId: string, itemId: string): Promise<Order> {
+  const order = await apiRequest<ApiOrder>(
+    `/restaurant/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(itemId)}/status`,
+    {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify({ status: 'PREPARING' }),
+    },
+  );
+  return toOrder(order);
+}
+
+/** Undoes a served tap by mistake: `SERVED -> READY`. */
+export async function undoOrderItemServed(orderId: string, itemId: string): Promise<Order> {
+  const order = await apiRequest<ApiOrder>(
+    `/restaurant/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(itemId)}/status`,
+    {
+      method: 'PATCH',
+      headers: authHeaders(),
+      body: JSON.stringify({ status: 'READY' }),
+    },
+  );
+  return toOrder(order);
+}
+
 /** Delivery-only: `READY -> OUT_FOR_DELIVERY`, the same one-shot manual override `acceptOrder` uses for `PENDING -> ACCEPTED`. */
 export async function advanceDeliveryOrder(orderId: string, expected: 'READY'): Promise<Order> {
   if (expected !== 'READY') throw new ApiError(409, 'This order is not ready to go out yet.');

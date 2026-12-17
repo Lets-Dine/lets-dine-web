@@ -44,6 +44,7 @@ export interface Expense {
   category: string;
   note: string;
   createdAt: string;
+  transactionDate: string;
   createdByName: string | null;
 }
 
@@ -112,6 +113,7 @@ export const addExpense = (draft: {
   method: PaymentMethod;
   category: string;
   note: string;
+  transactionDate?: string;
   accountId?: string;
   toAccountId?: string;
 }) => apiRequest<Expense>(`${BASE}/expenses`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(draft) });

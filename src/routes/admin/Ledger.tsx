@@ -6,6 +6,7 @@ import type { CashBook, CashBookAccount } from '../../api/finance';
 import { addExpense, closeLedger, deleteExpense, fetchEntries, fetchLedger, reopenLedger } from '../../api/ledger';
 import type { AccountCount, LedgerEntry } from '../../api/ledger';
 import {  MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
+import { DatePicker } from '../../components/admin/DatePicker';
 import { ADMIN_BTN, ADMIN_GHOST, ADMIN_PRIMARY, ADMIN_QUIET, ADMIN_TINY, Confirm, DOCKET_CARD, Field, Loading, MoneyInput, PageTitle, Panel, Perforation, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { cx } from '../../components/ui';
 import { X } from '../../components/icons';
@@ -105,6 +106,7 @@ export function Ledger() {
   const [toAccountId, setToAccountId] = useState('');
   const [category, setCategory] = useState('');
   const [note, setNote] = useState('');
+  const [txDate, setTxDate] = useState(() => new Date().toLocaleDateString('en-CA'));
   const [direction, setDirection] = useState<'DEPOSIT' | 'WITHDRAWAL'>('DEPOSIT');
   const [counted, setCounted] = useState<Minor>(0);
   const [bankCounted, setBankCounted] = useState<Minor>(0);
@@ -144,9 +146,34 @@ export function Ledger() {
   const live = allAccounts.filter((a) => !a.archivedAt);
   const cashAccounts = live.filter((a) => a.type === 'CASH');
   const offCashAccounts = live.filter((a) => a.type !== 'CASH');
-  const periodAccounts: CashBookAccount[] = (periodBook.data?.accounts ?? []).filter(
-    (a) => !a.archived || a.receipts || a.payments || a.transfersIn || a.transfersOut || a.opening !== null || a.closing !== null,
-  );
+  const periodAccounts: CashBookAccount[] =
+    (periodBook.data?.accounts ?? []).length > 0
+      ? (periodBook.data?.accounts ?? []).filter(
+          (a) => !a.archived || a.receipts || a.payments || a.transfersIn || a.transfersOut || a.opening !== null || a.closing !== null,
+        )
+      : live.map((a) => {
+          let receipts = 0;
+          let payments = 0;
+          for (const { entry } of tape) {
+            const delta = entry.accountDeltas?.[a.id];
+            if (!delta) continue;
+            if (entry.kind === 'sale' || entry.kind === 'income') receipts += delta;
+            else if (entry.kind === 'expense' || entry.kind === 'refund') payments += Math.abs(delta);
+          }
+          const lastBal = tape.at(-1)?.accountBalances[a.id];
+          return {
+            accountId: a.id,
+            name: a.name,
+            type: a.type,
+            archived: Boolean(a.archivedAt),
+            opening: tape[0]?.accountBalances[a.id] ?? null,
+            receipts,
+            payments,
+            transfersIn: 0,
+            transfersOut: 0,
+            closing: lastBal === undefined ? null : lastBal,
+          };
+        });
   const tapeAccounts: TapeAccount[] =
     periodAccounts.length > 0
       ? periodAccounts.map((a) => ({ id: a.accountId, name: a.name }))
@@ -165,6 +192,9 @@ export function Ledger() {
   const flowLines = flow ? (entries.data ?? []).filter((e) => (flow === 'in' ? e.kind === 'sale' || e.kind === 'income' : e.kind === 'expense' || e.kind === 'refund')) : [];
 
   const pickedAccount = live.find((a) => a.id === accountId) ?? live[0] ?? null;
+  const today = new Date().toLocaleDateString('en-CA');
+  const isPastDate = Boolean(txDate && txDate < today);
+  const isBeforeLastClose = Boolean(isPastDate && s.periodStart && new Date(`${txDate}T23:59:59`).getTime() < new Date(s.periodStart).getTime());
   const transferFromList = direction === 'DEPOSIT' ? cashAccounts : offCashAccounts;
   const transferToList = direction === 'DEPOSIT' ? offCashAccounts : cashAccounts;
   const pickedFrom = transferFromList.find((a) => a.id === fromAccountId) ?? transferFromList[0] ?? null;
@@ -188,6 +218,7 @@ export function Ledger() {
             method: pickedAccount ? (pickedAccount.type === 'CASH' ? ('CASH' as const) : ('CARD' as const)) : method,
             category: category.trim(),
             note: note.trim(),
+            ...(txDate && txDate !== today ? { transactionDate: new Date(`${txDate}T12:00:00`).toISOString() } : {}),
             ...(pickedAccount ? { accountId: pickedAccount.id } : {}),
           };
     const ok = await run('expense', () => addExpense(draft), panel === 'INCOME' ? 'Income recorded' : panel === 'EXPENSE' ? 'Expense recorded' : 'Transfer recorded');
@@ -196,6 +227,7 @@ export function Ledger() {
     setAmount(0);
     setCategory('');
     setNote('');
+    setTxDate(today);
     setFormKey((k) => k + 1);
     reload();
   };
@@ -206,6 +238,7 @@ export function Ledger() {
     setAmount(0);
     setCategory('');
     setNote('');
+    setTxDate(today);
     setFormKey((k) => k + 1);
   };
 
@@ -444,6 +477,16 @@ export function Ledger() {
             <Field label="Note">
               <TextInput value={note} onChange={setNote} maxLength={300} placeholder="Optional" />
             </Field>
+            <Field label="Transaction date" hint="When it actually happened. Leave as today unless logging a missed entry.">
+              <DatePicker value={txDate} onChange={setTxDate} max={today} clearable={false} />
+            </Field>
+            {isPastDate && (
+              <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[12.5px] leading-snug text-amber-900">
+                {isBeforeLastClose
+                  ? "This day is already closed. It will show on that day's reports, but it will also change today's cash count."
+                  : "This is a past date. It will show on that day's reports."}
+              </p>
+            )}
             {live.length > 0 ? (
               <Field label={panel === 'INCOME' ? 'Into account' : 'From account'}>
                 <Select
@@ -478,8 +521,9 @@ export function Ledger() {
           <Loading label="Reading the tape…" />
         ) : (
           <div className="overflow-x-auto">
-            <TapeHeader balances accounts={tapeAccounts} />
-            <ol>
+            <div className={tapeAccounts.length > 0 ? 'lg:min-w-fit' : undefined}>
+              <TapeHeader balances accounts={tapeAccounts} />
+              <ol>
               {tape.map(({ entry: e, cash, bank, accountBalances }, i) => (
                 <li key={e.id} className="animate-rise" style={{ animationDelay: `${160 + Math.min(i, 10) * 40}ms` }}>
                   {i > 0 && <Perforation />}
@@ -498,15 +542,16 @@ export function Ledger() {
               {tape.length === 1 && (
                 <li>
                   <Perforation />
-                  <p className="px-6 py-6 text-[13px] text-docket-inksoft">Nothing yet. Sales land here as tables are settled; add income, expenses or a transfer below.</p>
+                  <p className="px-4 py-6 text-[13px] text-docket-inksoft sm:px-6">Nothing yet. Sales land here as tables are settled; add income, expenses or a transfer below.</p>
                 </li>
               )}
-            </ol>
+              </ol>
+            </div>
           </div>
         )}
 
         <Perforation thick />
-        <dl className="grid grid-cols-3 gap-x-6 px-6 pt-4">
+        <dl className="grid grid-cols-1 gap-y-3 px-4 pt-4 sm:grid-cols-3 sm:gap-x-6 sm:px-6">
           <Total label="Total in" tone="in" value={money(totalIn)} active={flow === 'in'} onClick={() => setFlow(flow === 'in' ? null : 'in')} />
           <Total label="Total out" tone="out" value={money(totalOut)} active={flow === 'out'} onClick={() => setFlow(flow === 'out' ? null : 'out')} />
           <Total label="Net" value={money(totalIn - totalOut)} />
@@ -515,7 +560,7 @@ export function Ledger() {
           <Perforation />
         </div>
         {periodAccounts.length > 0 ? (
-          <dl className="flex flex-wrap gap-x-8 gap-y-2.5 px-6 text-[13px]">
+          <dl className="flex flex-wrap gap-x-6 gap-y-2.5 px-4 text-[13px] sm:gap-x-8 sm:px-6">
             {periodAccounts.map((a) => (
               <div key={a.accountId} className="min-w-0">
                 <dt className="truncate font-semibold text-docket-ink">{a.name}</dt>
@@ -526,7 +571,7 @@ export function Ledger() {
             ))}
           </dl>
         ) : (
-          <dl className="flex flex-wrap gap-x-8 gap-y-1.5 px-6 text-[13px]">
+          <dl className="flex flex-wrap gap-x-6 gap-y-1.5 px-4 text-[13px] sm:gap-x-8 sm:px-6">
             <Sum tone="in" label="Cash in" value={money(s.cashSales + s.cashIncome)} />
             <Sum tone="out" label="Cash out" value={money(s.cashExpenses)} />
             <Sum tone="in" label="Bank in" value={money(s.cardSales + s.cardIncome)} />
@@ -536,7 +581,7 @@ export function Ledger() {
         <div className="mt-3">
           <Perforation />
         </div>
-        <dl className="grid gap-y-1 px-6 pt-3 text-[13.5px]">
+        <dl className="grid gap-y-1 px-4 pt-3 text-[13.5px] sm:px-6">
           <Held label="Opened with" value={money(s.opening + s.bankOpening)} />
           {periodAccounts.length > 0 ? (
             periodAccounts.map((a) => (
@@ -549,9 +594,9 @@ export function Ledger() {
             </>
           )}
         </dl>
-        <div className="flex items-baseline justify-between px-6 py-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-4 sm:px-6">
           <span className="font-display text-[13px] font-bold tracking-[0.1em] uppercase">Total on hand</span>
-          <span className="font-display text-[30px] leading-none font-black tnum">{money(s.closingExpected + s.bankExpected)}</span>
+          <span className="font-display text-[24px] leading-none font-black tnum sm:text-[30px]">{money(s.closingExpected + s.bankExpected)}</span>
         </div>
       </div>
 
@@ -805,17 +850,17 @@ export interface TapeAccount {
 /** Desktop columns for the tape and its header: time, line, amount, then one column per account (or Drawer + Bank fallback) when balances are shown. */
 const tapeCols = (balances: boolean, accountCount: number) =>
   !balances
-    ? 'sm:grid-cols-[4.5rem_minmax(0,1fr)_9rem]'
+    ? 'lg:grid-cols-[4.5rem_minmax(0,1fr)_9rem]'
     : accountCount > 0
-      ? 'sm:grid-cols-[4.5rem_minmax(12rem,1fr)_9rem_repeat(var(--acct-cols),8.5rem)]'
-      : 'sm:grid-cols-[4.5rem_minmax(0,1fr)_9rem_8.5rem_8.5rem]';
+      ? 'lg:grid-cols-[4.5rem_minmax(12rem,1fr)_9rem_repeat(var(--acct-cols),8.5rem)]'
+      : 'lg:grid-cols-[4.5rem_minmax(0,1fr)_9rem_8.5rem_8.5rem]';
 
 export function TapeHeader({ balances, accounts = [] }: { balances: boolean; accounts?: TapeAccount[] }) {
   const showAccounts = balances && accounts.length > 0;
   return (
     <div
       style={showAccounts ? ({ '--acct-cols': accounts.length } as CSSProperties) : undefined}
-      className={cx('hidden gap-x-3 px-6 pt-4 pb-2 text-[10px] font-bold tracking-[0.1em] text-docket-inksoft uppercase sm:grid', tapeCols(balances, accounts.length))}
+      className={cx('hidden gap-x-3 px-4 pt-4 pb-2 text-[10px] font-bold tracking-[0.1em] text-docket-inksoft uppercase sm:px-6 lg:grid', tapeCols(balances, accounts.length))}
     >
       <span>Time</span>
       <span>Line</span>
@@ -879,15 +924,15 @@ export function TapeLine({
     <div
       style={showAccounts ? ({ '--acct-cols': accounts.length } as CSSProperties) : undefined}
       className={cx(
-        'grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 px-6 py-3.5 sm:items-baseline',
-        opening && 'border-l-[3px] border-flame bg-docket-line/30 pl-[21px]',
+        'grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-0.5 px-4 py-3.5 sm:px-6 lg:items-baseline',
+        opening && 'border-l-[3px] border-flame bg-docket-line/30 pl-[13px] sm:pl-[21px]',
         tapeCols(balances, showAccounts ? accounts.length : 0),
       )}
     >
-      <time className="text-[12.5px] font-semibold whitespace-nowrap text-docket-inksoft tnum sm:col-start-1 sm:row-start-1" dateTime={e.at}>
+      <time className="text-[12.5px] font-semibold whitespace-nowrap text-docket-inksoft tnum lg:col-start-1 lg:row-start-1" dateTime={e.at}>
         <Stamp at={e.at} />
       </time>
-      <div className="min-w-0 sm:col-start-2 sm:row-start-1">
+      <div className="min-w-0 lg:col-start-2 lg:row-start-1">
         {opening && <div className="text-[10.5px] font-bold tracking-[0.12em] text-flame-3 uppercase">Day opened</div>}
         <div className={opening ? 'font-display text-[16px] font-black' : 'text-[14.5px] font-semibold'}>{e.label}</div>
         {(detail || removable || (e.sourceType === 'PAYMENT' && e.sourceId)) && (
@@ -908,7 +953,7 @@ export function TapeLine({
       </div>
       <span
         className={cx(
-          'col-start-3 row-start-1 text-right text-[15px] font-bold whitespace-nowrap tnum sm:col-start-3',
+          'col-start-3 row-start-1 text-right text-[15px] font-bold whitespace-nowrap tnum lg:col-start-3',
           expense ? 'text-berry' : !opening && !transfer && 'text-mint-ink',
         )}
       >
@@ -924,11 +969,11 @@ export function TapeLine({
               <span
                 key={a.id}
                 className={cx(
-                  'col-start-2 text-[12px] whitespace-nowrap tnum sm:col-start-auto sm:row-start-1 sm:text-right',
+                  'col-span-2 col-start-2 text-[12px] tnum lg:col-span-1 lg:col-start-auto lg:row-start-1 lg:whitespace-nowrap lg:text-right',
                   delta > 0 ? 'font-semibold text-mint-ink' : delta < 0 ? 'font-semibold text-berry' : 'text-docket-inksoft',
                 )}
               >
-                <span className="sm:hidden">{`${a.name} `}</span>
+                <span className="lg:hidden">{`${a.name} `}</span>
                 {val === undefined || val === null ? '—' : money(val)}
               </span>
             );
@@ -937,20 +982,20 @@ export function TapeLine({
           <>
             <span
               className={cx(
-                'col-start-2 row-start-3 text-[12px] tnum sm:col-start-4 sm:row-start-1 sm:text-right',
+                'col-span-2 col-start-2 row-start-3 text-[12px] tnum lg:col-span-1 lg:col-start-4 lg:row-start-1 lg:text-right',
                 !opening && e.cashDelta > 0 ? 'font-semibold text-mint-ink' : !opening && e.cashDelta < 0 ? 'font-semibold text-berry' : 'text-docket-inksoft',
               )}
             >
-              <span className="sm:hidden">{cash === undefined ? '' : 'Drawer '}</span>
+              <span className="lg:hidden">{cash === undefined ? '' : 'Drawer '}</span>
               {cash === undefined ? '' : money(cash)}
             </span>
             <span
               className={cx(
-                'col-start-2 row-start-4 text-[12px] tnum sm:col-start-5 sm:row-start-1 sm:text-right',
+                'col-span-2 col-start-2 row-start-4 text-[12px] tnum lg:col-span-1 lg:col-start-5 lg:row-start-1 lg:text-right',
                 !opening && e.bankDelta > 0 ? 'font-semibold text-mint-ink' : !opening && e.bankDelta < 0 ? 'font-semibold text-berry' : 'text-docket-inksoft',
               )}
             >
-              <span className="sm:hidden">{bank === undefined ? '' : 'Bank '}</span>
+              <span className="lg:hidden">{bank === undefined ? '' : 'Bank '}</span>
               {bank === undefined ? '' : money(bank)}
             </span>
           </>

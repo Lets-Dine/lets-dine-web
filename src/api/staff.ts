@@ -401,6 +401,14 @@ export function undoOrderItemStart(actor: StaffMember, orderId: string, itemId: 
   return IS_LIVE_API ? live.undoOrderItemStart(orderId, itemId) : mock.undoOrderItemStart(actor, orderId, itemId);
 }
 
+export function undoOrderItemReady(actor: StaffMember, orderId: string, itemId: string): Promise<Order> {
+  return IS_LIVE_API ? live.undoOrderItemReady(orderId, itemId) : mock.undoOrderItemReady(actor, orderId, itemId);
+}
+
+export function undoOrderItemServed(actor: StaffMember, orderId: string, itemId: string): Promise<Order> {
+  return IS_LIVE_API ? live.undoOrderItemServed(orderId, itemId) : mock.undoOrderItemServed(actor, orderId, itemId);
+}
+
 export function rejectOrder(actor: StaffMember, orderId: string, reason: string): Promise<Order> {
   return IS_LIVE_API ? live.rejectOrder(orderId, reason) : mock.rejectOrder(actor, orderId, reason);
 }

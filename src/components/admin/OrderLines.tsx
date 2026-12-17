@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { comboSummary } from '../../domain/combo';
-import { advanceOrderItem, removeOrderItem, undoOrderItemStart } from '../../api/staff';
+import { advanceOrderItem, removeOrderItem, undoOrderItemReady, undoOrderItemServed, undoOrderItemStart } from '../../api/staff';
 import {
   ITEM_ADVANCE_LABEL,
   ITEM_STATUS_LABEL,
@@ -253,17 +253,33 @@ export function ItemRow({
           {cancelled ? (
             <span className="text-[12px] font-semibold text-ink-4">Cancelled</span>
           ) : item.status === 'SERVED' ? (
-            <span className="text-[12px] font-semibold text-mint">Served</span>
+            <>
+              {order.orderType !== 'DELIVERY' && order.status !== 'COMPLETED' && allows('orders:advance') && (
+                <button
+                  type="button"
+                  disabled={pending !== null}
+                  className={cx(ADMIN_TINY, 'px-2 text-ink-3 ring-1 ring-hairline ring-inset hover:text-ink')}
+                  onClick={() => apply(`undo:${item.id}`, () => undoOrderItemServed(staff, order.id, item.id), `${item.dishNameSnapshot} moved back to ready`)}
+                >
+                  Undo
+                </button>
+              )}
+              <span className="text-[12px] font-semibold text-mint">Served</span>
+            </>
           ) : !started ? null : (
             next &&
             allows('orders:advance') && (
               <>
-                {item.status === 'PREPARING' && (
+                {(item.status === 'PREPARING' || item.status === 'READY') && (
                   <button
                     type="button"
                     disabled={pending !== null}
                     className={cx(ADMIN_TINY, 'px-2 text-ink-3 ring-1 ring-hairline ring-inset hover:text-ink')}
-                    onClick={() => apply(`undo:${item.id}`, () => undoOrderItemStart(staff, order.id, item.id), `${item.dishNameSnapshot} put back`)}
+                    onClick={() =>
+                      item.status === 'PREPARING'
+                        ? apply(`undo:${item.id}`, () => undoOrderItemStart(staff, order.id, item.id), `${item.dishNameSnapshot} put back`)
+                        : apply(`undo:${item.id}`, () => undoOrderItemReady(staff, order.id, item.id), `${item.dishNameSnapshot} moved back to preparing`)
+                    }
                   >
                     Undo
                   </button>
