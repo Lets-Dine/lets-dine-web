@@ -254,7 +254,7 @@ export function ItemRow({
             <span className="text-[12px] font-semibold text-ink-4">Cancelled</span>
           ) : item.status === 'SERVED' ? (
             <>
-              {order.orderType !== 'DELIVERY' && order.status !== 'COMPLETED' && allows('orders:advance') && (
+              {order.orderType !== 'DELIVERY' && order.status !== 'COMPLETED' && !order.paidAt && paid === 0 && allows('orders:advance') && (
                 <button
                   type="button"
                   disabled={pending !== null}
@@ -270,7 +270,7 @@ export function ItemRow({
             next &&
             allows('orders:advance') && (
               <>
-                {(item.status === 'PREPARING' || item.status === 'READY') && (
+                {(item.status === 'PREPARING' || item.status === 'READY') && !order.paidAt && paid === 0 && (
                   <button
                     type="button"
                     disabled={pending !== null}
