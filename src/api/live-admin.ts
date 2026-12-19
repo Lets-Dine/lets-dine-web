@@ -230,6 +230,7 @@ interface ApiOrderItem {
   notes: string;
   status: ItemStatus;
   statusUpdatedAt: string;
+  createdAt?: string | null;
   preparingAt?: string | null;
   readyAt?: string | null;
   servedAt?: string | null;
@@ -551,6 +552,7 @@ function toOrder(api: ApiOrder): Order {
       notes: item.notes,
       status: item.status,
       statusUpdatedAt: item.statusUpdatedAt,
+      createdAt: item.createdAt ?? null,
       preparingAt: item.preparingAt ?? null,
       readyAt: item.readyAt ?? null,
       servedAt: item.servedAt ?? null,

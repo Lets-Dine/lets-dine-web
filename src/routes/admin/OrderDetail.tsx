@@ -126,11 +126,12 @@ function stopsOf(order: Order, run: DeliveryAssignment | null): Stop[] {
     ];
   const base = stagesFor(order);
   const live = order.items.filter((i) => i.status !== 'CANCELLED');
-  const dishTimes = (field: 'preparingAt' | 'readyAt' | 'servedAt') => {
+  const dishTimes = (field: 'createdAt' | 'preparingAt' | 'readyAt' | 'servedAt') => {
     const rows = live.flatMap((i) => (i[field] ? [{ name: i.dishNameSnapshot, at: i[field]! }] : []));
     const avg = rows.length ? new Date(Math.round(rows.reduce((sum, r) => sum + Date.parse(r.at), 0) / rows.length)).toISOString() : null;
     return { rows, avg };
   };
+  const placed = dishTimes('createdAt');
   const prep = dishTimes('preparingAt');
   const ready = dishTimes('readyAt');
   const served = dishTimes('servedAt');
@@ -152,6 +153,7 @@ function stopsOf(order: Order, run: DeliveryAssignment | null): Stop[] {
     COMPLETED: order.completedAt,
   };
   const dishesByStop: Partial<Record<StopKey, { name: string; at: string }[]>> = {
+    PENDING: placed.rows,
     PREPARING: prep.rows,
     READY: ready.rows,
     SERVED: served.rows,

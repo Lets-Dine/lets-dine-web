@@ -406,6 +406,7 @@ export interface OrderItem {
   notes: string;
   status: ItemStatus;
   statusUpdatedAt: string;
+  createdAt?: string | null;
   preparingAt?: string | null;
   readyAt?: string | null;
   servedAt?: string | null;
