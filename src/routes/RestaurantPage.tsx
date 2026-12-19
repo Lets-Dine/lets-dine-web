@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
+import { clock12 } from '../components/time';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getBranches, getHighlights, getMenu, getRestaurantReviews } from '../api/diner';
@@ -91,10 +92,10 @@ const telHref = (phone: string) => `tel:${phone.replace(/[^\d+]/g, '')}`;
 
 /** The stamp's two lines, and the same state as one readable sentence for assistive tech. */
 function stampLines(status: OpenStatus): [string, string] {
-  if (status.isOpen) return ['Open', status.closesAt ? `till ${status.closesAt === '24:00' ? 'midnight' : status.closesAt}` : 'now'];
+  if (status.isOpen) return ['Open', status.closesAt ? `till ${clock12(status.closesAt)}` : 'now'];
   if (!status.next) return ['Closed', ''];
   const { day, dayOffset, time } = status.next;
-  return ['Closed', dayOffset === 0 ? `opens ${time}` : `opens ${DAY_SHORT[day]} ${time}`];
+  return ['Closed', dayOffset === 0 ? `opens ${clock12(time)}` : `opens ${DAY_SHORT[day]} ${clock12(time)}`];
 }
 
 function openLine(status: OpenStatus): string {
@@ -499,7 +500,7 @@ function Visit({ r, branches }: { r: Restaurant; branches: PublicBranch[] }) {
                   <div key={key} aria-current={isToday ? 'date' : undefined} className={cx('grid grid-cols-[7rem_1fr] gap-4 py-3 text-[15px]', isToday && 'font-semibold text-ink')}>
                     <dt className={isToday ? 'text-flame-1' : 'text-ink-2'}>{DAY_LABEL[key]}</dt>
                     <dd className={cx('tnum', ranges.length === 0 && 'text-ink-3')}>
-                      {ranges.length === 0 ? 'Closed' : ranges.map((x) => `${x.open}–${x.close}`).join(', ')}
+                      {ranges.length === 0 ? 'Closed' : ranges.map((x) => `${clock12(x.open)} – ${clock12(x.close)}`).join(', ')}
                     </dd>
                   </div>
                 );

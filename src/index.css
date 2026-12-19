@@ -129,6 +129,8 @@
   --animate-tip-hover: tip-in 260ms var(--ease-spring) 450ms both;
   --animate-menu-in: menu-in 260ms var(--ease-out-quart) both;
   --animate-menu-out: menu-out 160ms var(--ease-out-quart) both;
+  --animate-flyout-in: flyout-in 220ms var(--ease-out-quart) both;
+  --animate-flyout-out: flyout-out 140ms var(--ease-out-quart) both;
   --animate-stamp: stamp 560ms var(--ease-out-quart) 280ms both;
 
   /* Sidebar user menu: grows out of the row it was opened from (bottom-left) and shrinks back into it. */
@@ -139,6 +141,16 @@
   @keyframes menu-out {
     from { opacity: 1; transform: none; }
     to { opacity: 0; transform: translate3d(-8px, 4px, 0) scale(0.97); }
+  }
+
+  /* Rail flyout: slides out of the icon it was opened from. */
+  @keyframes flyout-in {
+    from { opacity: 0; transform: translate3d(-8px, 0, 0) scale(0.97); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes flyout-out {
+    from { opacity: 1; transform: none; }
+    to { opacity: 0; transform: translate3d(-6px, 0, 0) scale(0.98); }
   }
 
   /* A rubber stamp pressed onto the page: lands oversize, settles at its crooked angle. */

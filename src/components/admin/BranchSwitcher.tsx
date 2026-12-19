@@ -13,7 +13,8 @@ import { cx } from '../ui';
  * keyed on the branch in `AdminLayout` — reloads against the new scope rather than showing the old
  * branch's tables and tickets for a moment.
  */
-export function BranchSwitcher({ className }: { className?: string }) {
+/** `flat` drops the box so it can sit inside a shared group. */
+export function BranchSwitcher({ className, flat }: { className?: string; flat?: boolean }) {
   const { staff, switchBranch } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
@@ -25,7 +26,7 @@ export function BranchSwitcher({ className }: { className?: string }) {
   const current = branches.find((branch) => branch.id === staff.branchId) ?? branches[0];
 
   if (branches.length === 1) {
-    return <div className={cx('truncate text-[12px] font-semibold text-ink-3', className)}>{current.name}</div>;
+    return <div className={cx('truncate font-semibold text-ink-3', flat ? 'px-2 py-1 text-[12.5px] font-medium' : 'text-[12px]', className)}>{current.name}</div>;
   }
 
   async function onChange(branchId: string) {
@@ -49,7 +50,7 @@ export function BranchSwitcher({ className }: { className?: string }) {
         disabled={pending}
         onChange={(id) => void onChange(id)}
         options={branches.map((branch) => ({ value: branch.id, label: branch.name }))}
-        className="rounded-lg bg-surface-2/60 px-2.5 py-1.5 text-[13px] font-semibold"
+        className={flat ? 'rounded-md bg-transparent px-2 py-1 text-[12.5px] font-medium text-ink-3 hover:bg-surface-2/70' : 'rounded-lg bg-surface-2/60 px-2.5 py-1.5 text-[13px] font-semibold'}
       />
     </label>
   );

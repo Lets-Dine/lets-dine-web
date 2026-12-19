@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { BrandName } from '../../components/BrandName';
+import { BrandName, BrandLogo } from '../../components/BrandName';
 import { cx } from '../../components/ui';
 import { Android } from '../../components/icons';
 import { RAIL } from './kit';
@@ -55,6 +55,7 @@ export function LandingFooter() {
         <div className="mt-14 grid gap-10 border-t border-hairline pt-10 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1.2fr_1fr_1fr]">
           <div>
             <span className="font-display text-[19px] font-semibold tracking-[-0.03em] text-ink">
+              <BrandLogo />
               <BrandName />
               <span className="text-flame-1">.</span>
             </span>

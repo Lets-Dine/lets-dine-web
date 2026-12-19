@@ -17,7 +17,8 @@ import { can } from '../../domain/permissions';
 import { useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
 import { useDashboard } from './AdminLayout';
-import { useMoneyAccounts } from '../../state/queries';
+import { useMoneyAccounts, useSuppliers } from '../../state/queries';
+import { PurchaseSheet } from '../../components/admin/PurchaseSheet';
 
 const METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'CASH', label: 'Cash' },
@@ -98,6 +99,9 @@ export function Ledger() {
   };
 
   const [panel, setPanel] = useState<Panel>(null);
+  const suppliers = useSuppliers();
+  const [buySupplier, setBuySupplier] = useState('');
+  const [buying, setBuying] = useState(false);
   const [flow, setFlow] = useState<Flow | null>(null);
   const [amount, setAmount] = useState<Minor>(0);
   const [method, setMethod] = useState<PaymentMethod>('CASH');
@@ -477,6 +481,17 @@ export function Ledger() {
                 <Select value={category} onChange={setCategory} maxLength={60} allowNew placeholder={CATEGORY_HINTS[panel].slice(0, 3).join(', ')} options={CATEGORY_HINTS[panel].map((c) => ({ value: c, label: c }))} />
               </Field>
             </div>
+            {panel === 'EXPENSE' && category.trim().toLowerCase() === 'stock' && (suppliers.data?.length ?? 0) > 0 && (
+              <div className="grid gap-2 rounded-lg bg-surface-2/60 px-3 py-2.5 ring-1 ring-hairline ring-inset sm:grid-cols-[1fr_auto] sm:items-end">
+                <p className="text-[12.5px] text-ink-3 sm:col-span-2">Buying ingredients? Use Buy stock. It adds the stock and records the expense.</p>
+                <Field label="Buy from supplier">
+                  <Select value={buySupplier || suppliers.data![0].name} onChange={setBuySupplier} options={suppliers.data!.map((s) => ({ value: s.name, label: s.name }))} />
+                </Field>
+                <button type="button" className={ADMIN_GHOST} onClick={() => setBuying(true)}>
+                  Buy stock
+                </button>
+              </div>
+            )}
             <Field label="Note">
               <TextInput value={note} onChange={setNote} maxLength={300} placeholder="Optional" />
             </Field>
@@ -511,6 +526,18 @@ export function Ledger() {
             </div>
           </div>
         </LedgerDialog>
+      )}
+
+      {buying && (
+        <PurchaseSheet
+          supplier={buySupplier || suppliers.data?.[0]?.name || ''}
+          currency={currency}
+          onClose={() => setBuying(false)}
+          onSaved={() => {
+            reload();
+            cancelComposer();
+          }}
+        />
       )}
 
       {panel === 'close' && (

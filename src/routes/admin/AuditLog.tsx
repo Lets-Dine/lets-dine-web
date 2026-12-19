@@ -448,7 +448,7 @@ function AuditStub({ entry, delay }: { entry: AuditEntry; delay: number }) {
       </span>
       <span className="shrink-0 text-right">
         <div className="text-[12.5px] font-bold">{entry.actorName}</div>
-        <div className="mt-0.5 text-[10px] text-docket-inksoft tnum" title={new Date(entry.at).toLocaleString()}>
+        <div className="mt-0.5 text-[10px] text-docket-inksoft tnum" title={new Date(entry.at).toLocaleString('en-GB', { hour12: true })}>
           {relativeTime(entry.at)}
         </div>
       </span>

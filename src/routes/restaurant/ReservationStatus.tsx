@@ -51,7 +51,7 @@ const CANCEL_CONFIRM = 'inline-flex h-11 items-center rounded-full bg-berry px-5
 
 /** Day, date and time in the restaurant's own timezone, the way the guest was told them. */
 function whenText(iso: string, timezone: string) {
-  return new Intl.DateTimeFormat('en-GB', { timeZone: timezone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+  return new Intl.DateTimeFormat('en-GB', { timeZone: timezone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso));
 }
 
 /**

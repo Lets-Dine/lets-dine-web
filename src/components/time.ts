@@ -25,3 +25,10 @@ export function shortDate(iso: string): string {
 export function stampText(iso: string): string {
   return new Date(iso).toDateString() === new Date().toDateString() ? clockTime(iso) : `${shortDate(iso)} · ${clockTime(iso)}`;
 }
+
+/** "HH:mm" (the form opening hours are stored in) as "9:30 AM"; "24:00" reads "midnight". */
+export function clock12(hhmm: string): string {
+  if (hhmm === '24:00') return 'midnight';
+  const [h, m] = hhmm.split(':').map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}

@@ -37,7 +37,7 @@ const fromIso = (s: string) => {
   return new Date(y, m - 1, d);
 };
 const dayLabel = new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
-const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', hour12: true });
 
 /**
  * What left the stockroom, newest first: dishes the kitchen started, uses someone recorded, and waste. Filters live in the URL
@@ -230,7 +230,7 @@ function Row({ entry, currency }: { entry: ConsumptionEntry; currency: string })
       <div className="shrink-0 text-right">
         <p className="text-[14.5px] font-semibold tnum">−{formatQty(entry.quantity, entry.unit)}</p>
         {entry.source === 'waste' && entry.wasteCost !== null && <p className="text-[12px] text-docket-berry tnum">{formatMoney(entry.wasteCost, currency)}</p>}
-        <p className="mt-0.5 text-[11.5px] text-docket-inksoft tnum" title={new Date(entry.at).toLocaleString()}>
+        <p className="mt-0.5 text-[11.5px] text-docket-inksoft tnum" title={new Date(entry.at).toLocaleString('en-GB', { hour12: true })}>
           {clock.format(new Date(entry.at))}
           {entry.byName && ` · ${entry.byName}`}
         </p>

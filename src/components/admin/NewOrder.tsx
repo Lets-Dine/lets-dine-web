@@ -123,7 +123,7 @@ export function NewOrderComposer({ onClose }: { onClose: () => void }) {
   const { busy, run } = useCommand();
   const ticket = useTicketDraft(menu);
   const shownTotal = useCountUp(ticket.total, 400);
-  const [openedAt] = useState(() => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+  const [openedAt] = useState(() => new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true }));
   // One per order as typed: a double tap or a retry after a dropped connection lands as the same order,
   // but an order changed after a failed attempt is a new one, not a replay of the old.
   const idempotency = useRef({ payload: '', key: '' });

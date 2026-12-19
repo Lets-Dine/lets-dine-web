@@ -124,7 +124,7 @@ export const TOOLS: Record<Tool, { short: string; title: string; blurb: string; 
 
 const USAGE_PAGE_SIZE = 8;
 
-export const usageTime = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+export const usageTime = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
 export const dayOnly = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 export const UNIT_NAMES: Record<string, string> = { g: 'Gram (g)', ml: 'Millilitre (ml)', pcs: 'Piece (pcs)' };

@@ -107,7 +107,7 @@ export function shortDay(iso: string): string {
 }
 
 export function clock(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
 }
 
 /** "due in 3 days" / "2 days overdue" — what an operator scanning a list needs, not a date to compute from. */

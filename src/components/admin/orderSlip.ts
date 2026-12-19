@@ -44,7 +44,7 @@ function printInBrowser(order: Order, sheet: Window) {
     )
     .join('');
   sheet.document.write(
-    `<title>Slip ${esc(order.reference)}</title><style>body{font:14px monospace;width:72mm;margin:0 auto}h1{font-size:20px;margin:8px 0 2px}ul{padding:0;list-style:none}li{padding:6px 0;border-top:1px dashed #000}</style><h1>${esc(place)}</h1><div>Order ${esc(order.reference)} · ${new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div><ul>${rows}</ul>`,
+    `<title>Slip ${esc(order.reference)}</title><style>body{font:14px monospace;width:72mm;margin:0 auto}h1{font-size:20px;margin:8px 0 2px}ul{padding:0;list-style:none}li{padding:6px 0;border-top:1px dashed #000}</style><h1>${esc(place)}</h1><div>Order ${esc(order.reference)} · ${new Date(order.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true })}</div><ul>${rows}</ul>`,
   );
   sheet.document.close();
   sheet.focus();

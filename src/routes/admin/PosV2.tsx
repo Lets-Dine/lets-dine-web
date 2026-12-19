@@ -34,7 +34,7 @@ import { PosCustomer } from '../../components/admin/PosCustomer';
 import type { Guest } from '../../components/admin/PosCustomer';
 import { QuantityStepper } from '../../components/Bits';
 import { Bell, Bike, Check, ChevronLeft, Clock, Eye, Maximize, Minimize, Receipt, Ticket, Volume, VolumeOff } from '../../components/icons';
-import { BrandName } from '../../components/BrandName';
+import { BrandName, BrandLogo } from '../../components/BrandName';
 import { BTN_FLAME, BTN_GHOST, DISPLAY, cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
 import { usePayingOrder } from '../../components/admin/usePayingOrder';
@@ -239,7 +239,7 @@ function PosV2Screen() {
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex shrink-0 items-center gap-4 px-5 py-3 pt-[calc(12px+var(--safe-t))]">
         <span className={cx(DISPLAY, 'truncate text-[28px]')}>
-          <BrandName /> <span className="text-2xl">POS</span>
+          <BrandLogo /> <BrandName /> <span className="text-2xl">POS</span>
         </span>
         <ModeSwitch mode={mode} openCount={openCount} onNew={goNew} onOrders={goOrders} />
 

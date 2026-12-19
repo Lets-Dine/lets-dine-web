@@ -26,7 +26,7 @@ import { TablePaySheet } from '../../components/admin/TablePaySheet';
 import { PosCustomer } from '../../components/admin/PosCustomer';
 import type { Guest } from '../../components/admin/PosCustomer';
 import { QuantityStepper } from '../../components/Bits';
-import { BrandName } from '../../components/BrandName';
+import { BrandName, BrandLogo } from '../../components/BrandName';
 import { Bell, Check, ChevronLeft, Maximize, Minimize, Volume, VolumeOff } from '../../components/icons';
 import { BTN_FLAME, BTN_GHOST, CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
 import { useDashboard } from './AdminLayout';
@@ -164,7 +164,7 @@ function PosScreen() {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 pt-[calc(10px+var(--safe-t))]">
-        <span className={cx(DISPLAY, 'truncate text-[22px]')}><BrandName /> <span className="text-flame-3">POS</span></span>
+        <span className={cx(DISPLAY, 'truncate text-[22px]')}><BrandLogo /> <BrandName /> <span className="text-flame-3">POS</span></span>
 
         <div className="flex gap-1 rounded-xl bg-surface-2 p-1" role="tablist" aria-label="Service style">
           {(

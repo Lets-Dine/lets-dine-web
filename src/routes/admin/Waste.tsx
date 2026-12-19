@@ -23,7 +23,7 @@ const rangeOf = (r: Range) => {
   return { from: new Date(to.getTime() - Number(r) * DAY), to };
 };
 
-const when = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const when = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
 
 /** What was thrown away, in rupees: by reason, by ingredient, and the latest entries. Entries that could not be priced are counted apart, never as free. */
 export function Waste() {

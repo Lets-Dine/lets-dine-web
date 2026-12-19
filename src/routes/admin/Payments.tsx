@@ -407,7 +407,7 @@ function PaymentDetail({
           <div>
             <p className="text-[10px] font-bold tracking-[0.2em] text-docket-inksoft uppercase">Receipt</p>
             <h2 className="font-display mt-0.5 text-[26px] font-black tracking-tight">{tableName}</h2>
-            <p className="mt-0.5 text-[12px] text-docket-inksoft">{new Date(payment.createdAt).toLocaleString()}</p>
+            <p className="mt-0.5 text-[12px] text-docket-inksoft">{new Date(payment.createdAt).toLocaleString('en-GB', { hour12: true })}</p>
           </div>
           <button
             type="button"

@@ -7,7 +7,7 @@ import { ChevronRight } from '../icons';
 import { cx } from '../ui';
 
 /** Sidebar footer: one row (the signed-in user) that opens a small panel to its right with the account actions. */
-export function UserMenu({ name, role, avatarUrl, onFeedback, onSignOut }: { name: string; role: string; avatarUrl?: string | null; onFeedback: () => void; onSignOut: () => void }) {
+export function UserMenu({ name, role, avatarUrl, onFeedback, onSignOut, compact = false }: { compact?: boolean; name: string; role: string; avatarUrl?: string | null; onFeedback: () => void; onSignOut: () => void }) {
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -45,14 +45,18 @@ export function UserMenu({ name, role, avatarUrl, onFeedback, onSignOut }: { nam
         onClick={() => (open && !closing ? close() : (setClosing(false), setOpen(true)))}
         aria-haspopup="menu"
         aria-expanded={open && !closing}
-        className="flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left ring-1 ring-hairline ring-inset transition-colors hover:bg-surface-2"
+        className={cx('flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-left ring-1 ring-hairline ring-inset transition-colors hover:bg-surface-2', compact && 'justify-center px-0')}
       >
         {avatar('size-9 text-[13px]')}
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13.5px] font-semibold">{name}</span>
-          <span className="block text-[12px] text-ink-4">{role}</span>
-        </span>
-        <ChevronRight size={14} className="text-ink-4" />
+        {!compact && (
+          <>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13.5px] font-semibold">{name}</span>
+              <span className="block text-[12px] text-ink-4">{role}</span>
+            </span>
+            <ChevronRight size={14} className="text-ink-4" />
+          </>
+        )}
       </button>
 
       {open && (

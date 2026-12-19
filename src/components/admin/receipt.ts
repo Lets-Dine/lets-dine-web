@@ -253,7 +253,7 @@ export async function printCreditNote(
   return output(() => buildBody(table, lines, totals, restaurant, doc, undefined, invoice.customerName));
 }
 
-const issued = (d: Date) => d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const issued = (d: Date) => d.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
 
 function printInBrowser(body: ReceiptBody, sheet: Window): boolean {
   const { table, lines, totals, restaurant, payment, customerName, doc } = body;
@@ -335,7 +335,7 @@ function printInBrowser(body: ReceiptBody, sheet: Window): boolean {
     ${doc.words ? `<p class="muted" style="margin:0 0 8px">In words: ${escapeHtml(doc.words)}</p>` : ''}
     <div class="rule"></div>
     ${doc.notice ? `<p class="center notice">${escapeHtml(doc.notice)}</p>` : ''}
-    <p class="center muted">Thank you${doc.issuedAt ? '' : ` · ${new Date().toLocaleString()}`}</p>
+    <p class="center muted">Thank you${doc.issuedAt ? '' : ` · ${new Date().toLocaleString('en-GB', { hour12: true })}`}</p>
     <p class="center muted">Powered by <b>FeastoX</b></p>
   </div>
   <script>window.onload = function () { setTimeout(function () { window.print(); }, 350); };</script>

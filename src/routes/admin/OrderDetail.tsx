@@ -85,7 +85,7 @@ export function OrderDetail() {
   );
 }
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
 
 /**
  * A stage's name on the line is its status name, except the first stop, stamped with when it was placed, and a delivery's
@@ -821,7 +821,7 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
               <header className="text-center">
                 <p className={cx(DISPLAY, 'text-[19px]')}>{menu.restaurant.name}</p>
                 <p className="mt-1.5 font-mono text-[11.5px] text-docket-inksoft tnum">
-                  {order.reference} · {new Date(order.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                  {order.reference} · {new Date(order.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}
                 </p>
               </header>
 

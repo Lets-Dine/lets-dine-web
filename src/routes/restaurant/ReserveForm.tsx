@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { clock12 } from '../../components/time';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { createReservation } from '../../api/diner';
@@ -34,13 +35,13 @@ function slotsFor(date: string, ranges: OpeningRange[], earliest: string): { val
   for (const r of ranges) {
     for (let at = minutesOf(r.open); at < minutesOf(r.close); at += SLOT_MINUTES) {
       const time = hhmm(at);
-      if (`${date}T${time}` >= earliest) slots.push({ value: time, label: time });
+      if (`${date}T${time}` >= earliest) slots.push({ value: time, label: clock12(time) });
     }
   }
   return slots;
 }
 
-const rangeText = (ranges: OpeningRange[]) => ranges.map((r) => `${r.open}–${r.close}`).join(', ');
+const rangeText = (ranges: OpeningRange[]) => ranges.map((r) => `${clock12(r.open)} – ${clock12(r.close)}`).join(', ');
 
 /** Checks a picked wall time against the day's ranges. `null` = fine. */
 function outsideHours(wall: string, ranges: OpeningRange[] | undefined): string | null {

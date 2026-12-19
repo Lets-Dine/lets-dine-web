@@ -9,7 +9,7 @@ import { useAuth } from '../../state/AuthContext';
 import { AdminThemeToggle } from '../../state/AdminTheme';
 import { usePageTitle } from '../../state/usePageTitle';
 import { ADMIN_PRIMARY, Field, PANEL, TextInput } from '../../components/admin/kit';
-import { BrandName } from '../../components/BrandName';
+import { BrandName, BrandLogo } from '../../components/BrandName';
 import { DISPLAY, SHELL, cx } from '../../components/ui';
 
 /**
@@ -51,6 +51,7 @@ export function SignIn() {
       <div className="w-full max-w-110">
         <div className="mb-6 text-center">
           <Link to="/" aria-label="FeastoX home" className="mb-4 inline-block font-display text-[24px] font-semibold tracking-[-0.03em] text-ink">
+            <BrandLogo />
             <BrandName />
             <span className="text-flame-1">.</span>
           </Link>

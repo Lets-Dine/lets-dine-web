@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { clock12 } from '../../components/time';
 import type { ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { INVENTORY_ENABLED } from '../../api/inventory';
@@ -400,7 +401,7 @@ function DayTrack({ ranges, open }: { ranges: Range[]; open: boolean }) {
 }
 
 const SHORT = DAYS.map((d) => d.slice(0, 3));
-const clock = (t: string) => (t === MIDNIGHT ? 'midnight' : t);
+const clock = clock12;
 
 /** Consecutive days with identical hours collapse to one line: "Sun – Thu  10:00 – 22:00". */
 function summarize(days: Range[][]): { label: string; times: string; today: boolean }[] {

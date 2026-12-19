@@ -18,7 +18,7 @@ function ticketState(t: OrderTicket): { label: string; at: string; ink: string }
   return { label: 'Sent', at: t.createdAt, ink: 'text-pending-ink' };
 }
 
-const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit' });
+const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: 'numeric', minute: '2-digit', hour12: true });
 
 /** Every step a slip has taken, with its time: sent, then printed (or the print failing), seen, ready. */
 function trailOf(t: OrderTicket): { label: string; at: string | null; failed?: boolean }[] {

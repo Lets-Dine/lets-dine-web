@@ -68,7 +68,7 @@ export function YourBooking({ slug, timezone }: { slug: string; timezone: string
   const r = booking.data;
   if (!token || !r) return null;
 
-  const when = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(r.startsAt));
+  const when = new Intl.DateTimeFormat('en-GB', { timeZone: timezone, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(r.startsAt));
   return (
     <div className={cx(RAIL, 'mb-6')}>
       <Link

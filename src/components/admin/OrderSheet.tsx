@@ -18,7 +18,7 @@ import { Sheet } from './Sheet';
 import { TablePaySheet, useCanPayTableOrder } from './TablePaySheet';
 
 export const stamp = (iso: string) =>
-  `${new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · ${relativeTime(iso)}`;
+  `${new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })} · ${relativeTime(iso)}`;
 
 /** The stages this kind of ticket actually passes through — a table never goes out for delivery, a delivery never sits unpaid. */
 export function stagesFor(order: Order): OrderStatus[] {

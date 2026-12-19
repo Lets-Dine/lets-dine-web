@@ -53,24 +53,25 @@ export function SubscriptionStatusPill({ status }: { status: SubscriptionStatus 
  * manager included, sees it without going looking. Quiet while all is well; the
  * status takes the colour of the trouble when there is some.
  */
-export function PlanChip({ subscription, notice, className }: { subscription: Subscription; notice: Notice | null; className?: string }) {
+export function PlanChip({ subscription, notice, className, flat }: { subscription: Subscription; notice: Notice | null; className?: string; flat?: boolean }) {
   const tone = STATUS_TONE[subscription.status];
   return (
     <NavLink
       to="/admin/plan"
       className={({ isActive }) =>
         cx(
-          'block rounded-xl px-3 py-2 ring-1 ring-inset transition-colors duration-150',
-          isActive ? 'bg-surface-2 ring-hairline-strong' : 'ring-hairline hover:bg-surface-2/60',
+          'block rounded-xl transition-colors duration-150',
+          flat ? cx('rounded-md px-2 py-1', isActive ? 'bg-surface-2/70' : 'hover:bg-surface-2/70') : cx('px-3 py-2 ring-1 ring-inset', isActive ? 'bg-surface-2 ring-hairline-strong' : 'ring-hairline hover:bg-surface-2/60'),
           className,
         )
       }
     >
-      <span className="flex items-center gap-2">
-        <span className="truncate text-[13px] font-semibold">{subscription.plan.name} plan</span>
+      <span className={cx('flex items-center gap-2', flat && 'min-w-0')}>
+        <span className={cx('truncate', flat ? 'text-[12.5px] font-medium text-ink-3' : 'text-[13px] font-semibold')}>{subscription.plan.name} plan</span>
+        {flat && <span className={cx('truncate text-[12.5px]', tone === 'good' ? 'text-ink-4' : TONE_TEXT[tone])}>· {chipStatus(subscription, new Date())}</span>}
         {needsAttention(notice) && <span className={cx('size-2 shrink-0 rounded-full', notice?.tone === 'bad' ? 'bg-berry' : 'bg-gold')} aria-label="Needs attention" />}
       </span>
-      <span className={cx('mt-0.5 block truncate text-[12px]', tone === 'good' ? 'text-ink-4' : TONE_TEXT[tone])}>
+      <span className={cx('mt-0.5 block truncate text-[12px]', flat && 'hidden', tone === 'good' ? 'text-ink-4' : TONE_TEXT[tone])}>
         {chipStatus(subscription, new Date())}
       </span>
     </NavLink>

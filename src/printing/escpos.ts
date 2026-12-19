@@ -107,7 +107,7 @@ function writeWhere(s: Slip, ticket: KitchenTicket, cols: number) {
   for (const l of wrap(where(ticket.order), cols)) s.text(l);
   s.raw(SIZE(0x00), BOLD(false));
 
-  const time = new Date(ticket.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const time = new Date(ticket.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
   const ref = ticket.order ? `Order ${ticket.order.reference}` : '';
   s.text(ref ? `${ref}${' '.repeat(Math.max(1, cols - ref.length - time.length))}${time}` : time).text('-'.repeat(cols));
 }
@@ -188,7 +188,7 @@ export function buildReceiptSlip(r: ReceiptBody, paper: Paper = '80mm'): Uint8Ar
   s.text(r.table.name + (r.table.capacity ? ` - ${r.table.capacity} seats` : '')).raw(ALIGN.left).text(rule);
   if (doc.number) s.text(pair(doc.numberLabel ?? 'Invoice no.', doc.number, cols));
   if (doc.against) s.text(pair('Against invoice', doc.against, cols));
-  if (doc.issuedAt) s.text(pair('Date', doc.issuedAt.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }), cols));
+  if (doc.issuedAt) s.text(pair('Date', doc.issuedAt.toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true }), cols));
   if (doc.miti) s.text(pair('Miti (BS)', doc.miti, cols));
   if (doc.buyerName) s.text(pair('Buyer', doc.buyerName, cols));
   if (doc.buyerPan) s.text(pair('Buyer PAN', doc.buyerPan, cols));
@@ -214,6 +214,6 @@ export function buildReceiptSlip(r: ReceiptBody, paper: Paper = '80mm'): Uint8Ar
   if (doc.words) for (const l of wrap(`In words: ${doc.words}`, cols)) s.text(l);
   s.text(rule).raw(ALIGN.center);
   if (doc.notice) for (const l of wrap(doc.notice, cols)) s.text(l);
-  s.text(doc.issuedAt ? 'Thank you' : `Thank you - ${new Date().toLocaleString()}`).text('Powered by FeastoX').raw([LF, LF, LF], CUT);
+  s.text(doc.issuedAt ? 'Thank you' : `Thank you - ${new Date().toLocaleString('en-GB', { hour12: true })}`).text('Powered by FeastoX').raw([LF, LF, LF], CUT);
   return Uint8Array.from(s.bytes);
 }

@@ -39,7 +39,7 @@ const dayPhrase = (iso: string, tz: string) => {
   const date = new Intl.DateTimeFormat('en-GB', { timeZone: tz, day: 'numeric', month: 'long' }).format(d);
   return `${weekday}, ${date}`;
 };
-const timeIn = (iso: string, tz: string) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso));
+const timeIn = (iso: string, tz: string) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: 'numeric', minute: '2-digit', hour12: true }).format(new Date(iso));
 
 /**
  * Upcoming reservation requests, grouped by day. Pending ones are what the restaurant

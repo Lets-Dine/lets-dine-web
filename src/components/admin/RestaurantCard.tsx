@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { Restaurant } from '../../domain/types';
 import { useToast } from '../../state/ToastContext';
 import { RestaurantMark } from '../RestaurantMark';
-import { Download, Qr, Star } from '../icons';
+import { ChevronDown, Download, Star } from '../icons';
 import { DISPLAY, cx } from '../ui';
 import { QrImage, downloadSlip, printSlips } from './QrCard';
 import type { SlipContent } from './QrCard';
@@ -18,12 +18,18 @@ export function RestaurantCard({
   className,
   nameClassName,
   align = 'left',
+  tile = false,
+  compact = false,
 }: {
   restaurant: Restaurant | undefined;
   fallbackName: string;
   className?: string;
   nameClassName?: string;
   align?: 'left' | 'right';
+  /** A framed tile with a chevron, so it reads as something that opens. */
+  tile?: boolean;
+  /** Just the logo, for the collapsed sidebar rail. */
+  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -65,14 +71,20 @@ export function RestaurantCard({
     <div ref={root} className={cx('relative', className)}>
       <button
         type="button"
+        title="Restaurant info and QR"
+        aria-label={compact ? `${name}, restaurant info and QR` : undefined}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
-        className="group flex w-full min-w-0 items-center gap-2 rounded-lg text-left"
+        className={cx('group flex w-full min-w-0 items-center gap-2 text-left', compact && 'justify-center', tile ? cx('rounded-lg transition-colors hover:bg-surface-2/70', compact ? 'p-1' : 'p-2') : 'rounded-lg')}
       >
-        <RestaurantMark name={name} logoUrl={restaurant.logoUrl} className="size-8 text-[15px]" />
-        <span className={cx('min-w-0 truncate', nameClassName)}>{name}</span>
-        <Qr size={16} className="shrink-0 text-ink-4 transition-colors group-hover:text-flame-3" />
+        <RestaurantMark name={name} logoUrl={restaurant.logoUrl} className={tile ? 'size-9 text-[16px]' : 'size-8 text-[15px]'} />
+        {!compact && <span className={cx('min-w-0 truncate', nameClassName)}>{name}</span>}
+        {compact ? null : tile ? (
+          <ChevronDown size={15} className={cx('ml-auto shrink-0 text-ink-4 transition-[transform,color] duration-200 ease-out-quart group-hover:text-ink-2', open && 'rotate-180')} />
+        ) : (
+          <ChevronDown size={16} className={cx('shrink-0 text-ink-4 transition-transform group-hover:text-flame-3', open && 'rotate-180')} />
+        )}
       </button>
 
       {open && (

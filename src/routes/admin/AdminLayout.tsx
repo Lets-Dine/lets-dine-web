@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { BRANCHES_ENABLED, STAFF_ORDERS_ENABLED, adminMenu, adminRestaurant, isSuspension, listQueue, subscribeToQueue, subscribeToTables } from '../../api/staff';
 import { IS_LIVE_API } from '../../api/http';
 import { resyncAfterFirst } from '../../api/socket';
@@ -26,10 +26,11 @@ import { ApprovalHost } from '../../components/admin/ApprovalHost';
 import { PrintAgent } from '../../components/admin/PrintAgent';
 import { KitchenWatch } from '../../components/admin/KitchenWatch';
 import { ServiceRequests } from '../../components/admin/ServiceRequests';
+import { BrandName } from '../../components/BrandName';
 import { RestaurantCard } from '../../components/admin/RestaurantCard';
 import { LockedScreen, PlanChip, SubscriptionBanner } from '../../components/admin/SubscriptionBits';
 import { DISPLAY, GLASS, cx } from '../../components/ui';
-import { Alert, Bike, Box, Building, Cash, CalendarDays, ChevronRight, Contact, Eye, Folder, Grid, Handshake, History, Layers, MapPin, Megaphone, Plate, Plus, Qr, Receipt, Sliders, Sparkle, Table, Ticket, TrendUp, Users } from '../../components/icons';
+import { Alert, Bike, Box, Building, Cash, CalendarDays, ChevronLeft, ChevronRight, Contact, Eye, Folder, Grid, Handshake, History, Layers, MapPin, Megaphone, Plate, Plus, Qr, Receipt, Sliders, Sparkle, Table, Ticket, TrendUp, Users } from '../../components/icons';
 import { playNewOrderSound, primeSoundOnFirstTouch } from '../../platform/sound';
 import { haptic } from '../../platform/haptics';
 
@@ -213,6 +214,23 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   // Accordion: undefined = follow the group holding the current page, null = all closed, string = the group the user picked.
   const [pickedGroup, setPickedGroup] = useState<string | null | undefined>(undefined);
+  // The laptop sidebar shrinks to an icon rail; the choice is remembered per browser.
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('adminSidebarCollapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleCollapsed = () =>
+    setCollapsed((c) => {
+      try {
+        localStorage.setItem('adminSidebarCollapsed', c ? '0' : '1');
+      } catch {
+        /* private window: the choice just won't stick */
+      }
+      return !c;
+    });
   const alive = useRef(true);
   // Unlocks the new-order chime on the first tap anywhere, silently — see `primeSoundOnFirstTouch`.
   useEffect(() => primeSoundOnFirstTouch(), []);
@@ -435,21 +453,44 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
 
   return (
     <div className="min-h-dvh bg-bg lg:bg-room">
-      <div className="lg:grid lg:grid-cols-[244px_1fr]">
+      <div className={cx('lg:grid lg:transition-[grid-template-columns] lg:duration-200 lg:ease-out-quart', collapsed ? 'lg:grid-cols-[68px_1fr]' : 'lg:grid-cols-[244px_1fr]')}>
         {/* ── Sidebar, laptops and up ─────────────────────────────── */}
-        <aside className="sticky top-0 z-30 hidden h-dvh flex-col border-r border-hairline bg-surface/40 px-3 py-5 lg:flex">
-          <div className="px-3 pb-5">
-            <RestaurantCard
-              restaurant={menu?.restaurant}
-              fallbackName={subscription.locked ? 'Dashboard' : 'Loading…'}
-              nameClassName={cx(DISPLAY, 'text-[20px]')}
-            />
-            <div className="mt-0.5 text-[12px] text-ink-4">Restaurant dashboard</div>
-            <BranchSwitcher className="mt-3" />
-            {subscription.subscription && <PlanChip subscription={subscription.subscription} notice={subscription.notice} className="mt-3" />}
+        <aside className="sticky top-0 z-30 hidden h-dvh flex-col border-r border-hairline bg-surface/40 px-2 py-4 lg:flex">
+          {/* On the edge it controls, level with the brand: the one spot every collapsible sidebar trains the eye to. */}
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="absolute top-6 -right-3 z-40 grid size-6 place-items-center rounded-full bg-surface-2 text-ink-3 shadow-md shadow-black/25 ring-1 ring-hairline-strong ring-inset transition-[color,transform] duration-150 hover:text-flame-3 active:scale-90"
+          >
+            {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+          </button>
+          <div className="mb-4">
+            <div className={cx('mb-3 flex items-center gap-2 px-2', collapsed && 'justify-center px-0')}>
+              {/* The artwork has wide transparent margins, so it is drawn larger and pulled back in. */}
+              <img src="/feastox-transparent-icon-2048.png" alt="" width={48} height={48} className={cx('-my-3 size-12', collapsed ? 'mx-0' : '-mx-2')} />
+              {!collapsed && (
+                <span className={cx(DISPLAY, 'text-[23px] leading-none tracking-tight text-ink-2')}>
+                  <BrandName />
+                </span>
+              )}
+            </div>
+            {/* The restaurant's own corner, set apart from the product brand above. */}
+            <div className="rounded-xl bg-surface-2/50 p-1 ring-1 ring-hairline ring-inset">
+              <RestaurantCard
+                tile
+                compact={collapsed}
+                restaurant={menu?.restaurant}
+                fallbackName={subscription.locked ? 'Dashboard' : 'Loading…'}
+                nameClassName="text-[15px] font-semibold tracking-tight"
+              />
+              {!collapsed && <BranchSwitcher flat />}
+              {!collapsed && subscription.subscription && <PlanChip flat subscription={subscription.subscription} notice={subscription.notice} />}
+            </div>
           </div>
 
-          <nav className="flex flex-col gap-0.5 overflow-y-auto no-scrollbar">
+          <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto no-scrollbar">
             {groups.map(([group, links]) =>
               group ? (
                 <NavGroup
@@ -457,16 +498,18 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
                   label={group}
                   links={links}
                   open={openGroup === group}
+                  active={activeGroup === group}
+                  compact={collapsed}
                   onToggle={() => setPickedGroup(openGroup === group ? null : group)}
                   waiting={waiting}
                 />
               ) : (
-                links.map((item) => <SideLink key={item.to} item={item} badge={item.to === '/admin/orders' ? waiting : 0} />)
+                links.map((item) => <SideLink key={item.to} item={item} compact={collapsed} badge={item.to === '/admin/orders' ? waiting : 0} />)
               ),
             )}
           </nav>
 
-          <UserMenu name={staff.name} role={ROLE_LABEL[staff.role]} avatarUrl={staff.avatarUrl} onFeedback={() => setFeedbackOpen(true)} onSignOut={signOut} />
+          <UserMenu compact={collapsed} name={staff.name} role={ROLE_LABEL[staff.role]} avatarUrl={staff.avatarUrl} onFeedback={() => setFeedbackOpen(true)} onSignOut={signOut} />
         </aside>
 
         {/* ── Phone and tablet chrome ─────────────────────────────── */}
@@ -542,6 +585,41 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
   );
 }
 
+/** A label beside a rail icon on hover or focus. Fixed-positioned, because the nav scrolls and would clip a tooltip drawn inside it. */
+function RailTip({ label, enabled, children }: { label: string; enabled: boolean; children: ReactNode }) {
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  if (!enabled) return <>{children}</>;
+  const show = (e: React.SyntheticEvent<HTMLElement>) => {
+    clearTimeout(timer.current);
+    const r = e.currentTarget.getBoundingClientRect();
+    setLeaving(false);
+    setPos({ top: r.top + r.height / 2, left: r.right + 10 });
+  };
+  // Stays mounted for the exit animation, then goes.
+  const hide = () => {
+    setLeaving(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setPos(null), 140);
+  };
+  return (
+    <div onMouseEnter={show} onMouseLeave={hide} onFocus={show} onBlur={hide} onClickCapture={hide}>
+      {children}
+      {pos && (
+        <span
+          role="tooltip"
+          style={{ top: pos.top, left: pos.left }}
+          className={cx('pointer-events-none fixed z-60 origin-left -translate-y-1/2 whitespace-nowrap rounded-md bg-surface-2 px-2.5 py-1.5 text-[12.5px] font-semibold text-ink shadow-lg ring-1 ring-hairline-strong ring-inset', leaving ? 'animate-flyout-out' : 'animate-flyout-in')}
+        >
+          {label}
+        </span>
+      )}
+    </div>
+  );
+}
+
 function Badge({ count }: { count: number }) {
   if (count === 0) return null;
   return (
@@ -552,24 +630,75 @@ function Badge({ count }: { count: number }) {
 }
 
 /** A collapsible sidebar section; the parent owns open state so only one group is open at a time. */
-function NavGroup({ label, links, open, onToggle, waiting }: { label: string; links: NavItem[]; open: boolean; onToggle: () => void; waiting: number }) {
+function NavGroup({ label, links, open, active = false, onToggle, waiting, compact = false }: { label: string; links: NavItem[]; open: boolean; /** The current page is one of its links. */ active?: boolean; onToggle: () => void; waiting: number; compact?: boolean }) {
   const Icon = GROUP_ICON[label];
+  // On the rail there is no room for the links, so a group opens a flyout beside it instead.
+  const [fly, setFly] = useState<{ top: number; left: number } | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const flyRef = useRef<HTMLDivElement>(null);
+  const closeFly = () => {
+    setLeaving(true);
+    setTimeout(() => {
+      setFly(null);
+      setLeaving(false);
+    }, 140);
+  };
+  const flyOpen = fly !== null && !leaving;
+  useEffect(() => {
+    if (!fly || leaving) return;
+    const away = (e: PointerEvent) => !flyRef.current?.contains(e.target as Node) && !(e.target as Element).closest?.('[data-flyout-trigger]') && closeFly();
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && closeFly();
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [fly, leaving]);
+  // Leaving the rail (expanding it) or changing page drops the flyout without ceremony.
+  useEffect(() => setFly(null), [compact]);
+  const openFly = (e: React.MouseEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const height = links.length * 40 + 56;
+    setLeaving(false);
+    setFly({ top: Math.max(8, Math.min(r.top - 6, window.innerHeight - height - 8)), left: r.right + 10 });
+  };
   return (
     <div>
+      <RailTip label={label} enabled={compact && !fly}>
       <button
         type="button"
-        aria-expanded={open}
-        onClick={onToggle}
-        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[16px] font-semibold text-ink-2 transition-colors duration-150 hover:bg-surface/60 hover:text-flame-3"
+        aria-expanded={compact ? fly !== null && !leaving : open}
+        aria-haspopup={compact ? 'menu' : undefined}
+        data-flyout-trigger={compact ? '' : undefined}
+        onClick={(e) => (compact ? (flyOpen ? closeFly() : openFly(e)) : onToggle())}
+        aria-label={compact ? label : undefined}
+        className={cx('relative flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[14.5px] font-semibold transition-colors duration-150 hover:bg-surface/60 hover:text-flame-3', compact && 'justify-center', active || (compact && flyOpen) ? 'text-flame-3' : 'text-ink-2', compact && (active || flyOpen) && 'bg-surface-2')}
       >
-        {Icon && <Icon size={22} />}
-        {label}
-        {!open && links.some((item) => item.to === '/admin/orders') && <Badge count={waiting} />}
-        <ChevronRight size={13} className={cx('ml-auto text-ink-4 transition-transform duration-150', open && 'rotate-90')} />
+        {Icon && <Icon size={20} />}
+        {!compact && label}
+        {!open && links.some((item) => item.to === '/admin/orders') && (compact ? waiting > 0 && <span className="absolute top-1.5 right-2 size-2 rounded-full bg-flame" /> : <Badge count={waiting} />)}
+        {!compact && <ChevronRight size={13} className={cx('ml-auto text-ink-4 transition-transform duration-150', open && 'rotate-90')} />}
       </button>
+      </RailTip>
+      {compact && fly && (
+        <div
+          ref={flyRef}
+          role="menu"
+          aria-label={label}
+          style={{ top: fly.top, left: fly.left }}
+          onClick={(e) => (e.target as Element).closest('a') && closeFly()}
+          className={cx('fixed z-60 w-56 origin-left rounded-xl bg-surface-2 p-1.5 shadow-xl shadow-black/30 ring-1 ring-hairline-strong ring-inset', leaving ? 'animate-flyout-out' : 'animate-flyout-in')}
+        >
+          <p className="px-2.5 pb-1 pt-1.5 text-[11.5px] font-semibold tracking-wide text-ink-4 uppercase">{label}</p>
+          {links.map((item) => (
+            <SideLink key={item.to} item={item} badge={item.to === '/admin/orders' ? waiting : 0} sub />
+          ))}
+        </div>
+      )}
       <div
-        inert={!open}
-        className={cx('grid transition-[grid-template-rows,opacity] duration-200 ease-out-quart', open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}
+        inert={!open || compact}
+        className={cx('grid transition-[grid-template-rows,opacity] duration-200 ease-out-quart', open && !compact ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}
       >
         <div className="overflow-hidden">
           <div className="ml-4 flex flex-col gap-0.5 border-l border-hairline pl-2">
@@ -584,23 +713,31 @@ function NavGroup({ label, links, open, onToggle, waiting }: { label: string; li
 }
 
 /** `sub` is a link nested under a group: a step smaller than the group headings and top-level links. */
-function SideLink({ item, badge, sub = false }: { item: NavItem; badge: number; sub?: boolean }) {
+function SideLink({ item, badge, sub = false, compact = false }: { item: NavItem; badge: number; sub?: boolean; compact?: boolean }) {
   return (
+    <RailTip label={item.label} enabled={compact}>
     <NavLink
       to={item.to}
       end={item.end}
+      aria-label={compact ? item.label : undefined}
       className={({ isActive }) =>
         cx(
-          'flex items-center gap-2.5 rounded-lg px-3 py-2 font-semibold transition-colors duration-150',
-          sub ? 'text-[13px]' : 'text-[15px]',
+          'relative flex items-center gap-2.5 rounded-lg px-3 py-2 font-semibold transition-colors duration-150',
+          compact && 'justify-center',
+          sub ? 'text-[12.5px]' : 'text-[14px]',
           isActive ? 'bg-surface-2 text-flame-3' : 'text-ink-2 hover:bg-surface/60 hover:text-flame-3',
         )
       }
     >
-      <item.icon size={sub ? 18 : 22} />
-      {item.label}
-      <Badge count={badge} />
+      <item.icon size={sub ? 17 : 20} />
+      {compact ? badge > 0 && <span className="absolute top-1.5 right-2 size-2 rounded-full bg-flame" /> : (
+        <>
+          {item.label}
+          <Badge count={badge} />
+        </>
+      )}
     </NavLink>
+    </RailTip>
   );
 }
 

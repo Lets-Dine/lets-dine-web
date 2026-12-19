@@ -53,7 +53,7 @@ export function Collections({ payment }: { payment: Payment }) {
         <li key={l.id} className="flex items-baseline justify-between gap-3 text-[13.5px]">
           <span className="min-w-0">
             <span className="font-medium">{l.label}</span>
-            <span className="ml-2 text-[12px] text-ink-3 tnum">{new Date(l.at).toLocaleString()}</span>
+            <span className="ml-2 text-[12px] text-ink-3 tnum">{new Date(l.at).toLocaleString('en-GB', { hour12: true })}</span>
             {l.note && <span className="ml-2 text-[12px] text-ink-3">{l.note}</span>}
           </span>
           <span className={cx('shrink-0 font-semibold tnum', l.out && 'text-berry')}>{l.out ? '−' : ''}{money(l.amount)}</span>
