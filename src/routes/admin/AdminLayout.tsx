@@ -514,7 +514,7 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
 
         {/* ── Phone and tablet chrome ─────────────────────────────── */}
         <div className="min-w-0">
-          <header className={cx('sticky top-0 z-40 border-b border-hairline lg:hidden', GLASS)}>
+          <header className={cx('relative z-40 border-b border-hairline lg:hidden', GLASS)}>
             <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-[calc(10px+var(--safe-t))]">
               <div className="min-w-0">
                 <RestaurantCard

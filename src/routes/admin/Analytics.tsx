@@ -14,7 +14,7 @@ import type { OrderType } from '../../domain/types';
 import { useStaff } from '../../state/AuthContext';
 import { useToast } from '../../state/ToastContext';
 import { useAsync } from '../../state/useAsync';
-import { Change, Empty, Loading, Metric, PageTitle, Panel, Row, PANEL_ACCENT, Segmented } from '../../components/admin/kit';
+import { Change, Empty, Loading, PageTitle, Panel, Row, PANEL_ACCENT, Segmented } from '../../components/admin/kit';
 import { Download } from '../../components/icons';
 import { DateRangePicker } from '../../components/admin/DateRangePicker';
 import { BTN_GHOST, DISPLAY, cx } from '../../components/ui';
@@ -179,7 +179,7 @@ export function Analytics() {
             <Panel title="Tables" hint="Ranked by revenue. Time is order placed to completed." bare>
               <TableList rows={report.tables} currency={currency} />
             </Panel>
-            <Panel title="Kitchen speed" hint="Measured across all order types from dish stage timestamps" bare>
+            <Panel title="Kitchen speed" hint="How long dishes take, from order to table" bare>
               <PrepPanel prep={report.prep} />
             </Panel>
           </div>
@@ -792,71 +792,114 @@ function TableList({ rows, currency }: { rows: AnalyticsReport['tables']; curren
   );
 }
 
+/** The three waits a dish goes through, in order, in the words a manager uses. */
+const PREP_STEPS = [
+  { key: 'placedToPreparing', label: 'Waiting for the kitchen', short: 'waits', swatch: 'bg-gold' },
+  { key: 'preparingToReady', label: 'Cooking', short: 'cooks', swatch: 'bg-flame-2' },
+  { key: 'readyToServed', label: 'Waiting to be served', short: 'served', swatch: 'bg-mint' },
+] as const;
+
+/**
+ * Kitchen speed, read as a sentence: how long a dish takes from order to table, where that time goes,
+ * and which dishes are slowest to cook. Sample counts become one footnote instead of a number on every row.
+ */
 function PrepPanel({ prep }: { prep: PrepTime | null }) {
   const stages = prep?.stages;
-  const stageRows = stages
-    ? [
-        { label: 'Placed → Preparing', ...stages.placedToPreparing },
-        { label: 'Preparing → Ready', ...stages.preparingToReady },
-        { label: 'Ready → Served', ...stages.readyToServed },
-        { label: 'Placed → Served', ...stages.placedToServed },
-        { label: 'Order total (placed → completed)', ...stages.placedToCompleted },
-      ].filter((s) => s.samples > 0)
+  const steps = stages
+    ? PREP_STEPS.map((step) => ({ ...step, minutes: stages[step.key].samples > 0 ? stages[step.key].averageMinutes : null }))
     : [];
+  const measured = steps.filter((s): s is (typeof steps)[number] & { minutes: number } => s.minutes !== null);
+  const toTable = stages && stages.placedToServed.samples > 0 ? stages.placedToServed.averageMinutes : null;
+  const wholeOrder = stages && stages.placedToCompleted.samples > 0 ? stages.placedToCompleted.averageMinutes : null;
 
-  if (!prep || (prep.samples === 0 && stageRows.length === 0)) {
+  if (!prep || (prep.samples === 0 && measured.length === 0 && toTable === null)) {
     return (
       <p className="px-5 py-8 text-center text-[13.5px] text-ink-3">
-        Measured across dine-in, takeaway and delivery orders once dishes move through preparing, ready and served. None in this period.
+        Nothing to measure yet. Times show up here once the kitchen moves dishes through preparing, ready and served.
       </p>
     );
   }
+
+  const span = measured.reduce((sum, s) => sum + s.minutes, 0);
+  const longest = measured.length > 1 ? measured.reduce((a, b) => (b.minutes > a.minutes ? b : a)) : null;
+  const dishes = Math.max(prep.samples, stages?.placedToServed.samples ?? 0);
+
   return (
     <div>
-      {prep.samples > 0 && (
-        <div className="grid grid-cols-2 border-b border-hairline">
-          <div className="px-5 py-3">
-            <Metric label="Average" value={minutesLabel(prep.averageMinutes)} />
-          </div>
-          <div className="px-5 py-3">
-            <Metric label="9 in 10 within" value={minutesLabel(prep.p90Minutes)} />
-          </div>
-        </div>
-      )}
-      {stageRows.length > 0 && (
-        <dl className="divide-y divide-hairline border-b border-hairline">
-          {stageRows.map((s) => (
-            <div key={s.label} className="flex items-baseline justify-between gap-3 px-5 py-2.5 text-[13.5px]">
-              <dt className="text-ink-2">
-                {s.label}
-                <span className="ml-1.5 text-[12px] text-ink-4 tnum">({s.samples})</span>
-              </dt>
-              <dd className="font-mono font-semibold text-ink tnum">{minutesLabel(s.averageMinutes)}</dd>
+      <div className="px-5 pb-5 pt-4">
+        {toTable !== null ? (
+          <p className="text-[15px] leading-snug text-ink-2">
+            A dish reaches the table about <strong className="font-semibold text-ink tnum">{minutesLabel(toTable)}</strong> after it is ordered.
+          </p>
+        ) : (
+          prep.averageMinutes !== null && (
+            <p className="text-[15px] leading-snug text-ink-2">
+              A dish takes about <strong className="font-semibold text-ink tnum">{minutesLabel(prep.averageMinutes)}</strong> to cook.
+            </p>
+          )
+        )}
+        {prep.p90Minutes !== null && (
+          <p className="mt-1 text-[13px] text-ink-3">
+            Most dishes (9 in 10) are cooked within <span className="font-semibold text-ink-2 tnum">{minutesLabel(prep.p90Minutes)}</span>.
+          </p>
+        )}
+
+        {span > 0 && (
+          <>
+            <div className="mt-4 flex h-2.5 gap-0.5 overflow-hidden rounded-full" role="img" aria-label={measured.map((s) => `${s.label} ${minutesLabel(s.minutes)}`).join(', ')}>
+              {measured.map((s) => (
+                <span key={s.key} className={cx('h-full first:rounded-l-full last:rounded-r-full', s.swatch)} style={{ flexGrow: Math.max(s.minutes, span * 0.03) }} />
+              ))}
             </div>
-          ))}
-        </dl>
-      )}
+            <ul className="mt-3 grid gap-2 sm:grid-cols-3">
+              {steps.map((s) => (
+                <li key={s.key} className="min-w-0">
+                  <span className="flex items-center gap-1.5 text-[12.5px] text-ink-3">
+                    <span aria-hidden className={cx('size-2 shrink-0 rounded-full', s.swatch)} />
+                    <span className="truncate">{s.label}</span>
+                  </span>
+                  <span className="mt-0.5 block text-[15px] font-semibold text-ink tnum">
+                    {s.minutes === null ? '—' : minutesLabel(s.minutes)}
+                    {longest?.key === s.key && <span className="ml-2 text-[12px] font-medium text-flame-1">longest step</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        <p className="mt-4 text-[12.5px] text-ink-4">
+          {wholeOrder !== null && <>A whole order, from placed to closed, takes about {minutesLabel(wholeOrder)}. </>}
+          Based on {dishes.toLocaleString()} {dishes === 1 ? 'dish' : 'dishes'} in this period.
+        </p>
+      </div>
+
       {prep.slowest.length > 0 && (
-        <ol>
-          {prep.slowest.map((row) => {
-            const parts = [
-              row.placedToPreparingMinutes != null ? `Start ${minutesLabel(row.placedToPreparingMinutes)}` : null,
-              row.preparingToReadyMinutes != null ? `Prep ${minutesLabel(row.preparingToReadyMinutes)}` : null,
-              row.readyToServedMinutes != null ? `Serve ${minutesLabel(row.readyToServedMinutes)}` : null,
-            ].filter(Boolean);
-            return (
-              <li key={row.dishId}>
-                <Row>
-                  <div className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-semibold">{row.name}</span>
-                    {parts.length > 0 && <span className="block truncate text-[12px] text-ink-3 tnum">{parts.join(' · ')}</span>}
-                  </div>
-                  <span className="shrink-0 text-[14.5px] font-bold tnum">{minutesLabel(row.averageMinutes)}</span>
-                </Row>
-              </li>
-            );
-          })}
-        </ol>
+        <div className="border-t border-hairline">
+          <p className="px-5 pb-1 pt-4 text-[13px] font-semibold text-ink-2">Slowest to cook</p>
+          <ol>
+            {prep.slowest.map((row) => {
+              const parts = [
+                row.placedToPreparingMinutes != null ? `waits ${minutesLabel(row.placedToPreparingMinutes)} for the kitchen` : null,
+                row.readyToServedMinutes != null ? `served ${minutesLabel(row.readyToServedMinutes)} after it's ready` : null,
+              ].filter(Boolean);
+              return (
+                <li key={row.dishId}>
+                  <Row>
+                    <div className="min-w-0 flex-1">
+                      <span className="block truncate text-[14px] font-semibold">{row.name}</span>
+                      {parts.length > 0 && <span className="block truncate text-[12px] text-ink-3 tnum first-letter:uppercase">{parts.join(' · ')}</span>}
+                    </div>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-[14.5px] font-bold tnum">{minutesLabel(row.averageMinutes)}</span>
+                      <span className="block text-[11.5px] text-ink-4">to cook</span>
+                    </span>
+                  </Row>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
       )}
     </div>
   );

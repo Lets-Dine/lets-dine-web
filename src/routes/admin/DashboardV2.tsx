@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-// Store orders only: the 90-day history `allOrders` adds never falls inside today, and today is all this page reads.
-import { listQueue as storeOrders } from '../../api/admin';
 import {
   BRANCHES_ENABLED,
+  fetchAnalyticsReport,
   fetchBranchPerformance,
   fetchOrderComparison,
   fetchRevenueComparison,
@@ -15,10 +14,12 @@ import {
 import { funnel } from '../../domain/analytics';
 import { byUrgencyThenAge, focusMap } from '../../domain/orderStatus';
 import type { TrendPeriod } from '../../domain/adminMetrics';
-import { feedbackSummary, periodReport } from '../../domain/adminMetrics';
+import { feedbackSummary } from '../../domain/adminMetrics';
 import { formatMoney } from '../../domain/money';
 import type { Order, OrderStatus } from '../../domain/types';
-import { useStaff } from '../../state/AuthContext';
+import { fetchProfitLoss } from '../../api/finance';
+import { IS_LIVE_API } from '../../api/http';
+import { useAuth, useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
 import { useNow } from '../../state/useNow';
 import { Change, Loading, Segmented } from '../../components/admin/kit';
@@ -69,9 +70,23 @@ const LANES: { value: Lane; label: string; statuses: OrderStatus[] | null }[] = 
 export function DashboardV2() {
   const staff = useStaff();
   const { menu, orders: queue, reloadOrders, applyOrder } = useDashboard();
-  const history = useAsync(() => storeOrders(staff), [staff]);
   // Today's numbers are the branch being worked in, so the tiles agree with the pass beneath them.
   const revenue = useAsync(() => fetchRevenueComparison(staff, 'today', staff.branchId), [staff]);
+  const report = useAsync(() => fetchAnalyticsReport(staff, 'today', staff.branchId), [staff]);
+  const { allows } = useAuth();
+  // Spend and purchases are the finance books, so they follow that permission (and the live API: the mock has no books).
+  const branchId = staff.branchId;
+  const showSpend = IS_LIVE_API && allows('finance:view') && !!branchId;
+  const todayRange = report.data?.range;
+  const spend = useAsync(async () => {
+    if (!showSpend || !todayRange) return notYet();
+    const from = Date.parse(todayRange.from);
+    const to = Date.parse(todayRange.to);
+    const ask = (a: number, b: number) => fetchProfitLoss({ from: new Date(a).toISOString(), to: new Date(b).toISOString(), branchId: branchId! });
+    // Yesterday is the window of the same length just before today's.
+    const [now, before] = await Promise.all([ask(from, to), ask(from - (to - from), from)]);
+    return { now, before };
+  }, [staff, showSpend, todayRange?.from, todayRange?.to]);
   const orderComparison = useAsync(() => fetchOrderComparison(staff, 'today', staff.branchId), [staff]);
   // Below the fold: these wait (still showing their loading state) until scrolled near.
   const [lowerNear, lowerRef] = useNearViewport();
@@ -98,8 +113,7 @@ export function DashboardV2() {
   const now = useNow(TICK_MS);
   const [lane, setLane] = useState<Lane>('all');
 
-  const orders = history.data;
-  const today = useMemo(() => (orders ? periodReport(orders, 'today') : null), [orders]);
+  const today = report.data?.summary ?? null;
   const bestSellers = useMemo(() => (topDishes.data ?? []).slice(0, 5), [topDishes.data]);
 
   const feedback = useMemo(() => feedbackSummary(menu.dishes), [menu.dishes]);
@@ -254,31 +268,52 @@ export function DashboardV2() {
         )}
       </section>
 
-      {/* ── Today: three figures, nothing around them ── */}
+      {/* ── Today: every figure in one row from tablet width up; two to a row on a phone ── */}
       <section
         aria-label="Today"
-        className="mb-14 grid animate-rise divide-y divide-hairline border-y border-hairline [animation-delay:120ms] sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+        className={cx(
+          // Ruled top and bottom. -mb-px lays the next section's own top rule exactly on this bottom one, so it reads as one line.
+          '-mb-px grid animate-rise grid-cols-2 border-y border-hairline [animation-delay:120ms]',
+          showSpend ? 'sm:grid-cols-5' : 'sm:grid-cols-3',
+        )}
       >
         <Figure
           label="Orders today"
           target={orderComparison.data ? orderComparison.data.current : null}
           format={(n) => String(n)}
           change={analyticsLocked ? undefined : orderComparison.data ? orderComparison.data.differencePercentage / 100 : null}
-          note={analyticsLocked ? 'Not in your plan' : 'vs yesterday'}
+          note={analyticsLocked ? 'Not in your plan' : orderComparison.data ? `${orderComparison.data.previous} yesterday` : undefined}
         />
         <Figure
           label="Revenue today"
           target={revenue.data ? revenue.data.current : null}
           format={money}
           change={analyticsLocked ? undefined : revenue.data ? revenue.data.differencePercentage / 100 : null}
-          note={analyticsLocked ? 'Not in your plan' : 'vs yesterday'}
+          note={analyticsLocked ? 'Not in your plan' : revenue.data ? `${money(revenue.data.previous)} yesterday` : undefined}
         />
         <Figure
           label="Average order"
-          target={today ? today.current.averageOrder : null}
+          target={today ? today.averageOrder.current : null}
           format={money}
-          note={today ? `${today.current.covers} dishes served` : undefined}
+          change={analyticsLocked ? undefined : today ? today.averageOrder.differencePercentage / 100 : null}
+          note={analyticsLocked ? 'Not in your plan' : today ? `${money(today.averageOrder.previous)} yesterday` : undefined}
         />
+        {showSpend && (
+          <>
+            <Figure
+              label="Expenses today"
+              target={spend.data ? spend.data.now.operatingExpenses : null}
+              format={money}
+              note={spend.data ? `${money(spend.data.before.operatingExpenses)} yesterday` : undefined}
+            />
+            <Figure
+              label="Purchases today"
+              target={spend.data ? spend.data.now.stockPurchases : null}
+              format={money}
+              note={spend.data ? `${money(spend.data.before.stockPurchases)} yesterday` : undefined}
+            />
+          </>
+        )}
       </section>
 
       <LowStockPanel plain />
@@ -397,10 +432,21 @@ function Figure({
 }) {
   const n = useCountUp(target ?? 0, 900);
   return (
-    <div className="px-0 py-6 sm:px-8 sm:first:pl-0 sm:last:pr-0">
-      <p className="text-[13px] font-medium text-ink-3">{label}</p>
-      <p className={cx(DISPLAY, 'mt-2 text-[clamp(32px,4.6vw,46px)] leading-none tracking-tight tnum')}>{target === null ? '—' : format(n)}</p>
-      <p className="mt-3 flex items-center gap-2 text-[13px]">
+    <div
+      className={cx(
+        // A container, so the number scales with the tile's own width and five fit across without overflowing.
+        '@container min-w-0 border-l border-hairline px-3 py-3.5 sm:px-4 sm:py-6 xl:px-6',
+        // Phone: two to a row; the first of each row has no left rule or inset, and a lone last tile takes the row.
+        'max-sm:odd:border-l-0 max-sm:odd:pl-0 max-sm:last:odd:col-span-2',
+        // Wider: one row, so only the first tile drops its rule and inset.
+        'sm:first:border-l-0 sm:first:pl-0',
+      )}
+    >
+      <p className="truncate text-[12px] font-medium text-ink-3 sm:text-[13px]">{label}</p>
+      <p className={cx(DISPLAY, 'mt-1 whitespace-nowrap text-[clamp(22px,6.4vw,28px)] leading-none tracking-tight tnum sm:mt-2 sm:text-[clamp(18px,14cqi,40px)]')}>
+        {target === null ? '—' : format(n)}
+      </p>
+      <p className="mt-1.5 flex flex-wrap items-center gap-x-2 text-[12px] sm:mt-3 sm:text-[13px]">
         {change !== undefined && <Change value={change} />}
         {note && <span className="truncate text-ink-3">{note}</span>}
       </p>
