@@ -15,6 +15,7 @@ import { MapLink } from '../../components/admin/MapLink';
 import { CourierTag } from '../../components/admin/delivery';
 import { TORN_ENDS } from '../../components/admin/docket';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Loading, Segmented, Select, useCommand } from '../../components/admin/kit';
+import { DISCOUNTABLE, DeliveryDiscount } from '../../components/admin/DeliveryDiscount';
 import { FocusRibbon, ItemRow, useBilledQuantities } from '../../components/admin/OrderLines';
 import { OrderRounds, Perforation, Slip } from '../../components/admin/OrderRounds';
 import { useOrderMoves } from '../../components/admin/OrderMoves';
@@ -320,7 +321,7 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
     () => (allows('payments:view') && billed ? listPayments(staff, 0, 50, { sessionId: order.sessionId }).then((p) => p.rows) : Promise.resolve([] as Payment[])),
     [staff, order.sessionId, billed, order.status, order.updatedAt],
   );
-  const { move, cancel, sheets, courierRun, live } = useOrderMoves(
+  const { move, back, cancel, sheets, courierRun, courierLoading, live } = useOrderMoves(
     order,
     {
       onApply,
@@ -629,6 +630,7 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
 
           <div className="flex flex-wrap items-center gap-2 sm:justify-end">
             {nextMove}
+            {back}
             {canPayHere && move && <div className="lg:hidden">{payButton(false)}</div>}
             {canAddDishes && (
               <button type="button" className={cx(ADMIN_GHOST, 'h-11 gap-2 rounded-full px-4 text-[14px] font-semibold')} onClick={() => setPickingDish(true)}>
@@ -838,6 +840,10 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
                 <TapeLine k="Total" v={money(order.total)} strong />
                 {anyShare && !order.paidAt && !cancelled && <TapeLine k="Split billed" v={`−${money(order.total - due)}`} />}
               </dl>
+              {/* Before it goes out: the courier's cash to collect and the bill opened at dispatch are taken from this total. */}
+              {isDelivery && live && IS_LIVE_API && DISCOUNTABLE.includes(order.status) && !courierLoading && courierRun?.status !== 'ASSIGNED' && (
+                <DeliveryDiscount order={order} onApply={onApply} />
+              )}
 
               {payments.length > 0 && (
                 <ul aria-label="Payments" className="mt-5 grid gap-4 border-t border-dashed border-docket-line pt-5">

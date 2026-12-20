@@ -30,7 +30,7 @@ import { BrandName } from '../../components/BrandName';
 import { RestaurantCard } from '../../components/admin/RestaurantCard';
 import { LockedScreen, PlanChip, SubscriptionBanner } from '../../components/admin/SubscriptionBits';
 import { DISPLAY, GLASS, cx } from '../../components/ui';
-import { Alert, Bike, Box, Building, Cash, CalendarDays, ChevronLeft, ChevronRight, Contact, Eye, Folder, Grid, Handshake, History, Layers, MapPin, Megaphone, Plate, Plus, Qr, Receipt, Sliders, Sparkle, Table, Ticket, TrendUp, Users } from '../../components/icons';
+import { Alert, Bike, Building, Cash, CalendarDays, ChevronLeft, ChevronRight, Contact, Eye, Folder, Grid, Handshake, History, Layers, MapPin, Steak, Megaphone, Notes, Plate, Plus, Qr, Receipt, Sliders, Sparkle, Table, Ticket, TrendUp, Users } from '../../components/icons';
 import { playNewOrderSound, primeSoundOnFirstTouch } from '../../platform/sound';
 import { haptic } from '../../platform/haptics';
 
@@ -93,7 +93,7 @@ const NAV: NavItem[] = [
   { to: '/admin/categories', label: 'Category', icon: Folder, permission: 'menu:edit', group: 'Menu' },
   { to: '/admin/tables', label: 'Table', icon: Table, permission: 'tables:view', group: 'Table & spaces' },
   { to: '/admin/floors', label: 'Floor', icon: Layers, permission: 'tables:view', group: 'Table & spaces' },
-  { to: '/admin/inventory', label: 'Stock', icon: Box, permission: 'inventory:view', end: true, liveOnly: true, group: 'Inventory' },
+  { to: '/admin/inventory', label: 'Stock', icon: Steak, permission: 'inventory:view', end: true, liveOnly: true, group: 'Inventory' },
   { to: '/admin/inventory/consumption', label: 'Consumption', icon: History, permission: 'inventory:view', liveOnly: true, group: 'Inventory' },
   { to: '/admin/inventory/buy-list', label: 'Buy list', icon: Receipt, permission: 'inventory:view', liveOnly: true, group: 'Inventory' },
   { to: '/admin/waste', label: 'Waste', icon: Alert, permission: 'inventory:view', liveOnly: true, group: 'Inventory' },
@@ -122,7 +122,7 @@ const NAV: NavItem[] = [
 ];
 
 /** Every section is a top-level entry with an icon of its own; its pages sit beneath it. */
-const GROUP_ICON: Record<string, NavItem['icon']> = { Menu: Plate, 'Table & spaces': Table, Inventory: Box, Finance: Cash, Insights: TrendUp, Business: Building };
+const GROUP_ICON: Record<string, NavItem['icon']> = { Menu: Plate, 'Table & spaces': Table, Inventory: Steak, Finance: Notes, Insights: TrendUp, Business: Building };
 
 /** How often the queue re-reads itself. A pass cannot wait a minute for a ticket. */
 const POLL_MS = 8000;

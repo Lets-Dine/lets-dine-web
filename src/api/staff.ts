@@ -267,6 +267,13 @@ export function fetchOrder(actor: StaffMember, orderId: string): Promise<Order |
   return IS_LIVE_API ? live.fetchOrder(orderId) : mock.fetchOrder(actor, orderId);
 }
 
+/** A page of one customer's orders, newest first. */
+export async function listOrdersByCustomer(actor: StaffMember, customerId: string, offset: number, limit: number): Promise<{ rows: Order[]; count: number }> {
+  if (IS_LIVE_API) return live.listOrdersByCustomer(customerId, offset, limit);
+  const mine = (await mock.allOrders(actor)).filter((o) => o.customerId === customerId).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return { rows: mine.slice(offset, offset + limit), count: mine.length };
+}
+
 export function fetchOrdersBySession(actor: StaffMember, sessionId: string): Promise<Order[]> {
   return IS_LIVE_API ? live.fetchOrdersBySession(sessionId) : mock.fetchOrdersBySession(actor, sessionId);
 }

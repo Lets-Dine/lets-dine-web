@@ -267,10 +267,11 @@ export function ItemRow({
               <span className="text-[12px] font-semibold text-mint">Served</span>
             </>
           ) : !started ? null : (
-            next &&
             allows('orders:advance') && (
               <>
-                {(item.status === 'PREPARING' || item.status === 'READY') && !order.paidAt && paid === 0 && (
+                {/* A delivery's ready dishes have no next step of their own (the order goes out whole), but can still go back to the
+                    kitchen, until the order itself has gone out: then it is brought back first. */}
+                {(item.status === 'PREPARING' || item.status === 'READY') && !order.paidAt && paid === 0 && !(order.status === 'OUT_FOR_DELIVERY' || order.status === 'SETTLE') && (
                   <button
                     type="button"
                     disabled={pending !== null}
@@ -284,14 +285,16 @@ export function ItemRow({
                     Undo
                   </button>
                 )}
-                <button
-                  type="button"
-                  disabled={pending !== null}
-                  className={cx(ADMIN_TINY, ITEM_ACTION[item.status])}
-                  onClick={() => apply(item.id, () => advanceOrderItem(staff, order.id, item.id, item.status))}
-                >
-                  {pending === item.id ? '…' : ITEM_ADVANCE_LABEL[item.status]}
-                </button>
+                {next && (
+                  <button
+                    type="button"
+                    disabled={pending !== null}
+                    className={cx(ADMIN_TINY, ITEM_ACTION[item.status])}
+                    onClick={() => apply(item.id, () => advanceOrderItem(staff, order.id, item.id, item.status))}
+                  >
+                    {pending === item.id ? '…' : ITEM_ADVANCE_LABEL[item.status]}
+                  </button>
+                )}
               </>
             )
           )}

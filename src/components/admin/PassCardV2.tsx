@@ -42,7 +42,7 @@ export function PassCardV2({
   const [opened, setOpened] = useState<boolean | null>(null);
   const open = opened ?? focus !== null;
   const paidQty = useBilledQuantities(order, open);
-  const { move, pay, cancel, sheets, courierRun, live } = useOrderMoves(order, { onApply, onResync, onTakePayment, paid: open ? paidQty : undefined }, { moveClass: cx(ADMIN_TINY, 'h-10 flex-1 text-[13.5px]') });
+  const { move, pay, back, cancel, sheets, courierRun, live } = useOrderMoves(order, { onApply, onResync, onTakePayment, paid: open ? paidQty : undefined }, { moveClass: cx(ADMIN_TINY, 'h-10 flex-1 text-[13.5px]') });
 
   const openPage = useOpenOrderPage(order);
   const isDelivery = order.orderType === 'DELIVERY';
@@ -151,10 +151,11 @@ export function PassCardV2({
         </div>
       </div>
 
-      {(move || pay || cancel) && (
+      {(move || pay || back || cancel) && (
         <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-hairline px-5 py-3.5">
           {move}
           {pay}
+          {back}
           {cancel}
         </div>
       )}

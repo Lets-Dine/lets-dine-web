@@ -55,7 +55,7 @@ export function OrderSheet({
   const navigate = useNavigate();
   const payAtTable = useCanPayTableOrder(order);
   const paidQty = useBilledQuantities(order, true);
-  const { move, cancel, sheets, courierRun, live } = useOrderMoves(
+  const { move, back, cancel, sheets, courierRun, live } = useOrderMoves(
     order,
     // A table order that can be paid on its own has "Pay this order" instead of "Take payment".
     { onApply, onResync, onTakePayment: payAtTable ? undefined : onTakePayment, paid: paidQty },
@@ -243,6 +243,7 @@ export function OrderSheet({
                 Pay this order · {formatMoney(unpaidTotal(order, paidQty), order.currency)}
               </button>
             )}
+            {back}
             {cancel}
           </div>
 

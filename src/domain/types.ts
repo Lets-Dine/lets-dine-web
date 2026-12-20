@@ -709,6 +709,7 @@ export type AuditAction =
   | 'order_item_added'
   | 'order_item_removed'
   | 'order_item_cancelled'
+  | 'order_discount_changed'
   | 'table_settled'
   | 'payment_completed'
   | 'payment_override_approved'

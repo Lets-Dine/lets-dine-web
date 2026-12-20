@@ -39,6 +39,7 @@ import { CategoriesV2 } from './routes/admin/CategoriesV2';
 import { CourierDetail } from './routes/admin/CourierDetail';
 import { Customers } from './routes/admin/Customers';
 import { CustomerDetail } from './routes/admin/CustomerDetail';
+import { CustomerOrders } from './routes/admin/CustomerOrders';
 import { Delivery } from './routes/admin/Delivery';
 import { Dashboard } from './routes/admin/Dashboard';
 import { DashboardV2 } from './routes/admin/DashboardV2';
@@ -297,6 +298,7 @@ function AppRoutes() {
                 <Route path="delivery/riders/:id" element={<CourierDetail kind="rider" />} />
                 <Route path="customers" element={<Customers />} />
                 <Route path="customers/:id" element={<CustomerDetail />} />
+                <Route path="customers/:id/orders" element={<CustomerOrders />} />
                 <Route path="sales" element={<Sales />} />
                 <Route path="receivables" element={<Receivables />} />
                 <Route path="dish-margins" element={<DishMargins />} />

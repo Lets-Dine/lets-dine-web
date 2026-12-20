@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAsync } from '../../state/useAsync';
+import { IS_LIVE_API } from '../../api/http';
+import { stepBackDelivery } from '../../api/live-admin';
 import { branchKeyOf, completeDelivery, fetchAssignmentForOrder, settleDelivery } from '../../api/delivery';
 import { acceptOrder, advanceDeliveryOrder, advanceOrderItem, deliverOrder, rejectOrder } from '../../api/staff';
 import { formatMoney } from '../../domain/money';
@@ -175,6 +177,30 @@ export function useOrderMoves(
       </button>
     ) : null;
 
+  // Until it is settled, a delivery can go back a step: delivered was a mis-tap, or it came back to the kitchen. Settling takes money, so
+  // that one is not undone here.
+  const backLabel = order.status === 'SETTLE' ? 'Not delivered yet' : 'Bring back from delivery';
+  const back: ReactNode =
+    isDelivery && IS_LIVE_API && !order.paidAt && (order.status === 'OUT_FOR_DELIVERY' || order.status === 'SETTLE') && allows('orders:advance') ? (
+      <Confirm
+        label={backLabel}
+        question={order.status === 'SETTLE' ? 'Mark it out for delivery again? The cash recorded from the courier is cleared.' : 'Bring it back to ready? The courier is taken off it.'}
+        confirmLabel={order.status === 'SETTLE' ? 'Not delivered' : 'Bring it back'}
+        disabled={busy}
+        onConfirm={() =>
+          apply(
+            `back:${order.id}`,
+            async () => {
+              const stepped = await stepBackDelivery(order.id);
+              assignment.reload();
+              return stepped;
+            },
+            order.status === 'SETTLE' ? `${order.reference} is out for delivery again` : `${order.reference} is back at ready`,
+          )
+        }
+      />
+    ) : null;
+
   const cancel: ReactNode =
     canCancelOrder(order) && allows('orders:cancel') ? (
       <Confirm
@@ -192,6 +218,8 @@ export function useOrderMoves(
         <DispatchSheet
           branchId={branchKeyOf(staff)}
           order={order}
+          discountable={IS_LIVE_API && !assignment.loading && courierRun?.status !== 'ASSIGNED'}
+          onDiscounted={onApply}
           onClose={() => setSheet(null)}
           onDispatch={async () => {
             try {
@@ -240,5 +268,5 @@ export function useOrderMoves(
     </>
   );
 
-  return { move, pay, cancel, sheets, courierRun, live };
+  return { move, pay, back, cancel, sheets, courierRun, courierLoading: assignment.loading, live };
 }

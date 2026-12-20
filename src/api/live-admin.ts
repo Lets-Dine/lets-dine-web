@@ -1405,6 +1405,13 @@ export async function listOrdersSince(from: Date): Promise<Order[]> {
   return rows;
 }
 
+/** One page of a customer's orders, newest first — their order history. */
+export async function listOrdersByCustomer(customerId: string, offset: number, limit: number): Promise<Paginated<Order>> {
+  const query = new URLSearchParams({ customerId, offset: String(offset), limit: String(limit) });
+  const page = await apiRequest<Paginated<ApiOrder>>(`/restaurant/orders?${query}`, { headers: authHeaders() });
+  return { rows: page.rows.map(toOrder), count: page.count };
+}
+
 /** What the dashboard keeps live: everything still in play, so completed and cancelled orders are not loaded up front. */
 export function listQueue(): Promise<Order[]> {
   return listOrdersByStatus(OPEN_STATUSES);
@@ -1747,6 +1754,24 @@ export async function settleDeliveryOrder(orderId: string, input: { payFee: bool
     body: JSON.stringify(input),
   });
   return toOrder(order);
+}
+
+/**
+ * Sets a flat discount on a delivery before it goes out; 0 removes it. The server recomputes the order's totals, and asks for a
+ * manager's PIN (picked up here from `takeApproval`) when the caller may not give a discount alone.
+ */
+export async function setDeliveryDiscount(orderId: string, discount: number): Promise<Order> {
+  const order = await apiRequest<ApiOrder>(`/restaurant/delivery/orders/${encodeURIComponent(orderId)}/discount`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ discount, approval: takeApproval() ?? undefined }),
+  });
+  return toOrder(order);
+}
+
+/** One step back for a delivery not yet settled: delivered → out for delivery, out for delivery → ready. */
+export async function stepBackDelivery(orderId: string): Promise<Order> {
+  return toOrder(await apiRequest<ApiOrder>(`/restaurant/delivery/orders/${encodeURIComponent(orderId)}/back`, { method: 'POST', headers: authHeaders() }));
 }
 
 export async function rejectOrder(orderId: string, reason: string): Promise<Order> {

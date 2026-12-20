@@ -22,6 +22,8 @@ import { DISPLAY, cx } from '../ui';
 import { Bike, Check, Handshake, X } from '../icons';
 import { ADMIN_GHOST, Field, MoneyInput, PercentInput, Segmented, Select, TextInput, Toggle, useCommand } from './kit';
 import { MapLink } from './MapLink';
+import { DiscountPicker, discountedTotal } from './DeliveryDiscount';
+import { setDeliveryDiscount } from '../../api/live-admin';
 import { FOOT_PRIMARY, SHEET_FOOT, Sheet } from './Sheet';
 import { useEnabledPaymentMethods, useMoneyAccounts, usePaymentMethods } from '../../state/queries';
 
@@ -413,11 +415,17 @@ type Choice = { kind: 'RIDER' | 'PARTNER'; id: string };
 export function DispatchSheet({
   branchId,
   order,
+  discountable = false,
+  onDiscounted,
   onClose,
   onDispatch,
 }: {
   branchId: string;
   order: Order;
+  /** Whether a discount can still go on before it leaves (live, and no courier holding it yet). */
+  discountable?: boolean;
+  /** The order as the server left it once a discount is saved, before it is sent out. */
+  onDiscounted?: (order: Order) => void;
   onClose: () => void;
   /** `null` dispatches with no courier recorded — the ticket still moves. */
   onDispatch: (draft: DispatchDraft | null) => Promise<unknown>;
@@ -428,6 +436,12 @@ export function DispatchSheet({
   const [fee, setFee] = useState<Minor>(0);
   const [feeKey, setFeeKey] = useState(0);
   const [cash, setCash] = useState(true);
+  const [discount, setDiscount] = useState<Minor>(order.discount);
+  // True while the fee is the one their terms give, so it can follow the total; typing a fee takes it over.
+  const [feeAuto, setFeeAuto] = useState(true);
+  const discountChanged = discountable && discount !== order.discount;
+  // Shown until the discount is saved on send; the server's total is the one the courier is told to collect.
+  const total = discountChanged ? discountedTotal(order, discount) : order.total;
 
   const data: DeliveryData = book.data ?? { partners: [], riders: [], assignments: [], settlements: [] };
   const riders = data.riders.filter((r) => r.isActive);
@@ -442,20 +456,43 @@ export function DispatchSheet({
   const busyRuns = (kind: 'RIDER' | 'PARTNER', id: string) =>
     data.assignments.filter((a) => a.status === 'ASSIGNED' && (kind === 'RIDER' ? a.riderId === id : a.partnerId === id)).length;
 
-  const choose = (next: Choice) => {
-    setChoice(next);
+  /** A courier's fee from their terms; a partner's share is worked out on the order total. */
+  const termsFee = (next: Choice, on: Minor) => {
     const r = next.kind === 'RIDER' ? riders.find((x) => x.id === next.id) : null;
     const p = next.kind === 'PARTNER' ? partners.find((x) => x.id === next.id) : null;
     const viaPartner = r?.partnerId ? data.partners.find((x) => x.id === r.partnerId) : null;
-    setFee(p ? partnerFee(p, order.total) : viaPartner ? partnerFee(viaPartner, order.total) : r ? riderFee(r) : 0);
+    return p ? partnerFee(p, on) : viaPartner ? partnerFee(viaPartner, on) : r ? riderFee(r) : 0;
+  };
+  const choose = (next: Choice) => {
+    setChoice(next);
+    setFee(termsFee(next, total));
+    setFeeAuto(true);
+    setFeeKey((k) => k + 1);
+  };
+  const changeDiscount = (next: Minor) => {
+    setDiscount(next);
+    if (!choice || !feeAuto) return;
+    setFee(termsFee(choice, discountable && next !== order.discount ? discountedTotal(order, next) : order.total));
     setFeeKey((k) => k + 1);
   };
 
+  // The discount is saved first, so the cash to collect (and a fee that follows the total) come from the server's own total.
   const submit = (draft: DispatchDraft | null) =>
     void run(
       'dispatch',
       async () => {
-        if (draft) await assignDelivery(branchId, order, draft);
+        let sent = order;
+        if (discountChanged) {
+          sent = await setDeliveryDiscount(order.id, discount);
+          onDiscounted?.(sent);
+        }
+        if (draft) {
+          await assignDelivery(branchId, sent, {
+            ...draft,
+            cashToCollect: draft.cashToCollect > 0 ? sent.total : 0,
+            courierFee: feeAuto && choice ? termsFee(choice, sent.total) : draft.courierFee,
+          });
+        }
         await onDispatch(draft);
       },
       `${order.reference} out for delivery`,
@@ -511,13 +548,25 @@ export function DispatchSheet({
               </fieldset>
             )}
 
+            {discountable && (
+              <DiscountPicker subtotal={order.subtotal} value={discount} onChange={changeDiscount} currency={currency} disabled={busy} />
+            )}
+
             {choice && (
               <>
                 <Field label="Their fee for this run" hint="Filled in from their terms. Change it if today is different.">
-                  <MoneyInput key={feeKey} value={fee} onChange={setFee} currency={currency} />
+                  <MoneyInput
+                    key={feeKey}
+                    value={fee}
+                    onChange={(next) => {
+                      setFee(next);
+                      setFeeAuto(false);
+                    }}
+                    currency={currency}
+                  />
                 </Field>
                 {collects ? (
-                  <Toggle checked={cash} onChange={setCash} label="Customer pays cash at the door" hint={cash ? `They will bring back ${formatMoney(order.total, currency)}.` : 'Already paid, so there is no cash to bring back.'} />
+                  <Toggle checked={cash} onChange={setCash} label="Customer pays cash at the door" hint={cash ? `They will bring back ${discountChanged ? 'about ' : ''}${formatMoney(total, currency)}.` : 'Already paid, so there is no cash to bring back.'} />
                 ) : (
                   <p className="text-[12.5px] leading-snug text-ink-3">{carrier?.name} does not collect cash, so nothing comes back from this run.</p>
                 )}
@@ -525,12 +574,12 @@ export function DispatchSheet({
             )}
 
             <div className={SHEET_FOOT}>
-              <button type="submit" disabled={busy || !choice} className={FOOT_PRIMARY}>
+              <button type="submit" disabled={busy || !choice || discount > order.subtotal} className={FOOT_PRIMARY}>
                 {pending === 'dispatch' ? 'Sending…' : 'Send out for delivery'}
               </button>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || discount > order.subtotal}
                 className={cx(ADMIN_GHOST, 'h-11')}
                 onClick={() => {
                   submit(null);

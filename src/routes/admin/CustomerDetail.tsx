@@ -20,7 +20,7 @@ import { SaleActions, StatusChip, owedOn } from '../../components/admin/SaleSett
 import { LoyaltyPanel } from '../../components/admin/Loyalty';
 import { useOrderSheet } from '../../components/admin/OrderSheet';
 import { PayOrderHost } from '../../components/admin/PayOrderHost';
-import { Alert, Check, ChevronLeft, Contact, Copy, Plate, Send, Sliders } from '../../components/icons';
+import { Alert, Check, ChevronLeft, Contact, Copy, Plate, Receipt, Send, Sliders } from '../../components/icons';
 import { Block, FloatingBar, Num, TiltCard, reduced, useAway, useCountUp } from '../../components/admin/profile';
 import { BrandName } from '../../components/BrandName';
 import { CHIP, CHIP_OFF, CHIP_ON, DISPLAY, cx } from '../../components/ui';
@@ -162,6 +162,11 @@ function Page({ item: base, profile, reloadProfile }: { item: CustomerListItem; 
             <a href={wa} target="_blank" rel="noreferrer" className={cx(ADMIN_GHOST, 'h-11 px-5 text-[14.5px]')}>
               <Send size={16} /> WhatsApp
             </a>
+            {allows('orders:view') && (
+              <Link to={`/admin/customers/${item.id}/orders`} state={{ name: item.name }} className={cx(ADMIN_GHOST, 'h-11 px-5 text-[14.5px]')}>
+                <Receipt size={16} /> Order history
+              </Link>
+            )}
             {owed > 0 && (
               <a href="#tab" onClick={(e) => { e.preventDefault(); document.getElementById('tab')?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); }} className="inline-flex h-11 items-center gap-2 rounded-full bg-berry/16 px-5 text-[14.5px] font-semibold text-berry-ink ring-1 ring-berry/40 ring-inset transition-move active:scale-[0.965]">
                 Owes <span className="tnum">{formatMoney(owed, currency)}</span>
