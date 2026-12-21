@@ -183,7 +183,7 @@ export function AdminLayout() {
   const { staff, allows, signOut } = useAuth();
   const location = useLocation();
 
-  if (!staff) return <Navigate to="/admin/signin" replace state={{ from: location.pathname }} />;
+  if (!staff) return <Navigate to="/admin/signin" replace state={{ from: location.pathname + location.search }} />;
   // Keyed on the branch too: switching remounts the shell, which drops the old branch's menu, queue,
   // known-order ids and sockets in one go rather than patching each of them.
   return (

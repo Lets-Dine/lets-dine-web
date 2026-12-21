@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { fetchAnalyticsReport, ordersSince } from '../../api/staff';
 import { funnel } from '../../domain/analytics';
 import { localStamp, ordersCsv } from '../../domain/analyticsExtras';
@@ -31,7 +31,9 @@ import { useDashboard } from './AdminLayout';
 export function Analytics() {
   const staff = useStaff();
   const { menu } = useDashboard();
-  const [period, setPeriod] = useState<Period>('week');
+  // The day-close email links here with ?period=today.
+  const [params] = useSearchParams();
+  const [period, setPeriod] = useState<Period>(params.get('period') === 'today' ? 'today' : 'week');
   // Custom is a choice beside the three periods; the dates only count once both are set and in order.
   const [custom, setCustom] = useState(false);
   const [from, setFrom] = useState('');

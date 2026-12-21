@@ -6,7 +6,7 @@ import { useAuth, useStaff } from '../../state/AuthContext';
 import { useAdminTheme } from '../../state/AdminTheme';
 import { useAsync } from '../../state/useAsync';
 import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
-import { ADMIN_PRIMARY, DOCKET_CARD, Field, Loading, PageTitle, Perforation, TextInput, useCommand } from '../../components/admin/kit';
+import { ADMIN_PRIMARY, DOCKET_CARD, Field, Loading, PageTitle, Perforation, TextInput, Toggle, useCommand } from '../../components/admin/kit';
 import { Avatar, AvatarPicker } from '../../components/admin/Avatar';
 import { Check, Eye, MapPin, Moon, Sun } from '../../components/icons';
 import { DISPLAY, cx } from '../../components/ui';
@@ -50,6 +50,13 @@ export function Profile() {
                 avatarUrl={profile.data.avatarUrl ?? null}
                 onSaved={(next) => setFresh({ phone: next.phone ?? '', avatarUrl: next.avatarUrl })}
               />
+              {/* The summary goes to owners only, so nobody else has a choice to make. */}
+              {staff.role === 'OWNER' && (
+                <>
+                  <Perforation />
+                  <DayCloseEmailForm initial={profile.data.dayCloseEmail} />
+                </>
+              )}
               <Perforation />
               <PinForm />
               {/* Only somebody who can approve a discount has anything to set. */}
@@ -304,6 +311,32 @@ function PinForm() {
  * The PIN a cashier's discount or changed bill is approved with, typed at their till. A second PIN on purpose: if it is seen, it
  * opens nothing. Until one is set, this person is not offered when a cashier asks for a manager.
  */
+/** Saves the moment it is flipped: one switch has no form to submit. Per restaurant, for an owner of several. */
+function DayCloseEmailForm({ initial }: { initial: boolean }) {
+  const { busy, run } = useCommand();
+  const [on, setOn] = useState(initial);
+
+  return (
+    <div className="grid gap-3 px-6 pt-5 pb-5">
+      <SectionHead title="Emails">
+        When a branch closes its day book, owners get a summary of sales, expenses and every account's count. Turn it off if you would rather read it in the app.
+      </SectionHead>
+      <Toggle
+        checked={on}
+        disabled={busy}
+        label="Day-close summary"
+        hint={on ? 'Sent to your sign-in email when a branch closes its day.' : 'Off. You will not be emailed when a branch closes its day.'}
+        onChange={(next) => {
+          setOn(next);
+          void run('day-close-email', () => updateOwnProfile({ dayCloseEmail: next }), next ? 'Day-close summary is on' : 'Day-close summary is off').then((ok) => {
+            if (!ok) setOn(!next);
+          });
+        }}
+      />
+    </div>
+  );
+}
+
 function ApprovalPinForm({ isSet }: { isSet: boolean }) {
   const { busy, run } = useCommand();
   const [set, setSet] = useState(isSet);

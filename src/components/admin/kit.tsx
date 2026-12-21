@@ -879,7 +879,8 @@ export function Confirm({
     if (!d.open) d.showModal();
     const place = () => {
       const r = t.getBoundingClientRect();
-      const { width, height } = d.getBoundingClientRect();
+      // offset* ignore the entry animation's scale, so the placement is for the chip's settled size.
+      const { offsetWidth: width, offsetHeight: height } = d;
       const left = r.left + r.width / 2 > window.innerWidth / 2 ? r.right - width : r.left;
       d.style.left = `${Math.max(8, Math.min(left, window.innerWidth - width - 8))}px`;
       d.style.top = `${Math.max(8, Math.min(r.top + (r.height - height) / 2, window.innerHeight - height - 8))}px`;
@@ -915,7 +916,12 @@ export function Confirm({
           <dialog
             ref={box}
             aria-label={question}
-            onClose={() => setAsking(false)}
+            // React bubbles a portal's events up the component tree, so a Confirm inside a sheet's <dialog> would close that sheet too.
+            onClose={(e) => {
+              e.stopPropagation();
+              setAsking(false);
+            }}
+            onCancel={(e) => e.stopPropagation()}
             // Only a click outside the chip is the backdrop; one on the chip's own padding targets the dialog too.
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();

@@ -97,11 +97,11 @@ export function switchBranch(branchId: string): Promise<{ branchId: string; bran
 
 const NEEDS_LIVE_PROFILE = () => Promise.reject(new Error('Editing people needs the live backend.'));
 
-export function fetchOwnProfile(): Promise<{ name: string; email: string; phone: string | null; avatarUrl: string | null; hasApprovalPin: boolean }> {
+export function fetchOwnProfile(): Promise<{ name: string; email: string; phone: string | null; avatarUrl: string | null; hasApprovalPin: boolean; dayCloseEmail: boolean }> {
   return IS_LIVE_API ? live.fetchOwnProfile() : NEEDS_LIVE_PROFILE();
 }
 
-export function updateOwnProfile(patch: { name?: string; phone?: string | null; avatarUrl?: string | null }): Promise<{ name: string; phone: string | null; avatarUrl: string | null }> {
+export function updateOwnProfile(patch: { name?: string; phone?: string | null; avatarUrl?: string | null; dayCloseEmail?: boolean }): Promise<{ name: string; phone: string | null; avatarUrl: string | null; dayCloseEmail?: boolean }> {
   return IS_LIVE_API ? live.updateOwnProfile(patch) : NEEDS_LIVE_PROFILE();
 }
 

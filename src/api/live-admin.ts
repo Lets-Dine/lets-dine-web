@@ -97,6 +97,7 @@ interface ApiAuthProfile {
   phone?: string | null;
   avatarUrl?: string | null;
   hasApprovalPin?: boolean;
+  dayCloseEmail?: boolean;
   memberId: string;
   restaurantId: string;
   role: StaffRole;
@@ -695,12 +696,12 @@ export async function fetchBranchAccess(): Promise<{ branchId: string; branches:
 }
 
 /** The signed-in person's own details. Phone is only on this read, not on the sign-in snapshot. */
-export async function fetchOwnProfile(): Promise<{ name: string; email: string; phone: string | null; avatarUrl: string | null; hasApprovalPin: boolean }> {
+export async function fetchOwnProfile(): Promise<{ name: string; email: string; phone: string | null; avatarUrl: string | null; hasApprovalPin: boolean; dayCloseEmail: boolean }> {
   const profile = await apiRequest<ApiAuthProfile>('/auth/me', { headers: authHeaders() });
-  return { name: profile.name, email: profile.email, phone: profile.phone ?? null, avatarUrl: profile.avatarUrl ?? null, hasApprovalPin: profile.hasApprovalPin ?? false };
+  return { name: profile.name, email: profile.email, phone: profile.phone ?? null, avatarUrl: profile.avatarUrl ?? null, hasApprovalPin: profile.hasApprovalPin ?? false, dayCloseEmail: profile.dayCloseEmail ?? true };
 }
 
-export function updateOwnProfile(patch: { name?: string; phone?: string | null; avatarUrl?: string | null }): Promise<{ name: string; phone: string | null; avatarUrl: string | null }> {
+export function updateOwnProfile(patch: { name?: string; phone?: string | null; avatarUrl?: string | null; dayCloseEmail?: boolean }): Promise<{ name: string; phone: string | null; avatarUrl: string | null; dayCloseEmail?: boolean }> {
   return apiRequest('/auth/me', { method: 'PATCH', headers: authHeaders(), body: JSON.stringify(patch) });
 }
 
