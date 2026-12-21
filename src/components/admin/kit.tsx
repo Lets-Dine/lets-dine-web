@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ChangeEvent, CSSProperties, KeyboardEvent, ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { isPlanError } from '../../api/subscription';
 import { APPROVAL_INVALID, APPROVAL_REQUIRED, askForApproval, setApproval } from '../../api/approval';
@@ -838,9 +839,13 @@ export function Segmented<T extends string>({
 /* ── Destructive actions ───────────────────────────────────────────── */
 
 /**
- * Irreversible things ask twice, in place, with the safe answer first — the
- * same bargain the diner side strikes when cancelling an order. Reversible
- * things do not ask at all; they get an undo in the toast instead.
+ * Irreversible things ask twice, with the safe answer first — the same bargain
+ * the diner side strikes when cancelling an order. Reversible things do not ask
+ * at all; they get an undo in the toast instead.
+ *
+ * The question opens as a modal <dialog> pinned over the button that asked it:
+ * everything else sits behind the backdrop and can't be touched until it is
+ * answered. Esc or a backdrop click keeps.
  */
 export function Confirm({
   label,
@@ -861,11 +866,40 @@ export function Confirm({
   tone?: 'default' | 'paper';
 }) {
   const [asking, setAsking] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDialogElement>(null);
   const paper = tone === 'paper';
 
-  if (!asking)
-    return (
+  // Pinned over the trigger, on its line, and kept inside the viewport: a trigger on the right half grows leftward, like the row it sits in.
+  // It follows the trigger if the page scrolls or resizes underneath.
+  useLayoutEffect(() => {
+    const d = box.current;
+    const t = trigger.current;
+    if (!asking || !d || !t) return;
+    if (!d.open) d.showModal();
+    const place = () => {
+      const r = t.getBoundingClientRect();
+      const { width, height } = d.getBoundingClientRect();
+      const left = r.left + r.width / 2 > window.innerWidth / 2 ? r.right - width : r.left;
+      d.style.left = `${Math.max(8, Math.min(left, window.innerWidth - width - 8))}px`;
+      d.style.top = `${Math.max(8, Math.min(r.top + (r.height - height) / 2, window.innerHeight - height - 8))}px`;
+    };
+    place();
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place, true);
+      window.removeEventListener('resize', place);
+    };
+  }, [asking]);
+
+  // Closing through the dialog hands focus back to the trigger; `onClose` then unmounts it.
+  const keep = () => box.current?.close();
+
+  return (
+    <>
       <button
+        ref={trigger}
         type="button"
         disabled={disabled}
         className={cx(ADMIN_TINY, paper ? 'text-docket-inksoft hover:text-docket-berry' : 'text-ink-3 hover:text-berry', className)}
@@ -876,30 +910,41 @@ export function Confirm({
       >
         {label}
       </button>
-    );
-
-  return (
-    <span
-      className={cx(
-        'inline-flex items-center gap-1.5 rounded-lg py-1 pl-2.5 pr-1 ring-1 ring-inset',
-        paper ? 'bg-docket-line/70 ring-docket-line' : 'bg-surface-2 ring-hairline',
-      )}
-    >
-      <span className={cx('text-[12.5px]', paper ? 'text-docket-ink' : 'text-ink-2')}>{question}</span>
-      <button type="button" className={cx(ADMIN_TINY, paper ? 'text-docket-ink' : 'text-ink-3')} onClick={() => setAsking(false)}>
-        <X size={13} /> Keep
-      </button>
-      <button
-        type="button"
-        className={cx(ADMIN_TINY, paper ? 'bg-docket-berry/16 text-docket-berry' : 'bg-berry/16 text-berry')}
-        onClick={() => {
-          setAsking(false);
-          onConfirm();
-        }}
-      >
-        <Check size={13} /> {confirmLabel}
-      </button>
-    </span>
+      {asking &&
+        createPortal(
+          <dialog
+            ref={box}
+            aria-label={question}
+            onClose={() => setAsking(false)}
+            // Only a click outside the chip is the backdrop; one on the chip's own padding targets the dialog too.
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              if (e.target === e.currentTarget && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) keep();
+            }}
+            className={cx(
+              'animate-pop fixed inset-auto m-0 flex max-w-[calc(100vw-16px)] items-center gap-1.5 rounded-lg py-1 pl-2.5 pr-1 shadow-deep ring-1 ring-inset outline-none backdrop:bg-black/55 backdrop:backdrop-blur-[2px]',
+              paper ? 'bg-docket-surface ring-docket-line' : 'bg-surface-2 ring-hairline',
+            )}
+          >
+            <span className={cx('text-[12.5px]', paper ? 'text-docket-ink' : 'text-ink-2')}>{question}</span>
+            {/* First in order, so showModal puts focus on the safe answer. */}
+            <button type="button" className={cx(ADMIN_TINY, 'shrink-0', paper ? 'text-docket-ink' : 'text-ink-3')} onClick={keep}>
+              <X size={13} /> Keep
+            </button>
+            <button
+              type="button"
+              className={cx(ADMIN_TINY, 'shrink-0', paper ? 'bg-docket-berry/16 text-docket-berry' : 'bg-berry/16 text-berry')}
+              onClick={() => {
+                keep();
+                onConfirm();
+              }}
+            >
+              <Check size={13} /> {confirmLabel}
+            </button>
+          </dialog>,
+          document.body,
+        )}
+    </>
   );
 }
 

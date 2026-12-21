@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ComboChoice } from '../domain/combo';
+import { type ComboChoice, choiceSlots } from '../domain/combo';
 import { ComboIncludes } from '../components/ComboIncludes';
 import { withMenuPrices } from '../domain/dishPrice';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -81,6 +81,9 @@ export function DishDetail() {
   // The mere existence of a non-archived variant means the dish's own price/spice/type no
   // longer apply, even if every variant happens to be marked unavailable right now.
   const variantPriced = dish.variants.some((v) => !v.isArchived);
+  // Options/extras make the form too tall for the phone's pinned bar (it covered the ratings),
+  // so those dishes keep the form in the page flow on every screen size, as desktop does.
+  const inlineForm = availableVariants.length > 0 || availableAddOns.length > 0 || choiceSlots(dish.components).length > 0;
   // Add-ons can repeat — two extra cheeses is two entries of the same id, mirroring `CartLine.addOnIds`.
   const setAddOnQty = (id: string, qty: number) =>
     setSelectedAddOnIds((prev) => [...prev.filter((a) => a !== id), ...Array(Math.max(qty, 0)).fill(id)]);
@@ -162,8 +165,8 @@ export function DishDetail() {
                 <RatingPill rating={stats.avgRating} count={stats.ratingCount} size="md" />
               </div>
 
-              {/* Desktop keeps the add controls in the flow of the page. */}
-              {!browseOnly && <div className="mt-6 hidden lg:block">
+              {/* Desktop (and any dish with options) keeps the add controls in the flow of the page. */}
+              {!browseOnly && <div className={cx('mt-6', !inlineForm && 'hidden lg:block')}>
                 <DishAddForm
                   dish={dish}
                   quantity={quantity}
@@ -265,13 +268,13 @@ export function DishDetail() {
               </p>
             </div>
 
-            <div className="h-[calc(var(--dock-h)+58px+var(--safe-b))] lg:h-0" />
+            <div className={cx(inlineForm || browseOnly ?'h-[calc(var(--dock-h)+var(--safe-b))]' : 'h-[calc(var(--dock-h)+58px+var(--safe-b))]', 'lg:h-0')} />
           </div>
         </div>
       </div>
 
       {/* ── Sticky add bar (small screens) ──────────────────────── */}
-      {!browseOnly && <div
+      {!browseOnly && !inlineForm && <div
         className={cx(
           'fixed inset-x-0 bottom-0 z-58 flex animate-rise flex-col gap-2.5 px-4 pb-[calc(12px+var(--safe-b))] pt-3 sm:px-6 lg:hidden',
           GLASS,
