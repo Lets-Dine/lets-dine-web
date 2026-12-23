@@ -49,7 +49,7 @@ export function Snowfall() {
         .snow-ground{position:absolute;left:0;bottom:0;width:100%;height:18px;filter:drop-shadow(0 -1px 3px rgba(120,150,200,.5))}
         .snowman{position:absolute;right:20px;bottom:8px;width:84px;height:auto;animation:snowman-bob 5s ease-in-out infinite;transform-origin:50% 100%}
         @keyframes snowman-bob{50%{transform:rotate(-2deg)}}
-        @media (max-width:767px){.snowman{display:none}}
+        @media (max-width:767px){.snowfall{display:none}}
         @media (prefers-reduced-motion:reduce){.snowfall{display:none}}
       `}</style>
       <svg className="snow-ground" viewBox="0 0 400 18" preserveAspectRatio="none">
