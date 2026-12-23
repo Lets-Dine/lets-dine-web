@@ -109,6 +109,7 @@ import { PlatformPhotos } from './routes/platform/Photos';
 import { PlatformFeedback } from './routes/platform/Feedback';
 import { PlatformActivity } from './routes/platform/Activity';
 import { PlatformSettingsPage } from './routes/platform/Settings';
+import { Snowfall } from './components/Snowfall';
 
 /**
  * Scroll and focus, per navigation.
@@ -209,6 +210,7 @@ function CategoriesPage() {
 function AppRoutes() {
   return (
     <>
+      <Snowfall />
       <Navigation />
       <QueryClientProvider client={queryClient}>
       <ToastProvider>
