@@ -377,14 +377,15 @@ export interface SettlementDraft {
 
 async function localRecordSettlement(branchId: string, account: Account, draft: SettlementDraft): Promise<Settlement> {
   await latency();
-  // Same rule as the server: a courier's cash comes in when each order is settled; on its own only a fee is paid.
-  if (draft.direction === 'COLLECT') throw new ApiError(400, "A courier's cash is received when each order is settled, not as a separate collection.", 'VALIDATION');
-  if (draft.offset > 0) throw new ApiError(400, "A payment to a courier can't be netted off cash.", 'VALIDATION');
+  // Same rule as the server: cash held is received on its own, with fees netted off it; a fee payment can't be netted off cash.
+  if (draft.direction === 'PAYOUT' && draft.offset > 0) throw new ApiError(400, "A payment to a courier can't be netted off cash.", 'VALIDATION');
   if (!Number.isFinite(draft.amount) || draft.amount <= 0) throw new ApiError(400, 'Enter an amount above zero.', 'VALIDATION');
   const book = read();
   const balance = balanceOf(account, inBranch(book.assignments, branchId), book.settlements.filter((s) => sameAccount(account, s)));
-  if (draft.amount > Math.max(balance.feesOwed, 0)) throw new ApiError(400, 'That is more than you owe them.', 'VALIDATION');
-  const created: Settlement = { id: uid('st'), branchId, accountKind: account.kind, accountId: account.id, ...draft, offset: 0, note: clean(draft.note), at: now() };
+  const collecting = draft.direction === 'COLLECT';
+  if ((collecting ? 0 : draft.amount) + draft.offset > Math.max(balance.feesOwed, 0)) throw new ApiError(400, 'That is more than you owe them.', 'VALIDATION');
+  if ((collecting ? draft.amount : 0) + draft.offset > Math.max(balance.cashHeld, 0)) throw new ApiError(400, 'That is more cash than they are holding.', 'VALIDATION');
+  const created: Settlement = { id: uid('st'), branchId, accountKind: account.kind, accountId: account.id, ...draft, note: clean(draft.note), at: now() };
   write({ ...book, settlements: [...book.settlements, created] });
   return created;
 }
@@ -452,9 +453,16 @@ export function assignDelivery(
 }
 
 /** Closes a run. `cashCollected` is what really came back — short cash is recorded, never refused. */
-export function completeDelivery(orderId: string, cashCollected: Minor, paymentMethodConfigId?: string, paymentAccountId?: string): Promise<DeliveryAssignment | null> {
+export function completeDelivery(
+  orderId: string,
+  cashCollected: Minor,
+  paymentMethodConfigId?: string,
+  paymentAccountId?: string,
+  /** A split or partial payment: what was paid the restaurant directly besides the courier's cash. */
+  tenders?: { paymentMethodConfigId: string; amount: Minor }[],
+): Promise<DeliveryAssignment | null> {
   return IS_LIVE_API
-    ? call<DeliveryAssignment | null>('POST', `/orders/${orderId}/complete`, { cashCollected, paymentMethodConfigId, paymentAccountId })
+    ? call<DeliveryAssignment | null>('POST', `/orders/${orderId}/complete`, { cashCollected, paymentMethodConfigId, paymentAccountId, tenders: tenders?.length ? tenders : undefined })
     : localCompleteDelivery(orderId, cashCollected);
 }
 
@@ -473,6 +481,12 @@ export interface SettleOrderInput {
   feeMethod: 'CASH' | 'BANK';
   /** The money account the fee is paid from. Without one, the branch default for the method. */
   payFromAccountId?: string;
+  /** Leave the whole bill owed by the customer instead of collecting it now. Live only; needs a customer. */
+  credit?: boolean;
+  /** What the customer paid the restaurant directly, besides any cash the courier collected. Whatever is left unpaid stays on the customer's account. Live only. */
+  tenders?: { paymentMethodConfigId?: string; method?: 'CASH' | 'CARD' | 'QR'; amount: Minor }[];
+  /** How much of the courier's collected cash is received now; the rest stays on their account as cash held. Live only. */
+  cashHandedOver?: Minor;
 }
 
 /**

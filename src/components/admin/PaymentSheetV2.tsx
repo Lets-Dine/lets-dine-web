@@ -166,7 +166,7 @@ export interface PaymentSheetV2Props {
 }
 
 /** Suggest clean cash notes above `total` (in minor units) for one-tap change calculation. */
-function cashSuggestions(total: number): number[] {
+export function cashSuggestions(total: number): number[] {
   if (total <= 0) return [];
   const major = Math.ceil(total / 100);
   const steps = [100, 500, 1000, 2000, 5000];

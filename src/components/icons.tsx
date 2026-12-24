@@ -301,6 +301,13 @@ export const Bank = ({ size = 16, className }: IconProps) => (
   </svg>
 );
 
+export const OpenBook = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M12 7c-1.6-1.4-4-2-8-2v13c4 0 6.4.6 8 2 1.6-1.4 4-2 8-2V5c-4 0-6.4.6-8 2z" />
+    <path d="M12 7v13" />
+  </svg>
+);
+
 export const Wallet = ({ size = 16, className }: IconProps) => (
   <svg {...base(size)} className={className}>
     <path d="M3 7a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v2" />

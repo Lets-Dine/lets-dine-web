@@ -30,7 +30,7 @@ import { BrandName } from '../../components/BrandName';
 import { RestaurantCard } from '../../components/admin/RestaurantCard';
 import { LockedScreen, PlanChip, SubscriptionBanner } from '../../components/admin/SubscriptionBits';
 import { DISPLAY, GLASS, cx } from '../../components/ui';
-import { Alert, Bike, Building, Cash, CalendarDays, ChevronLeft, ChevronRight, Contact, Eye, Folder, Grid, Handshake, History, Layers, MapPin, Steak, Megaphone, Notes, Plate, Plus, Qr, Receipt, Sliders, Sparkle, Table, Ticket, TrendUp, Users } from '../../components/icons';
+import { Alert, Bike, Building, Cash, CalendarDays, ChevronLeft, ChevronRight, Contact, Eye, Folder, Grid, Handshake, History, Layers, MapPin, Steak, Megaphone, Notes, OpenBook, Plate, Plus, Qr, Receipt, Sliders, Sparkle, Table, Ticket, TrendUp, Users } from '../../components/icons';
 import { playNewOrderSound, primeSoundOnFirstTouch } from '../../platform/sound';
 import { haptic } from '../../platform/haptics';
 
@@ -101,11 +101,11 @@ const NAV: NavItem[] = [
   { to: '/admin/suppliers', label: 'Suppliers', icon: Handshake, permission: 'inventory:view', liveOnly: true, group: 'Inventory' },
   { to: '/admin/inventory/watchlist', label: 'Watchlist', icon: Eye, permission: 'inventory:view', liveOnly: true, group: 'Inventory' },
   { to: '/admin/delivery', label: 'Delivery', icon: Bike, permission: 'settings:view', group: '' },
+  { to: '/admin/ledger', label: 'Daybook', icon: OpenBook, permission: 'finance:view', end: true, liveOnly: true, group: 'Finance' },
   { to: '/admin/sales', label: 'Sales', icon: Receipt, permission: 'finance:view', liveOnly: true, group: 'Finance' },
   { to: '/admin/receivables', label: 'Receivables', icon: Contact, permission: 'finance:view', liveOnly: true, group: 'Finance' },
   { to: '/admin/payments', label: 'Payments', icon: Cash, permission: 'finance:view', group: 'Finance' },
   { to: '/admin/transactions', label: 'Transactions', icon: History, permission: 'finance:view', liveOnly: true, group: 'Finance' },
-  { to: '/admin/ledger', label: 'Daybook', icon: Cash, permission: 'finance:view', end: true, liveOnly: true, group: 'Finance' },
   { to: '/admin/ledger/transactions', label: 'Statement', icon: History, permission: 'finance:view', liveOnly: true, group: 'Finance' },
   { to: '/admin/recurring', label: 'Recurring', icon: History, permission: 'finance:view', liveOnly: true, group: 'Finance' },
   { to: '/admin/profit-loss', label: 'Profit & loss', icon: TrendUp, permission: 'finance:view', liveOnly: true, group: 'Finance' },

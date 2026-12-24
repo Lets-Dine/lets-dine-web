@@ -288,6 +288,19 @@ export function addOrderItem(actor: StaffMember, tableId: string, dishId: string
   return IS_LIVE_API ? live.addOrderItem(tableId, dishId, options) : mock.addOrderItem(actor, tableId, dishId, options);
 }
 
+/** A whole round for a table in one send (one KOT live); the offline demo adds the units one by one. */
+export async function addItemsToTable(actor: StaffMember, tableId: string, lines: { dishId: string; quantity: number; options: ItemOptions }[]): Promise<Order> {
+  if (IS_LIVE_API) return live.addItemsToTable(tableId, lines);
+  let last!: Order;
+  for (const { dishId, quantity, options } of lines) for (let i = 0; i < quantity; i++) last = await mock.addOrderItem(actor, tableId, dishId, options);
+  return last;
+}
+
+/** Live only: the offline demo has no pick-up or delivery orders to add to. */
+export function addItemsToOrder(orderId: string, lines: { dishId: string; quantity: number; options: ItemOptions }[]): Promise<Order> {
+  return IS_LIVE_API ? live.addItemsToOrder(orderId, lines) : Promise.reject(new Error('Adding to this order needs the live backend.'));
+}
+
 export function removeOrderItem(actor: StaffMember, orderId: string, itemId: string): Promise<Order> {
   return IS_LIVE_API ? live.removeOrderItem(orderId, itemId) : mock.removeOrderItem(actor, orderId, itemId);
 }

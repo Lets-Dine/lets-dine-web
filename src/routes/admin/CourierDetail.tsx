@@ -5,7 +5,7 @@ import { ApiError } from '../../api/store';
 import { branchKeyOf, fetchCourierDetail, fetchCourierStatement, savePartner, saveRider, setCourierActive } from '../../api/delivery';
 import type { PartnerDraft, RiderDraft } from '../../api/delivery';
 import { formatMoney } from '../../domain/money';
-import { partnerTerms, riderTerms, feesToPay } from '../../domain/delivery';
+import { partnerTerms, riderTerms } from '../../domain/delivery';
 import type { Account, DeliveryAssignment, DeliveryPartner, Rider, RiderListing, StatementLine, StatementPage } from '../../domain/delivery';
 import { useAuth, useStaff } from '../../state/AuthContext';
 import { useToast } from '../../state/ToastContext';
@@ -111,7 +111,9 @@ function CourierPage({ kind, id }: { kind: 'partner' | 'rider'; id: string }) {
 
   const money = (m: number) => formatMoney(m, currency);
   const open = data.openRuns;
-  const owed = balance && account ? feesToPay(balance) : null;
+  // What can be settled with them: cash they still hold, fees owed, or both.
+  const toSettle = balance && account && (balance.cashHeld > 0 || balance.feesOwed > 0) ? balance : null;
+  const settleWords = !toSettle ? '' : toSettle.cashHeld > 0 && toSettle.feesOwed > 0 ? 'Settle up' : toSettle.cashHeld > 0 ? `Receive ${money(toSettle.cashHeld)}` : `Pay ${money(toSettle.feesOwed)}`;
   const role = partner ? 'Delivery partner' : 'Rider';
   const phone = (partner ?? rider!).phone;
   const tabs = [
@@ -139,9 +141,9 @@ function CourierPage({ kind, id }: { kind: 'partner' | 'rider'; id: string }) {
       <FloatingBar show={away}>
         <span className="truncate text-[14px] font-semibold">{subject.name}</span>
         <span className="shrink-0 text-[12.5px] text-ink-3">{status}</span>
-        {canManage && owed !== null ? (
+        {canManage && toSettle ? (
           <button type="button" tabIndex={away ? 0 : -1} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-flame px-3.5 text-[13px] font-semibold text-white" onClick={() => setSettling(true)}>
-            <Receipt size={14} /> Pay {money(owed)}
+            <Receipt size={14} /> {settleWords}
           </button>
         ) : (
           <a href={`tel:${phone.replace(/\s/g, '')}`} tabIndex={away ? 0 : -1} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-flame px-3.5 text-[13px] font-semibold text-white">
@@ -195,9 +197,9 @@ function CourierPage({ kind, id }: { kind: 'partner' | 'rider'; id: string }) {
           </p>
           {note && <p className="mt-3 max-w-[48ch] animate-rise text-[14.5px] text-ink-3 [animation-delay:120ms]">{note}</p>}
           <div className="mt-6 flex animate-rise flex-wrap gap-2.5 [animation-delay:160ms]">
-            {canManage && owed !== null && balance && (
+            {canManage && toSettle && (
               <button type="button" className={cx(ADMIN_PRIMARY, 'h-11 px-5 text-[14.5px]')} onClick={() => setSettling(true)}>
-                <Receipt size={16} /> Pay {money(owed)}
+                <Receipt size={16} /> {settleWords}
               </button>
             )}
             <a href={`tel:${phone.replace(/\s/g, '')}`} className={cx(ADMIN_GHOST, 'h-11 px-5 text-[14.5px]')}>

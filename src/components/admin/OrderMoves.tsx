@@ -3,7 +3,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAsync } from '../../state/useAsync';
 import { IS_LIVE_API } from '../../api/http';
-import { stepBackDelivery } from '../../api/live-admin';
+import { reopenDeliveryOrder, stepBackDelivery } from '../../api/live-admin';
 import { branchKeyOf, completeDelivery, fetchAssignmentForOrder, settleDelivery } from '../../api/delivery';
 import { acceptOrder, advanceDeliveryOrder, advanceOrderItem, deliverOrder, rejectOrder } from '../../api/staff';
 import { formatMoney } from '../../domain/money';
@@ -12,7 +12,7 @@ import type { ItemStatus, Order, OrderItem, OrderStatus } from '../../domain/typ
 import { useAuth, useStaff } from '../../state/AuthContext';
 import { cx } from '../ui';
 import { RupeeCoin } from '../icons';
-import { DispatchSheet, HandoverSheet, SettleOrderSheet } from './delivery';
+import { DispatchSheet, HandoverSheet, SettleOrderSheet } from './deliveryFlow';
 import { Confirm, useCommand } from './kit';
 import { BULK_DONE, nextBulkStage } from './OrderLines';
 
@@ -180,6 +180,25 @@ export function useOrderMoves(
   // Until it is settled, a delivery can go back a step: delivered was a mis-tap, or it came back to the kitchen. Settling takes money, so
   // that one is not undone here.
   const backLabel = order.status === 'SETTLE' ? 'Not delivered yet' : 'Bring back from delivery';
+  // A manager can undo a settlement that was booked wrongly: it is refunded in full and the order returns to settle, to be corrected and settled again.
+  const reopen: ReactNode =
+    isDelivery && IS_LIVE_API && order.status === 'COMPLETED' && allows('ledger:manage') ? (
+      <Confirm
+        label="Reopen settlement"
+        question="Refund what was collected in full and return it to settle? You can then correct the discount and settle it again."
+        confirmLabel="Reopen"
+        disabled={busy}
+        onConfirm={() => {
+          const reason = window.prompt('Why is this settlement being reopened?', 'Corrected after settlement');
+          if (!reason || reason.trim().length < 3) return;
+          apply(`reopen:${order.id}`, async () => {
+            const reopened = await reopenDeliveryOrder(order.id, reason.trim());
+            assignment.reload();
+            return reopened;
+          }, `${order.reference} reopened for settlement`);
+        }}
+      />
+    ) : null;
   const back: ReactNode =
     isDelivery && IS_LIVE_API && !order.paidAt && (order.status === 'OUT_FOR_DELIVERY' || order.status === 'SETTLE') && allows('orders:advance') ? (
       <Confirm
@@ -268,5 +287,5 @@ export function useOrderMoves(
     </>
   );
 
-  return { move, pay, back, cancel, sheets, courierRun, courierLoading: assignment.loading, live };
+  return { move, pay, back: back ?? reopen, cancel, sheets, courierRun, courierLoading: assignment.loading, live };
 }

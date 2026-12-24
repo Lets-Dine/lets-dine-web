@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { isTableOpen } from '../../api/admin';
 import { IS_LIVE_API } from '../../api/http';
 import {
-  addOrderItem,
+  addItemsToTable,
   completePayment,
   endTableSession,
   fetchOrdersBySession,
@@ -134,13 +134,19 @@ export function TableDetail() {
     }
     return parts.join(' · ');
   };
-  // The API adds one unit per call and lands on the table's open order (creating it on the first), so commit is a sequence.
   const placeDraft = () =>
     act(
       'place',
       async () => {
-        for (const { dish, qty, variantId, addOnIds, comboChoices } of draft)
-          for (let i = 0; i < qty; i++) await addOrderItem(staff, table!.id, dish.id, { variantId, addOnIds, comboChoices, customerId: seatedFor?.id });
+        await addItemsToTable(
+          staff,
+          table!.id,
+          draft.map(({ dish, qty, variantId, addOnIds, comboChoices }) => ({
+            dishId: dish.id,
+            quantity: qty,
+            options: { variantId, addOnIds, comboChoices, customerId: seatedFor?.id },
+          })),
+        );
       },
       'Order placed for the table',
     );

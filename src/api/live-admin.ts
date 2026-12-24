@@ -1463,6 +1463,48 @@ export async function addOrderItem(tableId: string, dishId: string, options: Ite
   return toOrder(order);
 }
 
+/** Dishes onto a table's open order (opening it if needed), all in one send so the kitchen gets one KOT. */
+export async function addItemsToTable(tableId: string, lines: { dishId: string; quantity: number; options: ItemOptions }[]): Promise<Order> {
+  const order = await apiRequest<ApiOrder>(`/restaurant/orders/table/${encodeURIComponent(tableId)}/items/batch`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({
+      lines: lines.map(({ dishId, quantity, options }) => ({
+        dishId,
+        quantity,
+        variantId: options.variantId ?? undefined,
+        addOnIds: options.addOnIds ?? [],
+        comboChoices: options.comboChoices,
+        customerId: options.customerId,
+        note: options.note || undefined,
+      })),
+    }),
+  });
+  return toOrder(order);
+}
+
+/** Pickup and delivery orders have no table, so dishes go onto the order itself, all in one send (one KOT). */
+export async function addItemsToOrder(
+  orderId: string,
+  lines: { dishId: string; quantity: number; options: ItemOptions }[],
+): Promise<Order> {
+  const order = await apiRequest<ApiOrder>(`/restaurant/orders/${encodeURIComponent(orderId)}/items`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({
+      lines: lines.map(({ dishId, quantity, options }) => ({
+        dishId,
+        quantity,
+        variantId: options.variantId ?? undefined,
+        addOnIds: options.addOnIds ?? [],
+        comboChoices: options.comboChoices,
+        note: options.note || undefined,
+      })),
+    }),
+  });
+  return toOrder(order);
+}
+
 export async function removeOrderItem(orderId: string, itemId: string): Promise<Order> {
   const order = await apiRequest<ApiOrder>(
     `/restaurant/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(itemId)}`,
@@ -1748,7 +1790,7 @@ export async function deliverOrder(orderId: string): Promise<Order> {
  * Settles a delivered order, in one step on the server: books the payment, takes the courier's cash, pays their fee
  * now or leaves it owed, posts it all to the daybook and completes the order.
  */
-export async function settleDeliveryOrder(orderId: string, input: { payFee: boolean; feeMethod: 'CASH' | 'BANK'; payFromAccountId?: string }): Promise<Order> {
+export async function settleDeliveryOrder(orderId: string, input: { payFee: boolean; feeMethod: 'CASH' | 'BANK'; payFromAccountId?: string; credit?: boolean }): Promise<Order> {
   const order = await apiRequest<ApiOrder>(`/restaurant/delivery/orders/${encodeURIComponent(orderId)}/settle`, {
     method: 'POST',
     headers: authHeaders(),
@@ -1773,6 +1815,20 @@ export async function setDeliveryDiscount(orderId: string, discount: number): Pr
 /** One step back for a delivery not yet settled: delivered → out for delivery, out for delivery → ready. */
 export async function stepBackDelivery(orderId: string): Promise<Order> {
   return toOrder(await apiRequest<ApiOrder>(`/restaurant/delivery/orders/${encodeURIComponent(orderId)}/back`, { method: 'POST', headers: authHeaders() }));
+}
+
+/**
+ * Manager only: undoes a settled delivery (the collected cash is refunded in full, a credit note each) and returns it to settle, so
+ * it can be corrected (a missed discount, a bill that should have stayed on credit) and settled again.
+ */
+export async function reopenDeliveryOrder(orderId: string, reason: string): Promise<Order> {
+  return toOrder(
+    await apiRequest<ApiOrder>(`/restaurant/delivery/orders/${encodeURIComponent(orderId)}/reopen`, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ reason }),
+    }),
+  );
 }
 
 export async function rejectOrder(orderId: string, reason: string): Promise<Order> {

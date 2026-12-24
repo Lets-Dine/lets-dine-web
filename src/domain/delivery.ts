@@ -78,6 +78,8 @@ export interface DeliveryAssignment {
   paymentMethodConfigId?: string | null;
   /** The account that payment went into, when the method let it go to another one. */
   paymentAccountId?: string | null;
+  /** Paid straight to the restaurant at the door (QR, card, wallet), besides the courier's cash. Finish reads it back. */
+  splitTenders?: { paymentMethodConfigId?: string | null; method?: 'CASH' | 'CARD' | 'QR' | null; amount: Minor }[] | null;
 }
 
 export interface Settlement {

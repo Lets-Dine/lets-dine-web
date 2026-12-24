@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { isTableOpen } from '../../api/admin';
 import { IS_LIVE_API } from '../../api/http';
 import {
-  addOrderItem,
+  addItemsToTable,
   completePayment,
   endTableSession,
   fetchBilledItems,
@@ -165,16 +165,15 @@ export function TableDetailV2() {
     act(
       'place',
       async () => {
-        let last: Order | null = null;
-        for (const { dish, qty, variantId, addOnIds, comboChoices, note } of draft)
-          for (let i = 0; i < qty; i++)
-            last = await addOrderItem(staff, table!.id, dish.id, {
-              variantId,
-              addOnIds,
-              comboChoices,
-              customerId: seatedFor?.id,
-              note: note.trim() || undefined,
-            });
+        const last: Order = await addItemsToTable(
+          staff,
+          table!.id,
+          draft.map(({ dish, qty, variantId, addOnIds, comboChoices, note }) => ({
+            dishId: dish.id,
+            quantity: qty,
+            options: { variantId, addOnIds, comboChoices, customerId: seatedFor?.id, note: note.trim() || undefined },
+          })),
+        );
         // A guest typed in after seating has no id yet: the first order exists now, so save them onto it (the server upserts by phone).
         // Saving the customer moves every open order of the visit onto them, so then the whole visit is read again.
         if (last && seatedFor && !seatedFor.id && seatedFor.phone && !last.customerId) {

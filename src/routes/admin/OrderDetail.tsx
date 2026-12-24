@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { IS_LIVE_API } from '../../api/http';
-import { addOrderItem, fetchOrder, listPayments, listTables, moveOrderItem, reprintKitchenTickets } from '../../api/staff';
+import { addItemsToOrder, addItemsToTable, fetchOrder, listPayments, listTables, moveOrderItem, reprintKitchenTickets } from '../../api/staff';
 import { formatMoney } from '../../domain/money';
 import { STATUS_LABEL, billableItems, canChangeCustomer, focusMap, unpaidTotal } from '../../domain/orderStatus';
 import type { Order, OrderItem, OrderStatus, Payment } from '../../domain/types';
@@ -337,20 +337,17 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
       solid: draft.length === 0,
     },
   );
-  // The API adds one unit per call and lands on the table's open order, so sending is a sequence.
-  const sendDraft = () =>
+    const sendDraft = () =>
     void run(
       'add-dishes',
       async () => {
-        for (const { dish, qty, variantId, addOnIds, comboChoices, note } of draft)
-          for (let i = 0; i < qty; i++)
-            await addOrderItem(staff, order.tableId!, dish.id, {
-              variantId,
-              addOnIds,
-              comboChoices,
-              customerId: order.customerId ?? undefined,
-              note: note.trim() || undefined,
-            });
+        // One call for the whole round, so the kitchen gets a single KOT.
+        const lines = draft.map(({ dish, qty, variantId, addOnIds, comboChoices, note }) => ({
+          dishId: dish.id,
+          quantity: qty,
+          options: { variantId, addOnIds, comboChoices, customerId: addsToOrder ? undefined : (order.customerId ?? undefined), note: note.trim() || undefined },
+        }));
+        await (addsToOrder ? addItemsToOrder(order.id, lines) : addItemsToTable(staff, order.tableId!, lines));
         setDraft([]);
       },
       'Sent to the kitchen',
@@ -458,7 +455,10 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
   // What a printed bill is headed with: where it went, else what kind of order it is (the guest prints on its own line).
   const receiptName = order.tableName ?? order.floorVisitorName ?? kind;
   const cancelled = order.status === 'CANCELLED';
-  const canAddDishes = live && Boolean(order.tableId) && allows('orders:advance');
+  // Pick-up and delivery have no table: dishes go on the order itself, until it is out, paid or billed.
+  const addsToOrder =
+    IS_LIVE_API && (isPickup || isDelivery) && !order.paidAt && ['PENDING', 'ACCEPTED', 'PREPARING', 'READY'].includes(order.status);
+  const canAddDishes = live && (Boolean(order.tableId) || addsToOrder) && allows('orders:advance');
   // Counted in plates, as the bill counts them: four of one dish is four plates.
   const billable = billableItems(order.items);
   const dishCount = billable.reduce((n, i) => n + i.quantity, 0);
@@ -841,7 +841,7 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
                 {anyShare && !order.paidAt && !cancelled && <TapeLine k="Split billed" v={`−${money(order.total - due)}`} />}
               </dl>
               {/* Before it goes out: the courier's cash to collect and the bill opened at dispatch are taken from this total. */}
-              {isDelivery && live && IS_LIVE_API && DISCOUNTABLE.includes(order.status) && !courierLoading && courierRun?.status !== 'ASSIGNED' && (
+              {isDelivery && live && IS_LIVE_API && (DISCOUNTABLE.includes(order.status) || (order.status === 'SETTLE' && allows('ledger:manage'))) && !courierLoading && courierRun?.status !== 'ASSIGNED' && (
                 <DeliveryDiscount order={order} onApply={onApply} />
               )}
 
