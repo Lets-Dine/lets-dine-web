@@ -165,7 +165,7 @@ export function TableDetailV2() {
     act(
       'place',
       async () => {
-        const last: Order = await addItemsToTable(
+        let last: Order = await addItemsToTable(
           staff,
           table!.id,
           draft.map(({ dish, qty, variantId, addOnIds, comboChoices, note }) => ({
