@@ -93,6 +93,8 @@ export interface Invoice {
   lines: InvoiceLine[];
   paymentMethod: string | null;
   paymentRef: string | null;
+  /** Manual eSewa: the owner's statement screenshot, waiting for the team to confirm. */
+  paymentProofUrl?: string | null;
 }
 
 export type MeterKind = 'orders' | 'branches' | 'seats';

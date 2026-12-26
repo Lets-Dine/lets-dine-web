@@ -3,6 +3,7 @@ import { STAFF } from '../data/staff';
 import { ApiError, latency, uid } from './store';
 import { apiRequest, IS_LIVE_API } from './http';
 import type { Paginated } from './http';
+import type { UploadSignature } from './admin';
 import type { StaffMember } from '../domain/types';
 
 /**
@@ -258,4 +259,19 @@ export async function registerRestaurant(input: RegisterRestaurantInput): Promis
   };
   writeMock([...readMock(), { restaurant, owner: { name: owner.name, email: owner.email } }]);
   return { restaurant, owner };
+}
+
+/** The eSewa QR restaurants scan to pay for a plan by hand. Platform-wide, set by the operator. */
+export async function getPaymentQr(): Promise<string | null> {
+  if (!IS_LIVE_API) return null;
+  return (await apiRequest<{ url: string | null }>('/platform/billing/payment-qr', { headers: platformHeaders() })).url;
+}
+
+export async function setPaymentQr(url: string | null): Promise<void> {
+  if (!IS_LIVE_API) throw new ApiError(400, 'The payment QR needs a live backend.');
+  await apiRequest<{ url: string | null }>('/platform/billing/payment-qr', { method: 'PUT', headers: platformHeaders(), body: JSON.stringify({ url }) });
+}
+
+export function getPaymentQrSignature(): Promise<UploadSignature> {
+  return apiRequest<UploadSignature>('/platform/billing/payment-qr/signature', { method: 'POST', headers: platformHeaders() });
 }

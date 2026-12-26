@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { getSettings, rotateKey, saveSettings } from '../../api/platformConsole';
 import type { PlatformSettings } from '../../api/platformConsole';
-import { fetchOutboxStats, pruneOutbox, storePlatformKey } from '../../api/platform';
+import { getPaymentQr, getPaymentQrSignature, setPaymentQr, fetchOutboxStats, pruneOutbox, storePlatformKey } from '../../api/platform';
 import { useAsync } from '../../state/useAsync';
 import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Confirm, Field, Loading, PageTitle, PercentInput, Panel, Segmented, Select, TextArea, TextInput, Toggle, useCommand } from '../../components/admin/kit';
@@ -10,6 +10,7 @@ import { usePageTitle } from '../../state/usePageTitle';
 import { useToast } from '../../state/ToastContext';
 import { Alert, Copy, Info, Key } from '../../components/icons';
 import { cx } from '../../components/ui';
+import { ImageUpload } from '../../components/admin/ImageUpload';
 import { relTime } from './kit';
 
 /** Platform-wide rules. Each section says what it changes and for whom, because a setting here reaches every restaurant. */
@@ -95,6 +96,8 @@ export function PlatformSettingsPage() {
         <Section title="Maintenance mode" hint="Pauses new diner orders everywhere. Staff keep working the orders already open.">
           <Toggle checked={draft.maintenance} onChange={(v) => set('maintenance', v)} label="Pause new orders on the whole platform" hint="Diners scanning a QR see a friendly “back in a few minutes” screen. Use it for migrations only." />
         </Section>
+
+        <PaymentQr />
 
         <RealtimeOutbox />
 
@@ -270,5 +273,31 @@ function PlatformKey({ settings }: { settings: PlatformSettings }) {
         Everyone holding this key has full operator access and appears in Activity as “Operator”. Rotating signs everyone else out; you stay signed in on this device.
       </p>
     </Panel>
+  );
+}
+
+/** The eSewa QR owners see when they pay for a plan. Saves on its own: it is live as soon as it is uploaded. */
+function PaymentQr() {
+  const qr = useAsync(getPaymentQr, []);
+  const { busy, run } = useCommand();
+  const save = (url: string | null) => run('qr', () => setPaymentQr(url), url ? 'Payment QR updated' : 'Payment QR removed').then((ok) => ok && qr.reload());
+
+  return (
+    <Section title="Payment QR" hint="The eSewa QR restaurants scan to pay for a plan. They then send a screenshot of the payment for you to confirm.">
+      <div className="flex flex-wrap items-center gap-5">
+        <div className="grid size-40 shrink-0 place-items-center overflow-hidden rounded-2xl bg-white p-2 ring-1 ring-hairline ring-inset">
+          {qr.data ? <img src={qr.data} alt="Current payment QR" className="size-full object-contain" /> : <span className="px-3 text-center text-[12.5px] text-neutral-600">{qr.loading ? 'Loading…' : 'No QR set yet'}</span>}
+        </div>
+        <div className="grid gap-2.5">
+          <ImageUpload target="payment-qr" aspect={1} signer={getPaymentQrSignature} onUploaded={(url) => void save(url)} disabled={busy} label={qr.data ? 'Replace QR' : 'Upload QR'} />
+          {qr.data && (
+            <button type="button" className={ADMIN_GHOST} onClick={() => void save(null)} disabled={busy}>
+              Remove
+            </button>
+          )}
+          <p className="max-w-[40ch] text-[12.5px] text-ink-3">Crop it tight around the code and check it scans before you save.</p>
+        </div>
+      </div>
+    </Section>
   );
 }

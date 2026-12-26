@@ -20,6 +20,7 @@ import type {
   CustomRole,
 } from '../domain/types';
 import type { Permission } from '../domain/permissions';
+import type { InsightsReport } from '../domain/insights';
 import * as mock from './admin';
 import type { AddOnDraft, DishDraft, ItemOptions, DishVariantDraft, SettingsPatch, StaffDraft, UploadSignature, UploadTarget } from './admin';
 import { IS_LIVE_API } from './http';
@@ -34,6 +35,7 @@ export {
   changePlan,
   confirmEsewa,
   fetchInvoices,
+  fetchPaymentQr,
   renewPlan,
   fetchPlans,
   fetchReferrals,
@@ -44,6 +46,7 @@ export {
   isSuspension,
   redirectToEsewa,
   startEsewa,
+  submitPaymentProof,
 } from './subscription';
 export type { ChangePlanResult, Referral, Referrals, RenewResult } from './subscription';
 
@@ -489,6 +492,11 @@ export function listAudit(actor: StaffMember, limit = 80, offset = 0): Promise<{
 /** Live only: the offline demo does not record who added which line. */
 export function fetchWaiterLeaderboard(period: Period, branchId?: string, range?: DateRange): Promise<WaiterRow[]> {
   return IS_LIVE_API ? live.fetchWaiterLeaderboard(period, branchId, range) : Promise.resolve([]);
+}
+
+/** Live only: the offline demo has no order history to draw conclusions from. Null means "nothing to show". */
+export function fetchInsights(branchId?: string): Promise<InsightsReport | null> {
+  return IS_LIVE_API ? live.fetchInsights(branchId) : Promise.resolve(null);
 }
 
 export function fetchAnalyticsReport(actor: StaffMember, period: Period, branchId?: string, range?: DateRange): Promise<AnalyticsReport> {

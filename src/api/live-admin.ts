@@ -1,3 +1,4 @@
+import type { InsightsReport } from '../domain/insights';
 import { takeApproval } from './approval';
 import { currentBuyer } from './buyer';
 import type { BilledItem, BillLine, DeliveryChannel, PaymentRefund, PaymentStatus, PaymentTender, OrderTicket, Reservation, ReservationStatus, ServiceKind, ServiceRequest, SplitLine, WeeklyHours } from '../domain/types';
@@ -1991,6 +1992,13 @@ export async function fetchAnalyticsReport(period: Period, branchId?: string, ra
 export async function fetchWaiterLeaderboard(period: Period, branchId?: string, range?: DateRange): Promise<WaiterRow[]> {
   const custom = range ? `&from=${range.from}&to=${range.to}` : '';
   return apiRequest<WaiterRow[]>(`/restaurant/analytics/waiters?period=${period}${custom}${branchParam(branchId)}`, { headers: authHeaders() });
+}
+
+/** Setup gaps and demand signals for the month so far — fixed to the month, whatever period the page is showing. */
+export async function fetchInsights(branchId?: string): Promise<InsightsReport> {
+  return apiRequest<InsightsReport>(`/restaurant/analytics/insights${branchId ? `?branchId=${encodeURIComponent(branchId)}` : ''}`, {
+    headers: authHeaders(),
+  });
 }
 
 /** §31 — order count for the period against the whole of the one before it. */

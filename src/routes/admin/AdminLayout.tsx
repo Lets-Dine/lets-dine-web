@@ -113,6 +113,7 @@ const NAV: NavItem[] = [
   { to: '/admin/referrals', label: 'Referrals', icon: Megaphone, permission: 'billing:manage', liveOnly: true, group: '' },
   // { to: '/admin/reviews', label: 'Reviews', icon: Star, permission: 'reviews:view', group: 'Insights' },
   { to: '/admin/analytics', label: 'Analytics', icon: TrendUp, permission: 'analytics:view', group: 'Insights' },
+  { to: '/admin/insights', label: 'Insights', icon: Sparkle, permission: 'analytics:view', liveOnly: true, group: 'Insights' },
   { to: '/admin/branches', label: 'Branches', icon: MapPin, permission: 'settings:view', liveOnly: true, group: 'Business' },
   { to: '/admin/staff', label: 'Staff', icon: Users, permission: 'settings:view', group: 'Business' },
   { to: '/admin/audit', label: 'Audit log', icon: History, permission: 'audit:view', group: 'Business' },

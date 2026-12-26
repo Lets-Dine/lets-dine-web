@@ -30,6 +30,7 @@ import { RestaurantLayout } from './routes/RestaurantLayout';
 import { ReviewFlow } from './routes/ReviewFlow';
 import { AdminLayout } from './routes/admin/AdminLayout';
 import { Analytics } from './routes/admin/Analytics';
+import { InsightsPage } from './routes/admin/Insights';
 import { AddOns } from './routes/admin/AddOns';
 import { AuditLog } from './routes/admin/AuditLog';
 import { BranchDetail } from './routes/admin/BranchDetail';
@@ -324,6 +325,7 @@ function AppRoutes() {
                 <Route path="inventory/quality" element={<Navigate to="/admin/inventory/watchlist" replace />} />
                 <Route path="reviews" element={<Reviews />} />
                 <Route path="analytics" element={<Analytics />} />
+                <Route path="insights" element={<InsightsPage />} />
                 <Route path="profit-loss" element={<ProfitLossPage />} />
                 <Route path="combos" element={<Combos />} />
                 <Route path="combos/:comboId" element={<ComboEditor />} />

@@ -85,10 +85,23 @@ export interface RenewResult {
   settled: boolean;
   /** Set when the owner should be sent to eSewa. */
   checkout: EsewaCheckout | null;
+  /** `manual` renewals: the open invoice to pay by QR. */
+  invoice?: Invoice | null;
 }
 
-export function renewPlan(): Promise<RenewResult> {
-  return apiRequest<RenewResult>(`${BASE}/renew`, { method: 'POST', headers: authHeaders() });
+/** `manual` skips eSewa checkout and returns the invoice, to be paid by QR and proved with a screenshot. */
+export function renewPlan(manual = false): Promise<RenewResult> {
+  return apiRequest<RenewResult>(`${BASE}/renew`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ manual }) });
+}
+
+/** The platform's eSewa QR, or null when the operator has not set one. */
+export async function fetchPaymentQr(): Promise<string | null> {
+  return (await apiRequest<{ url: string | null }>(`${BASE}/payment-qr`, { headers: authHeaders() })).url;
+}
+
+/** Attach the statement screenshot (a Cloudinary URL) to an open invoice paid by QR. The team confirms it. */
+export function submitPaymentProof(invoiceId: string, url: string): Promise<Invoice> {
+  return apiRequest<Invoice>(`${BASE}/invoices/${invoiceId}/payment-proof`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ url }) });
 }
 
 export function startEsewa(invoiceId: string): Promise<EsewaCheckout> {
