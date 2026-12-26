@@ -9,6 +9,8 @@ export type AnalyticsEvent =
   | 'dish_detail_viewed'
   | 'dish_added_to_cart'
   | 'cart_viewed'
+  | 'upsell_shown'
+  | 'upsell_added'
   | 'order_placed'
   | 'order_completed'
   | 'review_submitted';

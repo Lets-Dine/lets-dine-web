@@ -1,5 +1,5 @@
 import type { BilledItem, BillLine, PaymentStatus, Reservation, ReservationStatus, ServiceKind, ServiceRequest, SplitLine } from '../domain/types';
-import type { AnalyticsReport, DateRange } from '../domain/analyticsReport';
+import type { AnalyticsReport, DateRange, WaiterRow } from '../domain/analyticsReport';
 import type { BranchPerformance, OrderComparison, Period, RevenueComparison, RevenueTrend, TopSellingDish, TrendPeriod } from '../domain/adminMetrics';
 import type {
   AuditEntry,
@@ -284,6 +284,10 @@ export function createStaffOrder(input: live.StaffOrderInput, idempotencyKey: st
   return IS_LIVE_API ? live.createStaffOrder(input, idempotencyKey) : Promise.reject(new Error('Placing orders needs the live backend.'));
 }
 
+export function fetchPairings(): Promise<Record<string, string[]>> {
+  return IS_LIVE_API ? live.fetchPairings() : Promise.resolve({});
+}
+
 export function addOrderItem(actor: StaffMember, tableId: string, dishId: string, options?: ItemOptions): Promise<Order> {
   return IS_LIVE_API ? live.addOrderItem(tableId, dishId, options) : mock.addOrderItem(actor, tableId, dishId, options);
 }
@@ -482,6 +486,11 @@ export function listAudit(actor: StaffMember, limit = 80, offset = 0): Promise<{
 
 /** §31 — settled-payment revenue for the period against the whole of the one before it. */
 /** Every figure the Analytics page shows, already summed — by the database when live, by the local store in demo mode. */
+/** Live only: the offline demo does not record who added which line. */
+export function fetchWaiterLeaderboard(period: Period, branchId?: string, range?: DateRange): Promise<WaiterRow[]> {
+  return IS_LIVE_API ? live.fetchWaiterLeaderboard(period, branchId, range) : Promise.resolve([]);
+}
+
 export function fetchAnalyticsReport(actor: StaffMember, period: Period, branchId?: string, range?: DateRange): Promise<AnalyticsReport> {
   return IS_LIVE_API ? live.fetchAnalyticsReport(period, branchId, range) : mock.fetchAnalyticsReport(actor, period, range);
 }

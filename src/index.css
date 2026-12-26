@@ -267,6 +267,7 @@
 :root {
   --radius: 0.875rem;
   --flame: oklch(61.5% .175 25);
+  --scrim: 16 13 11;
 
   /* Brasserie docket palette */
   --board: oklch(0.185 0.014 62);
@@ -554,6 +555,16 @@ html[data-page='landing'].lenis-stopped {
   .sheet[data-closing], .sheet[data-closing]::backdrop { animation: fade-out-only 120ms linear both !important; }
 }
 
+/* The waiter's "Ask about" chips: a flame border that swells and settles, so the row is noticed without anything moving. */
+@keyframes ask-glow {
+  0%, 100% { box-shadow: 0 0 0 1px rgb(255 138 61 / 0.45), 0 0 5px 0 rgb(255 138 61 / 0.2); }
+  50% { box-shadow: 0 0 0 1px rgb(255 138 61 / 0.95), 0 0 14px 2px rgb(255 138 61 / 0.45); }
+}
+.ask-glow { animation: ask-glow 2.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .ask-glow { animation: none; box-shadow: 0 0 0 1px rgb(255 138 61 / 0.8), 0 0 10px 1px rgb(255 138 61 / 0.35); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto !important; }
 
@@ -652,6 +663,42 @@ html[data-admin-theme='light'] {
   --room-grain-size: 4px 4px;
   --room-glow-1: radial-gradient(1100px 760px at 50% -12%, rgb(255 180 90 / 0.18), transparent 62%);
   --room-glow-2: radial-gradient(760px 520px at 88% 100%, rgb(255 140 80 / 0.1), transparent 60%);
+}
+
+/* ── Diner light theme ────────────────────────────────────────────
+   Opt-in from the menu header. White stock with a faint warm/cool wash;
+   same token names, so every diner component follows without edits.  */
+html[data-diner-theme='light'] {
+  color-scheme: light;
+  --scrim: 255 255 255;
+  --color-bg: #ffffff;
+  --color-bg-deep: #f4f5f8;
+  --color-surface: #ffffff;
+  --color-surface-2: #f4f5f8;
+  --color-surface-3: #e9ebf1;
+  --color-hairline: rgb(20 24 40 / 0.1);
+  --color-hairline-strong: rgb(20 24 40 / 0.2);
+  --color-ink: #16181f;
+  --color-ink-2: #3e434f;
+  --color-ink-3: #636978;
+  --color-ink-4: #868c9b;
+  --color-ember: #fff4e8;
+  --color-flame-1: #d4540f;
+  --color-gold-ink: #8a5a08;
+  --color-mint-ink: #187a4e;
+  --color-berry-ink: #c12d4c;
+  --color-pass: #3d5cb0;
+  --color-pending-ink: #b23a3d;
+  --shadow-lift: 0 8px 24px -10px rgb(30 40 80 / 0.16);
+  --shadow-deep: 0 22px 50px -24px rgb(30 40 80 / 0.26);
+  --room-grain: none;
+  --room-glow-1: radial-gradient(1100px 760px at 50% -12%, rgb(255 150 80 / 0.28), transparent 65%);
+  --room-glow-2: radial-gradient(900px 600px at 100% 100%, rgb(110 140 255 / 0.22), transparent 62%);
+}
+/* SHELL's solid bg-bg would hide a body gradient, so paint it on the shell itself (all breakpoints). */
+html[data-diner-theme='light'] .bg-bg.min-h-dvh {
+  background-image: var(--room-glow-1), var(--room-glow-2);
+  background-attachment: fixed;
 }
 
 /* ── Marketing page: the paper theme ──────────────────────────────

@@ -20,6 +20,8 @@ const ADMIN_THEME_COLOR: Record<AdminTheme, string> = {
 };
 
 interface AdminThemeValue {
+  dinerTheme: AdminTheme;
+  toggleDiner: () => void;
   theme: AdminTheme;
   setTheme: (theme: AdminTheme) => void;
   toggle: () => void;
@@ -36,14 +38,28 @@ function read(): AdminTheme {
   }
 }
 
-function paint(onAdmin: boolean, theme: AdminTheme) {
+const DINER_KEY = 'FeastoX.diner-theme.v1';
+
+/** Diner light mode is opt-in (default stays the dark table); remembered per device. */
+function readDiner(): AdminTheme {
+  try {
+    return localStorage.getItem(DINER_KEY) === 'light' ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+}
+
+function paint(onAdmin: boolean, theme: AdminTheme, diner: AdminTheme) {
   const root = document.documentElement;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (!onAdmin) {
     root.removeAttribute('data-admin-theme');
-    meta?.setAttribute('content', DINER_THEME_COLOR);
+    if (diner === 'light') root.setAttribute('data-diner-theme', 'light');
+    else root.removeAttribute('data-diner-theme');
+    meta?.setAttribute('content', diner === 'light' ? '#ffffff' : DINER_THEME_COLOR);
     return;
   }
+  root.removeAttribute('data-diner-theme');
   root.setAttribute('data-admin-theme', theme);
   meta?.setAttribute('content', ADMIN_THEME_COLOR[theme]);
 }
@@ -52,6 +68,16 @@ export function AdminThemeProvider({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const onAdmin = pathname.startsWith('/admin') || pathname.startsWith('/platform');
   const [theme, setThemeState] = useState<AdminTheme>(read);
+  const [dinerTheme, setDinerTheme] = useState<AdminTheme>(readDiner);
+  const toggleDiner = useCallback(() => {
+    const next = dinerTheme === 'light' ? 'dark' : 'light';
+    setDinerTheme(next);
+    try {
+      localStorage.setItem(DINER_KEY, next);
+    } catch {
+      /* private mode */
+    }
+  }, [dinerTheme]);
 
   const setTheme = useCallback((next: AdminTheme) => {
     setThemeState(next);
@@ -67,10 +93,10 @@ export function AdminThemeProvider({ children }: { children: ReactNode }) {
   }, [setTheme, theme]);
 
   useLayoutEffect(() => {
-    paint(onAdmin, theme);
-  }, [onAdmin, theme]);
+    paint(onAdmin, theme, dinerTheme);
+  }, [onAdmin, theme, dinerTheme]);
 
-  const value = useMemo<AdminThemeValue>(() => ({ theme, setTheme, toggle }), [theme, setTheme, toggle]);
+  const value = useMemo<AdminThemeValue>(() => ({ theme, setTheme, toggle, dinerTheme, toggleDiner }), [theme, setTheme, toggle, dinerTheme, toggleDiner]);
 
   return <AdminThemeContext.Provider value={value}>{children}</AdminThemeContext.Provider>;
 }
@@ -99,6 +125,17 @@ export function AdminThemeToggle({ className }: { className?: string }) {
     >
       {theme === 'light' ? <Moon size={14} /> : <Sun size={14} />}
       {next === 'dark' ? 'Dark' : 'Light'}
+    </button>
+  );
+}
+
+/** Round icon switch for the diner menu header. */
+export function DinerThemeToggle({ className }: { className?: string }) {
+  const { dinerTheme, toggleDiner } = useAdminTheme();
+  const light = dinerTheme === 'light';
+  return (
+    <button type="button" onClick={toggleDiner} aria-label={light ? 'Switch to dark theme' : 'Switch to light theme'} className={className}>
+      {light ? <Moon size={19} /> : <Sun size={19} />}
     </button>
   );
 }

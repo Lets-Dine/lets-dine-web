@@ -23,6 +23,8 @@ import { useSessionOrders } from '../state/SessionOrdersContext';
 import { usePageTitle } from '../state/usePageTitle';
 import { useToast } from '../state/ToastContext';
 import { PAGE, SPLIT } from './Cart';
+import { UpsellStrip } from '../components/UpsellStrip';
+import { useCart } from '../state/CartContext';
 import { useRestaurant } from './RestaurantLayout';
 import { ErrorScreen, TopBar } from './Shell';
 
@@ -41,6 +43,7 @@ export function OrderStatus() {
   const navigate = useNavigate();
   const toast = useToast();
   const { orders, rememberOrder } = useSessionOrders();
+  const cart = useCart();
 
   const [error, setError] = useState<Error | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -93,6 +96,7 @@ export function OrderStatus() {
   }
 
   const cancelled = order.status === 'CANCELLED';
+  const nudge = IS_LIVE_API && order.orderType === 'DINE_IN' && !session.endedAt && ['ACCEPTED', 'PREPARING', 'READY'].includes(order.status);
   const pendingReviews = reviewableItems(order);
   const canReview = needsReview(order);
   const summary = itemStatusSummary(order);
@@ -272,6 +276,22 @@ export function OrderStatus() {
                 </button>
               </div>
             </div>
+          )}
+
+          {/* A table whose food is on its way is the moment to ask "anything else?" — the add goes in as a new order. */}
+          {nudge && (
+            <>
+              <UpsellStrip
+                title="Anything else for the table?"
+                source="order_nudge"
+                basis={orders.filter((o) => o.status !== 'CANCELLED').flatMap((o) => o.items.filter((i) => i.status !== 'CANCELLED').map((i) => i.dishId))}
+              />
+              {cart.count > 0 && (
+                <Link to={`${base}/cart`} className={cx(BTN_FLAME, 'mt-3 w-full lg:w-auto')}>
+                  Review &amp; order · {cart.count} {cart.count === 1 ? 'item' : 'items'}
+                </Link>
+              )}
+            </>
           )}
 
           <div className="flex flex-col gap-2.5 pt-6 lg:flex-row">

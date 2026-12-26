@@ -685,7 +685,7 @@ function Terminal({
       floorId: target.kind === 'FLOOR' ? target.floor.id : undefined,
       customer: guest && guestShown ? { phone: guest.phone, name: guest.name } : undefined,
       deliveryAddress: isDelivery ? address.trim() : undefined,
-      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, quantity: l.qty, variantId: l.variantId ?? undefined, addOnIds: l.addOnIds, comboChoices: l.comboChoices })),
+      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, quantity: l.qty, variantId: l.variantId ?? undefined, addOnIds: l.addOnIds, comboChoices: l.comboChoices, upsellSource: ticket.upsellSourceOf(l.dish.id) })),
       floorVisitorName: target.kind === 'FLOOR' && spot.trim() ? spot.trim() : undefined,
     };
     const payload = JSON.stringify(input);
@@ -791,7 +791,7 @@ function Terminal({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-      <DishMenu pos menu={menu} busy={busy} counts={ticket.counts} lines={ticket.draft} onPick={pickDish} onQty={changeQty} autoFocusSearch={false} />
+      <DishMenu pos menu={menu} busy={busy} counts={ticket.counts} lines={ticket.draft} onPick={pickDish} onQty={changeQty} onSuggest={(d) => ticket.markSuggested(d.id)} autoFocusSearch={false} />
 
       <aside className="m-3 flex max-h-[48dvh] min-h-0 shrink-0 flex-col overflow-hidden rounded-2xl bg-surface ring-1 ring-hairline ring-inset lg:mt-0 lg:max-h-none lg:w-97.5">
         <div className="grid gap-2 p-3">

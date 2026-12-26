@@ -256,7 +256,7 @@ export function NewOrderComposer({ onClose }: { onClose: () => void }) {
       type: kind,
       tableId: kind === 'TABLE' ? table?.id : undefined,
       floorId: kind === 'FLOOR' ? floor?.id : undefined,
-      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, quantity: l.qty, variantId: l.variantId ?? undefined, addOnIds: l.addOnIds, comboChoices: l.comboChoices, note: l.note.trim() || undefined })),
+      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, quantity: l.qty, variantId: l.variantId ?? undefined, addOnIds: l.addOnIds, comboChoices: l.comboChoices, note: l.note.trim() || undefined, upsellSource: ticket.upsellSourceOf(l.dish.id) })),
       customer: guest && !lockedTo ? { phone: guest.phone.trim(), name: guest.name.trim() } : undefined,
       floorVisitorName: kind === 'FLOOR' && spot.trim() ? spot.trim() : undefined,
       deliveryAddress: kind === 'DELIVERY' ? address.trim() : undefined,
@@ -602,6 +602,7 @@ export function NewOrderComposer({ onClose }: { onClose: () => void }) {
         lines={ticket.draft}
         onPick={ticket.pick}
         onQty={ticket.changeQty}
+        onSuggest={(d) => ticket.markSuggested(d.id)}
         heading={
           <div className="px-4 pb-1 pt-5 sm:px-6">
             {back && <BackLink {...back} />}

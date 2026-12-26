@@ -2,7 +2,7 @@ import { takeApproval } from './approval';
 import { currentBuyer } from './buyer';
 import type { BilledItem, BillLine, DeliveryChannel, PaymentRefund, PaymentStatus, PaymentTender, OrderTicket, Reservation, ReservationStatus, ServiceKind, ServiceRequest, SplitLine, WeeklyHours } from '../domain/types';
 import type { AddOnDraft, DishDraft, ItemOptions, DishVariantDraft, SettingsPatch, StaffDraft, UploadSignature, UploadTarget } from './admin';
-import type { AnalyticsReport, DateRange } from '../domain/analyticsReport';
+import type { AnalyticsReport, DateRange, WaiterRow } from '../domain/analyticsReport';
 import type { BranchPerformance, OrderComparison, Period, RevenueComparison, RevenueTrend, TopSellingDish, TrendPeriod } from '../domain/adminMetrics';
 import { STATUS_ORDER, nextItemStatus } from '../domain/orderStatus';
 import type {
@@ -1435,12 +1435,17 @@ export interface StaffOrderInput {
   type: 'TABLE' | 'FLOOR' | 'DELIVERY' | 'PICKUP' | 'QUICK';
   tableId?: string;
   floorId?: string;
-  lines: { dishId: string; quantity: number; variantId?: string; addOnIds: string[]; comboChoices?: { slot: number; dishId: string }[]; note?: string }[];
+  lines: { dishId: string; quantity: number; variantId?: string; addOnIds: string[]; comboChoices?: { slot: number; dishId: string }[]; note?: string; upsellSource?: 'waiter_chip' }[];
   customer?: { phone: string; name: string };
   /** Floor only — the cabin/room/spot to bring it to. */
   floorVisitorName?: string;
   deliveryAddress?: string;
   deliveryNote?: string;
+}
+
+/** What this branch's diners order together (`dishId -> dishIds`, strongest first). A failure just means no suggestions. */
+export async function fetchPairings(): Promise<Record<string, string[]>> {
+  return apiRequest<Record<string, string[]>>('/restaurant/menu/pairings', { headers: authHeaders() }).catch(() => ({}));
 }
 
 /** Staff placing an order at the till. A free table is seated on the way; the order goes straight to the kitchen. */
@@ -1980,6 +1985,12 @@ export async function fetchAnalyticsReport(period: Period, branchId?: string, ra
   return apiRequest<AnalyticsReport>(`/restaurant/analytics/report?period=${period}${custom}&trend=range${branchParam(branchId)}`, {
     headers: authHeaders(),
   });
+}
+
+/** Staff leaderboard for the same window the Analytics page is showing. */
+export async function fetchWaiterLeaderboard(period: Period, branchId?: string, range?: DateRange): Promise<WaiterRow[]> {
+  const custom = range ? `&from=${range.from}&to=${range.to}` : '';
+  return apiRequest<WaiterRow[]>(`/restaurant/analytics/waiters?period=${period}${custom}${branchParam(branchId)}`, { headers: authHeaders() });
 }
 
 /** §31 — order count for the period against the whole of the one before it. */

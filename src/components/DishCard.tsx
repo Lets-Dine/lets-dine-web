@@ -14,7 +14,7 @@ import { cx } from './ui';
 import { Plus } from './icons';
 
 /** Compact add control: one tap the first time, a stepper after that. Dishes with add-ons or a required variant open a quick-add sheet right here instead of a blind quick-add. */
-function AddControl({
+export function AddControl({
   dish,
   onQuickAdd,
   tone = 'solid',

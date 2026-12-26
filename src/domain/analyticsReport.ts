@@ -29,6 +29,31 @@ export interface ReportDish {
   recommendRate: number | null;
 }
 
+/** What suggestions added: the cart strip, the waiter's "ask about" chips, the post-order "anything else?". */
+export interface UpsellReport {
+  /** Orders with at least one suggested item, and those items' count and value. */
+  orders: number;
+  items: number;
+  revenue: Minor;
+  /** Share of all orders (0..1) that carried a suggested item, and the same for the period before; null with no orders. */
+  attachRate: number | null;
+  previousAttachRate: number | null;
+  bySource: { source: string; orders: number; items: number; revenue: Minor }[];
+}
+
+/** What one staff member put on orders: lines they added at the till or to a table. Diners' own orders have no staff member. */
+export interface WaiterRow {
+  memberId: string;
+  name: string;
+  orders: number;
+  items: number;
+  revenue: Minor;
+  /** Orders where one of their lines was a suggested item, and those lines. */
+  upsellOrders: number;
+  upsellItems: number;
+  upsellRevenue: Minor;
+}
+
 export interface AnalyticsReport {
   period: Period;
   /** ISO instants; the window every figure below covers. */
@@ -56,6 +81,7 @@ export interface AnalyticsReport {
     worstRated: ReportDish[];
     reorder: ReportDish[];
   };
+  upsell: UpsellReport;
 }
 
 /** Whole local days, `from` and `to` inclusive, as "YYYY-MM-DD". */
@@ -158,6 +184,8 @@ export function buildReportFromOrders(
       .slice(0, LIMIT)
       .map((t) => ({ tableId: t.tableId, name: t.name, orders: t.orders, revenue: t.revenue, averageMinutes: t.avgMinutes })),
     prep: prepTime(orders, from, to),
+    // The offline demo has no suggestions to attribute.
+    upsell: { orders: 0, items: 0, revenue: 0, attachRate: null, previousAttachRate: null, bySource: [] },
     dishes: {
       mostOrdered: performance
         .filter((d) => d.units > 0)

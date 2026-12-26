@@ -19,6 +19,7 @@ import { Clock, Plate, Plus, Receipt, Search, X } from '../components/icons';
 import { CallStaff } from '../components/CallStaff';
 import { useRestaurant } from './RestaurantLayout';
 import { EmptyState } from './Shell';
+import { DinerThemeToggle } from '../state/AdminTheme';
 
 /** Diner never sees this twice — dismissing it (or adding a first dish) retires it for good. */
 const GUIDE_DISMISSED_KEY = 'DINER_GUIDE_DISMISSED';
@@ -156,11 +157,12 @@ export function Menu() {
           )}
           <span className="absolute inset-0 bg-grain" aria-hidden />
           <span
-            className="absolute inset-0 bg-[linear-gradient(to_top,var(--color-bg)_2%,rgb(16_13_11/0.86)_26%,rgb(16_13_11/0.25)_62%,rgb(16_13_11/0.5)_100%)]"
+            className="absolute inset-0 bg-[linear-gradient(to_top,var(--color-bg)_2%,rgb(var(--scrim)/0.86)_26%,rgb(var(--scrim)/0.25)_62%,rgb(var(--scrim)/0.5)_100%)]"
             aria-hidden
           />
         </div>
 
+        <DinerThemeToggle className={cx(ICON_BTN, 'absolute right-16 top-[calc(12px+var(--safe-t))]')} />
         <Link
           to={`${base}/orders`}
           aria-label="Your orders this visit"
@@ -254,7 +256,7 @@ export function Menu() {
       {/* ── Sticky search + categories ──────────────────────────── */}
       <div
         className={cx(
-          'sticky top-0 z-50 pb-2 pt-[calc(10px+var(--safe-t))] transition-shadow duration-200',
+          'sticky top-0 z-50 pb-1.5 pt-[calc(6px+var(--safe-t))] transition-shadow duration-200',
           GLASS,
           scrolled && 'shadow-[0_1px_0_var(--color-hairline),0_14px_26px_-22px_rgb(0_0_0/0.95)]',
         )}
@@ -263,14 +265,14 @@ export function Menu() {
           <div
             className={cx(
               'grid grid-cols-[1fr_auto] items-center gap-2.5 overflow-hidden transition-all duration-200 ease-out-quart',
-              scrolled ? 'mb-2 max-h-9 opacity-100' : 'max-h-0 opacity-0',
+              scrolled ? 'mb-1 max-h-6 opacity-100' : 'max-h-0 opacity-0',
             )}
           >
-            <b className="truncate text-[15px] font-semibold tracking-tight lg:text-lg">{menu.restaurant.name}</b>
+            <b className="truncate text-[14px] font-semibold tracking-tight lg:text-lg">{menu.restaurant.name}</b>
             <RatingPill rating={menu.restaurant.avgRating} count={menu.restaurant.ratingCount} />
           </div>
 
-          <div className="relative flex h-11.5 items-center rounded-full bg-surface-2 ring-1 ring-hairline ring-inset transition-shadow duration-200 focus-within:ring-[1.5px] focus-within:ring-flame-2/35 focus-within:shadow-[0_0_0_5px_rgb(255_138_61/0.1)] lg:max-w-md">
+          <div className="relative flex h-10 items-center rounded-full bg-surface-2 ring-1 ring-hairline ring-inset transition-shadow duration-200 focus-within:ring-[1.5px] focus-within:ring-flame-2/35 focus-within:shadow-[0_0_0_5px_rgb(255_138_61/0.1)] lg:max-w-md">
             <Search size={17} className="absolute left-4 text-ink-3" />
             <input
               type="search"
@@ -305,7 +307,7 @@ export function Menu() {
           </p>
 
           {!results && (
-            <div className={cx(RAIL, 'mt-2.5 lg:hidden')} ref={chipRailRef}>
+            <div className={cx(RAIL, 'mt-1.5 lg:hidden')} ref={chipRailRef}>
               {menu.categories.map((c, i) => (
                 <button
                   key={c.id}

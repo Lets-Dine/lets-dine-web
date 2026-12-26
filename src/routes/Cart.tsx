@@ -10,6 +10,7 @@ import type { AddOn, CartLine, Dish, Menu } from '../domain/types';
 import { haptic } from '../platform/haptics';
 import { DishImage, QuantityStepper } from '../components/Bits';
 import { QuickAddSheet } from '../components/QuickAddSheet';
+import { UpsellStrip } from '../components/UpsellStrip';
 import { BTN, BTN_FLAME, BTN_SIZE, EYEBROW, GLASS, SHELL, cx } from '../components/ui';
 import { MapPin, Plus } from '../components/icons';
 import { useCart } from '../state/CartContext';
@@ -395,6 +396,7 @@ export function Cart() {
             <Plus size={16} />
             Add more dishes
           </Link>
+          <UpsellStrip />
         </div>
 
         {/* ── Bill ────────────────────────────────────────────── */}

@@ -1,6 +1,7 @@
 import type { CreateOrderInput, DeliverySessionResult, StartDeliverySessionInput } from './client';
 import type { ReviewDraft } from './client';
 import type { AddOn, CartLine, Customer, DeliveryChannel, DietaryType, DiningSession, DiningTable, Dish, DishRail, DishStats, DishVariant, Floor, Menu, MenuCategory, Order, Payment, PaymentMethod, PublicBranch, PublicReview, Restaurant, Review, RunningOffer, ServiceKind, WeeklyHours, PublicReservation, ReservationCreated, ReservationRequest } from '../domain/types';
+import { clearUpsell, upsellSources } from '../domain/upsellAttribution';
 import { apiRequest } from './http';
 import type { Paginated } from './http';
 import { getSocket, joinRoom } from './socket';
@@ -819,6 +820,12 @@ export async function getHighlights(restaurantSlug: string, currency: string): P
   return rails.map((rail) => ({ ...rail, dishes: rail.dishes.map((d) => toDish(d, currency)) }));
 }
 
+/** What this branch's diners order together, for the cart's upsell strip. A failure just means no suggestions. */
+export async function getPairings(restaurantSlug: string, branchId?: string): Promise<Record<string, string[]>> {
+  const query = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
+  return apiRequest<Record<string, string[]>>(`/public/restaurants/${encodeURIComponent(restaurantSlug)}/pairings${query}`).catch(() => ({}));
+}
+
 /** A reservation request. It waits for the restaurant to confirm it; nothing is booked yet. */
 export async function createReservation(restaurantSlug: string, input: ReservationRequest): Promise<ReservationCreated> {
   return apiRequest(`/public/restaurants/${encodeURIComponent(restaurantSlug)}/reservations`, { method: 'POST', body: JSON.stringify(input) });
@@ -918,6 +925,7 @@ export async function createOrder({
   customer,
   floorVisitorName,
 }: CreateOrderInput): Promise<Order> {
+  const upsold = upsellSources();
   const order = await apiRequest<ApiOrder>('/orders', {
     method: 'POST',
     headers: {
@@ -932,6 +940,7 @@ export async function createOrder({
         variantId: line.variantId ?? undefined,
         addOnIds: line.addOnIds,
         comboChoices: line.comboChoices,
+        upsellSource: upsold[line.dishId],
       })),
       deliveryAddress: deliveryAddress || undefined,
       deliveryLatitude: deliveryLocation?.lat,
@@ -942,6 +951,7 @@ export async function createOrder({
       floorVisitorName: floorVisitorName?.trim() || undefined,
     }),
   });
+  clearUpsell();
   return toOrder(order);
 }
 

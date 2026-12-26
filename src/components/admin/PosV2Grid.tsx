@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { formatMoney } from '../../domain/money';
 import { matchDishes } from '../../domain/posBoard';
 import type { Dish, Menu, MenuCategory } from '../../domain/types';
@@ -45,6 +45,7 @@ export function PosGrid({
   onLess,
   searchRef,
   listRef,
+  extra,
 }: {
   menu: Menu;
   categories: MenuCategory[];
@@ -68,6 +69,8 @@ export function PosGrid({
   searchRef: RefObject<HTMLInputElement | null>;
   /** Held by the terminal: its arrow keys read the real column count off this element. */
   listRef: RefObject<HTMLUListElement | null>;
+  /** A row between the category chips and the dishes (the waiter's "Ask about"). */
+  extra?: ReactNode;
 }) {
   // Arrowing off the bottom of the viewport has to bring the tile with it, or the cursor is a rumour.
   useEffect(() => {
@@ -140,6 +143,7 @@ export function PosGrid({
           ))}
         </div>
 
+        {extra}
         <p className="sr-only" role="status">
           {matches.length} dish{matches.length === 1 ? '' : 'es'}
         </p>

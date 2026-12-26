@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { fetchAnalyticsReport, ordersSince } from '../../api/staff';
+import { fetchAnalyticsReport, fetchWaiterLeaderboard, ordersSince } from '../../api/staff';
 import { funnel } from '../../domain/analytics';
 import { localStamp, ordersCsv } from '../../domain/analyticsExtras';
 import type { CategoryShare, PrepTime } from '../../domain/analyticsExtras';
 import { WORST_RATING_BELOW } from '../../domain/analyticsReport';
-import type { AnalyticsReport, ReportDish } from '../../domain/analyticsReport';
+import type { AnalyticsReport, ReportDish, UpsellReport, WaiterRow } from '../../domain/analyticsReport';
 import { PERIOD_LABEL, feedbackSummary } from '../../domain/adminMetrics';
 import type { Period } from '../../domain/adminMetrics';
 import { formatMoney } from '../../domain/money';
@@ -49,6 +49,8 @@ export function Analytics() {
     () => fetchAnalyticsReport(staff, period, staff.branchId, range),
     [staff, period, range?.from, range?.to],
   );
+  // Beside the report, so a slow or failed leaderboard never holds the page back.
+  const team = useAsync(() => fetchWaiterLeaderboard(period, staff.branchId, range), [staff, period, range?.from, range?.to]);
   const currency = menu.restaurant.currency;
   const feedback = useMemo(() => feedbackSummary(menu.dishes), [menu.dishes]);
   const { dishDecisionRate } = funnel();
@@ -174,6 +176,14 @@ export function Analytics() {
 
         <Section title="How people order" note="Share of orders, by type" delay={180}>
           <OrderTypes rows={report.orderTypes} currency={currency} />
+        </Section>
+
+        <Section title="Suggestions" note="Orders where a diner or waiter added a suggested dish" delay={190}>
+          <Upsell upsell={report.upsell} currency={currency} />
+        </Section>
+
+        <Section title="Team" note="Lines each person added at the till or to a table. Diners' own orders aren't counted." delay={195}>
+          <Team rows={team.data ?? []} currency={currency} loading={team.loading && !team.data} />
         </Section>
 
         <Section title="Floor and kitchen" note="How service is running" delay={200}>
@@ -770,6 +780,122 @@ function OrderTypes({ rows, currency }: { rows: AnalyticsReport['orderTypes']; c
         );
       })}
     </ul>
+  );
+}
+
+const UPSELL_LABEL: Record<string, string> = {
+  cart_strip: 'In the cart',
+  order_nudge: 'After ordering',
+  waiter_chip: 'Waiter suggestions',
+};
+
+function Upsell({ upsell, currency }: { upsell: UpsellReport; currency: string }) {
+  if (upsell.orders === 0) {
+    return <p className="py-6 text-sm text-ink-3">No suggested dishes have been added in this period yet.</p>;
+  }
+  const rate = upsell.attachRate === null ? null : Math.round(upsell.attachRate * 100);
+  const before = upsell.previousAttachRate === null ? null : Math.round(upsell.previousAttachRate * 100);
+  const diff = rate !== null && before !== null ? rate - before : null;
+  const top = Math.max(...upsell.bySource.map((r) => r.revenue), 1);
+  return (
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,260px)_1fr]">
+      <div>
+        <p className="text-[12.5px] font-semibold text-ink-3">Attach rate</p>
+        <p className={cx(DISPLAY, 'text-[44px] leading-none tracking-[-0.03em] tnum')}>{rate === null ? '–' : `${rate}%`}</p>
+        <p className="mt-1.5 text-[12.5px] text-ink-3 tnum">
+          {diff === null ? 'Nothing to compare with yet' : diff === 0 ? 'Same as the period before' : `${diff > 0 ? '+' : '-'}${Math.abs(diff)} points vs the period before`}
+        </p>
+        <p className="mt-4 text-[13.5px] tnum">
+          {upsell.orders.toLocaleString()} {upsell.orders === 1 ? 'order' : 'orders'} · {upsell.items.toLocaleString()} {upsell.items === 1 ? 'item' : 'items'}
+        </p>
+        <p className="text-[13.5px] font-semibold tnum">{formatMoney(upsell.revenue, currency)} added</p>
+      </div>
+      <ul className="flex flex-col gap-4">
+        {upsell.bySource.map((row) => (
+          <li key={row.source}>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-[14px] font-semibold">{UPSELL_LABEL[row.source] ?? row.source}</span>
+              <span className="text-[14px] font-bold tnum">{formatMoney(row.revenue, currency)}</span>
+            </div>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-3">
+              <div className="h-full rounded-full bg-flame" style={{ width: `${Math.max(2, (row.revenue / top) * 100)}%` }} />
+            </div>
+            <p className="mt-1.5 text-[12.5px] text-ink-3 tnum">
+              {row.orders.toLocaleString()} {row.orders === 1 ? 'order' : 'orders'} · {row.items.toLocaleString()} {row.items === 1 ? 'item' : 'items'}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Fewer orders than this and a suggestion rate says more about luck than skill, so such a person sorts last by rate. */
+const RATE_MIN_ORDERS = 5;
+
+function Team({ rows, currency, loading }: { rows: WaiterRow[]; currency: string; loading: boolean }) {
+  const [by, setBy] = useState<'sales' | 'rate'>('sales');
+  const rate = (r: WaiterRow) => (r.orders > 0 ? r.upsellOrders / r.orders : 0);
+  const sorted = useMemo(
+    () =>
+      [...rows].sort((a, b) =>
+        by === 'sales'
+          ? b.revenue - a.revenue
+          : Number(b.orders >= RATE_MIN_ORDERS) - Number(a.orders >= RATE_MIN_ORDERS) || rate(b) - rate(a) || b.revenue - a.revenue,
+      ),
+    [rows, by],
+  );
+  if (loading) return <p className="py-6 text-sm text-ink-3">Loading…</p>;
+  if (rows.length === 0) {
+    return <p className="py-6 text-sm text-ink-3">Nobody has placed an order in this period yet. Orders placed from now on are credited to the person who typed them in.</p>;
+  }
+  return (
+    <div>
+      <div className="mb-3 flex justify-end">
+        <Segmented
+          value={by}
+          onChange={setBy}
+          label="Rank by"
+          options={[
+            { value: 'sales', label: 'Sales' },
+            { value: 'rate', label: 'Suggestions' },
+          ]}
+        />
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] text-left text-[13.5px]">
+          <thead className="text-[12px] text-ink-3">
+            <tr>
+              <th className="py-2 pr-3 font-semibold">Name</th>
+              <th className="px-3 py-2 text-right font-semibold">Orders</th>
+              <th className="px-3 py-2 text-right font-semibold">Sales added</th>
+              <th className="px-3 py-2 text-right font-semibold">Per order</th>
+              <th className="py-2 pl-3 text-right font-semibold">Suggested</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((r, i) => (
+              <tr key={r.memberId} className="border-t border-hairline tnum">
+                <td className="py-2.5 pr-3 font-semibold">
+                  <span className="mr-2 text-ink-4">{i + 1}</span>
+                  {r.name}
+                </td>
+                <td className="px-3 py-2.5 text-right">{r.orders.toLocaleString()}</td>
+                <td className="px-3 py-2.5 text-right">{formatMoney(r.revenue, currency)}</td>
+                <td className="px-3 py-2.5 text-right">{formatMoney(Math.round(r.revenue / r.orders), currency)}</td>
+                <td className="py-2.5 pl-3 text-right">
+                  {Math.round(rate(r) * 100)}%
+                  <span className="ml-1.5 text-[12px] text-ink-3">
+                    {r.upsellOrders} of {r.orders}
+                    {r.orders < RATE_MIN_ORDERS && ' · few orders'}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
 

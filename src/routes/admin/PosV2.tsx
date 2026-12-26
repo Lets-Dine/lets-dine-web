@@ -21,6 +21,7 @@ import { useHeldTickets } from '../../state/useHeldTickets';
 import type { HeldTicket } from '../../state/useHeldTickets';
 import { Avatar } from '../../components/admin/Avatar';
 import { DishOptionsDialog, isOrderable, orderableOptions } from '../../components/admin/DishOptionsDialog';
+import { AskAbout } from '../../components/admin/AskAbout';
 import { LineNote, useTicketDraft } from '../../components/admin/DishTilePicker';
 import { Empty, Loading, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { useOrderSheet } from '../../components/admin/OrderSheet';
@@ -913,7 +914,7 @@ function Terminal({
       floorId: target.kind === 'FLOOR' ? target.floor.id : undefined,
       customer: guest && guestShown ? { phone: guest.phone, name: guest.name } : undefined,
       deliveryAddress: isDelivery ? address.trim() : undefined,
-      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, quantity: l.qty, variantId: l.variantId ?? undefined, addOnIds: l.addOnIds, comboChoices: l.comboChoices, note: l.note.trim() || undefined })),
+      lines: ticket.draft.map((l) => ({ dishId: l.dish.id, quantity: l.qty, variantId: l.variantId ?? undefined, addOnIds: l.addOnIds, comboChoices: l.comboChoices, note: l.note.trim() || undefined, upsellSource: ticket.upsellSourceOf(l.dish.id) })),
       floorVisitorName: target.kind === 'FLOOR' && spot.trim() ? spot.trim() : undefined,
     };
     const payload = JSON.stringify(input);
@@ -1169,6 +1170,17 @@ function Terminal({
         onLess={lessOf}
         searchRef={searchRef}
         listRef={listRef}
+        extra={
+          <AskAbout
+            menu={menu}
+            dishIds={ticket.draft.map((l) => l.dish.id)}
+            busy={busy}
+            onAsk={(d) => {
+              pickDish(d);
+              ticket.markSuggested(d.id);
+            }}
+          />
+        }
       />
 
       <aside className="m-3 flex max-h-[52dvh] min-h-0 shrink-0 flex-col overflow-hidden rounded-2xl bg-surface ring-1 ring-hairline ring-inset lg:m-0 lg:max-h-none lg:w-100 lg:rounded-none lg:border-l lg:border-hairline lg:ring-0">

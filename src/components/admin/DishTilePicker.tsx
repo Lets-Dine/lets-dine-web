@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { type ComboChoice, choiceKey, choiceSlots, hasChoices, resolvedParts } from '../../domain/combo';
 import type { ReactNode } from 'react';
 import type { Dish, Menu } from '../../domain/types';
@@ -10,6 +10,7 @@ import { CHIP, CHIP_OFF, CHIP_ON, cx } from '../ui';
 import { isOrderable, orderableOptions } from './DishOptionsDialog';
 import type { DishSelection } from './DishOptionsDialog';
 import { PosDishTile } from './PosV2Grid';
+import { AskAbout } from './AskAbout';
 
 export interface TicketLine {
   key: string;
@@ -33,6 +34,10 @@ export interface DraftLine extends TicketLine {
 export function useTicketDraft(menu: Menu) {
   const [draft, setDraft] = useState<DraftLine[]>([]);
   const [configuring, setConfiguring] = useState<Dish | null>(null);
+  // Dishes added from the "Ask about" chips, so the placed order can say which sales a suggestion made.
+  const suggested = useRef(new Set<string>());
+  const markSuggested = (dishId: string) => void suggested.current.add(dishId);
+  const upsellSourceOf = (dishId: string) => (suggested.current.has(dishId) ? ('waiter_chip' as const) : undefined);
   const add = (dish: Dish, sel: Partial<DishSelection> = {}) => {
     const variantId = sel.variantId ?? null;
     const addOnIds = [...(sel.addOnIds ?? [])].sort();
@@ -90,6 +95,8 @@ export function useTicketDraft(menu: Menu) {
     counts,
     total,
     priceOf,
+    markSuggested,
+    upsellSourceOf,
   };
 }
 
@@ -194,6 +201,7 @@ export function DishMenu({
   heading,
   autoFocusSearch = true,
   pos = false,
+  onSuggest,
 }: {
   menu: Menu;
   busy: boolean;
@@ -209,6 +217,8 @@ export function DishMenu({
   autoFocusSearch?: boolean;
   /** POS terminal look: category chips and search share one row. */
   pos?: boolean;
+  /** Turns on the "Ask about" row; called with the dish when a suggestion is tapped, so the caller can attribute the sale. */
+  onSuggest?: (dish: Dish) => void;
 }) {
   const [query, setQuery] = useState('');
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -299,6 +309,18 @@ export function DishMenu({
             </button>
           ))}
         </div>
+      )}
+
+      {onSuggest && (
+        <AskAbout
+          menu={menu}
+          dishIds={lines.map((l) => l.dish.id)}
+          busy={busy}
+          onAsk={(d) => {
+            pick(d);
+            onSuggest(d);
+          }}
+        />
       )}
 
       <p className="sr-only" role="status">

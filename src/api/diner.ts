@@ -92,6 +92,11 @@ export function getHighlights(restaurantSlug: string, currency: string): Promise
   return IS_LIVE_API ? live.getHighlights(restaurantSlug, currency) : mock.getHighlights(restaurantSlug);
 }
 
+/** `dishId -> dishIds ordered with it most` for the cart's "People also add". The offline demo has no order history, so none. */
+export function getPairings(restaurantSlug: string, branchId?: string): Promise<Record<string, string[]>> {
+  return IS_LIVE_API ? live.getPairings(restaurantSlug, branchId) : Promise.resolve({});
+}
+
 /** A reservation request from the public page. It stays pending until the restaurant confirms it. */
 export function createReservation(restaurantSlug: string, input: ReservationRequest): Promise<ReservationCreated> {
   return IS_LIVE_API ? live.createReservation(restaurantSlug, input) : mock.createReservation(restaurantSlug, input);
