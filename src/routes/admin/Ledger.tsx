@@ -9,7 +9,7 @@ import {  MONEY_ACCOUNT_TYPE_LABEL } from '../../api/moneyAccounts';
 import { DatePicker } from '../../components/admin/DatePicker';
 import { ADMIN_BTN, ADMIN_GHOST, ADMIN_PRIMARY, ADMIN_QUIET, ADMIN_TINY, Confirm, DOCKET_CARD, Field, Loading, MoneyInput, PageTitle, Panel, Perforation, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { cx } from '../../components/ui';
-import { X } from '../../components/icons';
+import { ChevronRight, X } from '../../components/icons';
 import { clockTime, relativeTime } from '../../components/time';
 import { formatMoney } from '../../domain/money';
 import type { Minor, PaymentMethod } from '../../domain/types';
@@ -36,7 +36,7 @@ const COMPOSERS = [
 ] as const satisfies readonly { key: Panel; label: string; idle: string; on: string }[];
 
 const CATEGORY_HINTS = {
-  EXPENSE: ['Stock', 'Salaries', 'Rent', 'Utilities', 'Maintenance', 'Other'],
+  EXPENSE: ['Stock', 'Supplies', 'Salaries', 'Rent', 'Utilities', 'Maintenance', 'Other'],
   INCOME: ['Deposit', 'Cash top-up', 'Supplier refund', 'Other'],
 };
 
@@ -109,6 +109,7 @@ export function Ledger() {
   const [fromAccountId, setFromAccountId] = useState('');
   const [toAccountId, setToAccountId] = useState('');
   const [category, setCategory] = useState('');
+  const isStockExpense = panel === 'EXPENSE' && category.trim().toLowerCase() === 'stock';
   const [note, setNote] = useState('');
   const [txDate, setTxDate] = useState(() => new Date().toLocaleDateString('en-CA'));
   const [direction, setDirection] = useState<'DEPOSIT' | 'WITHDRAWAL'>('DEPOSIT');
@@ -206,6 +207,18 @@ export function Ledger() {
   const transferToList = direction === 'DEPOSIT' ? offCashAccounts : cashAccounts;
   const pickedFrom = transferFromList.find((a) => a.id === fromAccountId) ?? transferFromList[0] ?? null;
   const pickedTo = transferToList.find((a) => a.id === toAccountId) ?? transferToList[0] ?? null;
+  // What each end of a transfer holds on the books now. With no accounts at all, the drawer and bank totals stand in;
+  // with accounts but none on this side, it isn't known.
+  const heldNow = (a: { id: string } | null, isCash: boolean): Minor | null =>
+    a ? (expectedByAccount.get(a.id) ?? null) : live.length > 0 ? null : isCash ? s.closingExpected : s.bankExpected;
+  const fromIsCash = direction === 'DEPOSIT';
+  const fromName = pickedFrom?.name ?? (fromIsCash ? 'the drawer' : 'the bank');
+  const toName = pickedTo?.name ?? (fromIsCash ? 'the bank' : 'the drawer');
+  const fromNow = heldNow(pickedFrom, fromIsCash);
+  const toNow = heldNow(pickedTo, !fromIsCash);
+  // The drawer is the side counted at close, so say what it should hold once the move is in.
+  const drawerName = fromIsCash ? fromName : toName;
+  const drawerAfter = fromIsCash ? (fromNow === null ? null : fromNow - amount) : toNow === null ? null : toNow + amount;
 
   const submitExpense = async () => {
     if (panel !== 'INCOME' && panel !== 'EXPENSE' && panel !== 'TRANSFER') return;
@@ -424,37 +437,63 @@ export function Ledger() {
       </div>
 
       {panel === 'TRANSFER' && (
-        <Panel className="mt-3 animate-rise" variant="subtle" title="Move money" hint="Deposit cash into a bank or wallet, or withdraw back into a drawer. It isn't income or spend.">
-          <div className="space-y-3">
+        <LedgerDialog wide title="Move money" hint="Move money between your drawer and the bank. Your total stays the same." onClose={cancelComposer}>
+          <div className="space-y-4">
             <Segmented label="Direction" value={direction} onChange={setDirection} options={DIRECTIONS} />
-            {transferFromList.length > 0 && transferToList.length > 0 && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="From account">
+            {/* The whole move on one line: where it leaves, how much, where it lands, and what each side holds after. */}
+            <div className="grid gap-4 sm:grid-cols-[1fr_11rem_1fr] sm:items-start sm:gap-5">
+              <TransferEnd side="from" amount={amount} now={fromNow} money={money} name={fromName}>
+                {transferFromList.length > 0 && (
                   <Select
+                    aria-label="From account"
                     value={pickedFrom?.id ?? ''}
                     onChange={setFromAccountId}
                     options={transferFromList.map((a) => ({ value: a.id, label: `${a.name} · ${MONEY_ACCOUNT_TYPE_LABEL[a.type]}` }))}
                   />
+                )}
+              </TransferEnd>
+              <div className="flex flex-col gap-2">
+                <Field label="Amount">
+                  <MoneyInput key={`t${formKey}`} value={amount || ''} onChange={setAmount} currency={currency} />
                 </Field>
-                <Field label="To account">
+                <div aria-hidden className="flex items-center justify-center text-flame-2 sm:justify-start">
+                  <span className={cx('money-flow hidden h-0.5 flex-1 sm:block', amount > 0 && 'is-moving')} />
+                  <ChevronRight size={18} className="-ml-1 rotate-90 sm:rotate-0" />
+                </div>
+              </div>
+              <TransferEnd side="to" amount={amount} now={toNow} money={money} name={toName}>
+                {transferToList.length > 0 && (
                   <Select
+                    aria-label="To account"
                     value={pickedTo?.id ?? ''}
                     onChange={setToAccountId}
                     options={transferToList.map((a) => ({ value: a.id, label: `${a.name} · ${MONEY_ACCOUNT_TYPE_LABEL[a.type]}` }))}
                   />
-                </Field>
+                )}
+              </TransferEnd>
+            </div>
+            {amount > 0 && (
+              <div className="space-y-2 border-t border-hairline pt-3 text-[13px] leading-relaxed text-ink-2">
+                <p aria-live="polite">
+                  <b className="font-semibold text-ink tnum">{money(amount)}</b> leaves {fromName} and goes into {toName}. Your total money stays the same, so it isn't counted as income or spending.
+                  {drawerAfter !== null && (
+                    <>
+                      {' '}At close, count <b className="font-semibold text-ink tnum">{money(drawerAfter)}</b> in {drawerName}.
+                    </>
+                  )}
+                </p>
+                {fromNow !== null && amount > fromNow && (
+                  <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[12.5px] leading-snug text-amber-900">
+                    {fromName} should only have {money(Math.max(0, fromNow))} right now. Check the amount before you move it.
+                  </p>
+                )}
               </div>
             )}
-            <div className="grid gap-3 sm:grid-cols-[11rem_1fr]">
-              <Field label="Amount">
-                <MoneyInput key={`t${formKey}`} value={amount || ''} onChange={setAmount} currency={currency} />
-              </Field>
-              <Field label="Note">
-                <TextInput value={note} onChange={setNote} maxLength={300} placeholder="Optional" />
-              </Field>
-            </div>
+            <Field label="Note">
+              <TextInput value={note} onChange={setNote} maxLength={300} placeholder="Optional" />
+            </Field>
             <div className="flex flex-wrap items-center justify-end gap-3">
-              <button type="button" className={ADMIN_GHOST} onClick={() => setPanel(null)}>
+              <button type="button" className={ADMIN_GHOST} onClick={cancelComposer}>
                 Cancel
               </button>
               <button type="button" className={ADMIN_PRIMARY} disabled={busy || amount <= 0} onClick={submitExpense}>
@@ -462,7 +501,7 @@ export function Ledger() {
               </button>
             </div>
           </div>
-        </Panel>
+        </LedgerDialog>
       )}
 
       {(panel === 'INCOME' || panel === 'EXPENSE') && (
@@ -472,56 +511,74 @@ export function Ledger() {
           onClose={cancelComposer}
         >
           <div className="space-y-3">
-            {/* Two across, not three: a dialog is narrower than the page the three-column row was laid out for. */}
-            <div className="grid gap-3 sm:grid-cols-[10rem_1fr]">
-              <Field label="Amount">
-                <MoneyInput key={`e${formKey}${panel}`} value={amount || ''} onChange={setAmount} currency={currency} />
-              </Field>
-              <Field label="Category">
-                <Select value={category} onChange={setCategory} maxLength={60} allowNew placeholder={CATEGORY_HINTS[panel].slice(0, 3).join(', ')} options={CATEGORY_HINTS[panel].map((c) => ({ value: c, label: c }))} />
-              </Field>
-            </div>
-            {panel === 'EXPENSE' && category.trim().toLowerCase() === 'stock' && (suppliers.data?.length ?? 0) > 0 && (
-              <div className="grid gap-2 rounded-lg bg-surface-2/60 px-3 py-2.5 ring-1 ring-hairline ring-inset sm:grid-cols-[1fr_auto] sm:items-end">
-                <p className="text-[12.5px] text-ink-3 sm:col-span-2">Buying ingredients? Use Buy stock. It adds the stock and records the expense.</p>
-                <Field label="Buy from supplier">
-                  <Select value={buySupplier || suppliers.data![0].name} onChange={setBuySupplier} options={suppliers.data!.map((s) => ({ value: s.name, label: s.name }))} />
+            {/* Category leads; the rest of the form follows what it is. Stock is first in the list
+                and turns this into a purchase that goes through inventory, not a bare line on the tape. */}
+            <Field label={panel === 'INCOME' ? 'What is this money for?' : 'What did you spend on?'}>
+              <Select
+                value={category}
+                onChange={setCategory}
+                maxLength={60}
+                allowNew
+                placeholder="Choose a category"
+                options={CATEGORY_HINTS[panel].map((c) => ({ value: c, label: c === 'Stock' ? 'Stock or Ingredients' : c }))}
+              />
+            </Field>
+            {category.trim() && (
+              <>
+                <Field label={isStockExpense ? 'Bill total (optional)' : 'Amount'}>
+                  <MoneyInput key={`e${formKey}${panel}`} value={amount || ''} onChange={setAmount} currency={currency} />
                 </Field>
-                <button type="button" className={ADMIN_GHOST} onClick={() => setBuying(true)}>
-                  Buy stock
-                </button>
-              </div>
-            )}
-            <Field label="Note">
-              <TextInput value={note} onChange={setNote} maxLength={300} placeholder="Optional" />
-            </Field>
-            <Field label="Transaction date" hint="When it actually happened. Leave as today unless logging a missed entry.">
-              <DatePicker value={txDate} onChange={setTxDate} max={today} clearable={false} />
-            </Field>
-            {isPastDate && (
-              <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[12.5px] leading-snug text-amber-900">
-                {isBeforeLastClose
-                  ? "This day is already closed. It will show on that day's reports, but it will also change today's cash count."
-                  : "This is a past date. It will show on that day's reports."}
-              </p>
-            )}
-            {live.length > 0 ? (
-              <Field label={panel === 'INCOME' ? 'Into account' : 'From account'}>
-                <Select
-                  value={pickedAccount?.id ?? ''}
-                  onChange={setAccountId}
-                  options={live.map((a) => ({ value: a.id, label: `${a.name} · ${MONEY_ACCOUNT_TYPE_LABEL[a.type]}` }))}
-                />
-              </Field>
-            ) : (
-              <Segmented label={panel === 'INCOME' ? 'Received as' : 'Paid with'} value={method} onChange={setMethod} options={METHODS} />
+                {isStockExpense ? (
+                  <div className="grid gap-2 rounded-lg bg-surface-2/60 px-3 py-2.5 ring-1 ring-hairline ring-inset">
+                    <p className="text-[12.5px] text-ink-3">
+                      Next, choose what you bought. We'll add it to your stock and save the expense.{' '}
+                      <button type="button" className="underline underline-offset-2" onClick={() => setCategory('Supplies')}>
+                        Not an ingredient? Save as a normal expense
+                      </button>
+                    </p>
+                    {(suppliers.data?.length ?? 0) > 0 && (
+                      <Field label="Buy from supplier">
+                        <Select value={buySupplier || suppliers.data![0].name} onChange={setBuySupplier} options={suppliers.data!.map((s) => ({ value: s.name, label: s.name }))} />
+                      </Field>
+                    )}
+                  </div>
+                ) : (
+                  // A stock purchase asks for its own date, account and credit in the purchase sheet; everything else asks here.
+                  <>
+                    <Field label="Note">
+                      <TextInput value={note} onChange={setNote} maxLength={300} placeholder="Optional" />
+                    </Field>
+                    <Field label="Transaction date" hint="When it actually happened. Leave as today unless logging a missed entry.">
+                      <DatePicker value={txDate} onChange={setTxDate} max={today} clearable={false} />
+                    </Field>
+                    {isPastDate && (
+                      <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[12.5px] leading-snug text-amber-900">
+                        {isBeforeLastClose
+                          ? "This day is already closed. It will show on that day's reports, but it will also change today's cash count."
+                          : "This is a past date. It will show on that day's reports."}
+                      </p>
+                    )}
+                    {live.length > 0 ? (
+                      <Field label={panel === 'INCOME' ? 'Into account' : 'From account'}>
+                        <Select
+                          value={pickedAccount?.id ?? ''}
+                          onChange={setAccountId}
+                          options={live.map((a) => ({ value: a.id, label: `${a.name} · ${MONEY_ACCOUNT_TYPE_LABEL[a.type]}` }))}
+                        />
+                      </Field>
+                    ) : (
+                      <Segmented label={panel === 'INCOME' ? 'Received as' : 'Paid with'} value={method} onChange={setMethod} options={METHODS} />
+                    )}
+                  </>
+                )}
+              </>
             )}
             <div className="flex flex-wrap items-center justify-end gap-3 pt-1">
               <button type="button" className={ADMIN_GHOST} onClick={cancelComposer}>
                 Cancel
               </button>
-              <button type="button" className={ADMIN_PRIMARY} disabled={busy || amount <= 0 || !category.trim()} onClick={submitExpense}>
-                {panel === 'INCOME' ? 'Add income' : 'Add expense'}
+              <button type="button" className={ADMIN_PRIMARY} disabled={busy || !category.trim() || (!isStockExpense && amount <= 0)} onClick={isStockExpense ? () => setBuying(true) : submitExpense}>
+                {panel === 'INCOME' ? 'Add income' : isStockExpense ? 'Next' : 'Add expense'}
               </button>
             </div>
           </div>
@@ -532,6 +589,8 @@ export function Ledger() {
         <PurchaseSheet
           supplier={buySupplier || suppliers.data?.[0]?.name || ''}
           currency={currency}
+          cost={amount}
+          arrivedOn={txDate}
           onClose={() => setBuying(false)}
           onSaved={() => {
             reload();
@@ -641,7 +700,7 @@ export function Ledger() {
  * reason and then changes what the day holds, so it takes the screen while it is being answered: the tape behind it
  * stays the thing being read against, instead of something the form pushes off the bottom.
  */
-function LedgerDialog({ title, hint, onClose, children }: { title: string; hint: string; onClose: () => void; children: ReactNode }) {
+function LedgerDialog({ title, hint, onClose, children, wide }: { title: string; hint: string; onClose: () => void; children: ReactNode; /** Room for a side-by-side layout, like the transfer's from → to row. */ wide?: boolean }) {
   const panel = useRef<HTMLDivElement>(null);
   const titleId = useId();
   // The parent passes a fresh onClose every render, so the key listener reads it through a ref and focus is taken once.
@@ -650,9 +709,9 @@ function LedgerDialog({ title, hint, onClose, children }: { title: string; hint:
     onCloseRef.current = onClose;
   });
   useEffect(() => {
-    // Straight into the amount: it is what the cashier opened this to type, and it is the first field.
+    // Straight into the first typing field. Not a dropdown: focusing one opens its menu, and the category should wait to be chosen.
     const returnTo = document.activeElement as HTMLElement | null;
-    (panel.current?.querySelector('input') ?? panel.current)?.focus();
+    (panel.current?.querySelector<HTMLElement>('input:not([role="combobox"])') ?? panel.current)?.focus();
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCloseRef.current();
     window.addEventListener('keydown', onKey);
     return () => {
@@ -666,7 +725,7 @@ function LedgerDialog({ title, hint, onClose, children }: { title: string; hint:
       <div
         ref={panel}
         tabIndex={-1}
-        className="animate-pop max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-surface p-5 text-ink shadow-deep ring-1 ring-hairline ring-inset outline-none sm:p-6"
+        className={cx('animate-pop max-h-[88vh] w-full overflow-y-auto', wide ? 'max-w-2xl' : 'max-w-lg', 'rounded-3xl bg-surface p-5 text-ink shadow-deep ring-1 ring-hairline ring-inset outline-none sm:p-6')}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -850,6 +909,39 @@ export function FlowDialog({ flow, lines, total, money, onClose }: { flow: Flow;
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/** One end of a transfer: which account, what it holds now, and what it will hold once the money has moved. */
+function TransferEnd({ side, name, now, amount, money, children }: { side: 'from' | 'to'; name: string; now: Minor | null; amount: Minor; money: (v: Minor) => string; children?: ReactNode }) {
+  const delta = side === 'from' ? -amount : amount;
+  const after = now === null ? null : now + delta;
+  return (
+    <div className="min-w-0">
+      <Field label={side === 'from' ? 'From' : 'To'}>
+        {children ?? <p className="py-2 text-[15px] font-semibold capitalize">{name.replace(/^the /, '')}</p>}
+      </Field>
+      <dl className="mt-3 space-y-1.5 text-[13px]">
+        <div className="flex items-baseline justify-between gap-3">
+          <dt className="text-ink-3">Has now</dt>
+          <dd className="font-semibold tnum text-ink-2">{now === null ? 'Not known' : money(now)}</dd>
+        </div>
+        <div className="flex items-baseline justify-between gap-3">
+          <dt className="text-ink-3">After</dt>
+          <dd className="text-right">
+            <span className={cx('font-display block text-[20px] leading-tight font-black tnum transition-colors', amount > 0 ? 'text-ink' : 'text-ink-3')}>
+              {after === null ? (amount > 0 ? `${side === 'from' ? '−' : '+'}${money(amount)}` : '—') : money(after)}
+            </span>
+            {amount > 0 && after !== null && (
+              <span className={cx('block text-[12px] font-semibold tnum', side === 'from' ? 'text-berry' : 'text-mint-ink')}>
+                {side === 'from' ? '−' : '+'}
+                {money(amount)}
+              </span>
+            )}
+          </dd>
+        </div>
+      </dl>
     </div>
   );
 }

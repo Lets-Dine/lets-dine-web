@@ -320,6 +320,7 @@ interface ApiOrder {
   deliveryCustomerName?: string | null;
   deliveryNote?: string | null;
   floorVisitorName?: string | null;
+  createdByName?: string | null;
   floorName?: string | null;
   customerName?: string | null;
   customerPhone?: string | null;
@@ -586,6 +587,7 @@ function toOrder(api: ApiOrder): Order {
     floorName: api.floorName ?? null,
     customerName: api.customerName ?? null,
     customerPhone: api.customerPhone ?? null,
+    createdByName: api.createdByName ?? null,
   };
 }
 

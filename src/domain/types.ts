@@ -535,6 +535,8 @@ export interface Order {
   restaurantId: string;
   /** DINE_IN vs. DELIVERY — everything table/address-shaped branches on this. */
   orderType: OrderType;
+  /** The staff member who placed it (name at the time); null when the guest ordered from their own phone. */
+  createdByName?: string | null;
   /** Null for a delivery order. */
   tableId: string | null;
   /** Null for a delivery order. */

@@ -513,6 +513,15 @@ export function Select<T extends string>({
     setOpen(true);
   }
 
+  // The click that opens the menu shouldn't drop a caret on mouseup and undo the selection made on open.
+  const keepSelection = useRef(false);
+
+  /** Open on the current value with its text selected, so typing replaces it. Not for opening by typing. */
+  function openSelected() {
+    openAt(options.findIndex((option) => option.value === value));
+    requestAnimationFrame(() => box.current?.select());
+  }
+
   function pick(next: T) {
     onChange(next);
     setQuery(null);
@@ -522,14 +531,14 @@ export function Select<T extends string>({
   function onKey(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
-      if (!open) return openAt(options.findIndex((option) => option.value === value));
+      if (!open) return openSelected();
       const next = e.key === 'ArrowDown' ? Math.min(shown.length - 1, cursor + 1) : Math.max(0, cursor - 1);
       setActive(next);
       menu.current?.children[next]?.scrollIntoView({ block: 'nearest' });
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (open && shown[cursor]) pick(shown[cursor].value);
-      else if (!open) openAt(options.findIndex((option) => option.value === value));
+      else if (!open) openSelected();
     } else if (e.key === 'Escape' && open) {
       e.preventDefault();
       setQuery(null);
@@ -587,13 +596,17 @@ export function Select<T extends string>({
         placeholder={shownLabel || placeholder || 'Choose'}
         maxLength={maxLength}
         onMouseDown={() => {
-          if (!open) openAt(options.findIndex((option) => option.value === value));
-        }}
-        onFocus={(e) => {
           if (open) return;
-          openAt(options.findIndex((option) => option.value === value));
-          const field = e.currentTarget;
-          requestAnimationFrame(() => field.select());
+          keepSelection.current = true;
+          openSelected();
+        }}
+        onMouseUp={(e) => {
+          if (!keepSelection.current) return;
+          keepSelection.current = false;
+          e.preventDefault();
+        }}
+        onFocus={() => {
+          if (!open) openSelected();
         }}
         onChange={(e) => {
           setQuery(e.target.value);

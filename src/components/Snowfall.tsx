@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 
-// Seasonal: remove <Snowfall /> from App.tsx after the holidays.
+// Seasonal: shown only when VITE_CHRISTMAS=on (see App.tsx). Off by default.
 const FLAKES = 80;
 const GLYPHS = ['❄', '❅', '❆', '•'];
 

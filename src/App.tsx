@@ -211,7 +211,7 @@ function CategoriesPage() {
 function AppRoutes() {
   return (
     <>
-      <Snowfall />
+      {import.meta.env?.VITE_CHRISTMAS === 'on' && <Snowfall />}
       <Navigation />
       <QueryClientProvider client={queryClient}>
       <ToastProvider>

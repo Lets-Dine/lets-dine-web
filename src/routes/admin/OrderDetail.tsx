@@ -622,7 +622,8 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
             <p className="mt-3 text-[14px] text-ink-3 tnum">
               <span className="font-mono text-ink-2">{order.reference}</span>
               {kind !== place && ` · ${kind}`}
-              {seat && ` · ${seat}`} · placed {clock(order.createdAt)}, {relativeTime(order.createdAt)}
+              {seat && ` · ${seat}`} · placed {clock(order.createdAt)}, {relativeTime(order.createdAt)} by{' '}
+              <span className="text-ink-2">{order.createdByName ?? 'the guest'}</span>
             </p>
             {sentence && <p className="mt-4 text-[clamp(17px,2vw,20px)] font-medium leading-snug text-ink-2 tnum">{sentence}</p>}
             {focus && <FocusRibbon focus={focus} className="mt-3 inline-flex rounded-full px-3 py-1.5" />}

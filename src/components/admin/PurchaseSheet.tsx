@@ -20,21 +20,21 @@ const localDay = () => new Date().toLocaleDateString('en-CA');
  * owed. It is the same delivery as on the Stock page, with the supplier already filled in. "Add
  * another" keeps the sheet open for the next item on the same bill.
  */
-export function PurchaseSheet({ supplier, currency, ingredientId: preselected, onClose, onSaved }: { supplier: string; currency: string; /** Start on this ingredient instead of the first. */ ingredientId?: string; onClose: () => void; onSaved: () => void }) {
+export function PurchaseSheet({ supplier, currency, ingredientId: preselected, cost: startCost = 0, arrivedOn: startDay, onClose, onSaved }: { supplier: string; currency: string; /** Start with this total already typed (kept until it is changed). */ cost?: Minor; /** Start on this arrival day (YYYY-MM-DD). */ arrivedOn?: string; /** Start on this ingredient instead of the first. */ ingredientId?: string; onClose: () => void; onSaved: () => void }) {
   const { busy, run } = useCommand();
   const ingredients = useIngredients();
   const prices = useAsync(() => fetchAllSupplierPrices(supplier).catch(() => []), [supplier]);
   const accounts = useMoneyAccounts();
   const [ingredientId, setIngredientId] = useState(preselected ?? '');
   const [qty, setQty] = useState<number | ''>('');
-  const [cost, setCost] = useState<Minor>(0);
+  const [cost, setCost] = useState<Minor>(startCost);
   // Once the price is typed by hand it is left alone; until then it follows the last price and the quantity.
-  const [priceTyped, setPriceTyped] = useState(false);
+  const [priceTyped, setPriceTyped] = useState(startCost > 0);
   const [onCredit, setOnCredit] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>('CASH');
   const [accountId, setAccountId] = useState('');
   const today = localDay();
-  const [arrivedOn, setArrivedOn] = useState(today);
+  const [arrivedOn, setArrivedOn] = useState(startDay || today);
   const [expiresOn, setExpiresOn] = useState('');
   // Remounting clears the quantity and price boxes, which keep their own text.
   const [round, setRound] = useState(0);

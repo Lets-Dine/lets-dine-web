@@ -285,6 +285,7 @@ interface ApiOrder {
   deliveryNote?: string | null;
   floorVisitorName?: string | null;
   floorName?: string | null;
+  createdByName?: string | null;
 }
 
 /* ── Mappers ───────────────────────────────────────────────────── */
@@ -496,6 +497,7 @@ function toOrder(api: ApiOrder): Order {
     deliveryNote: api.deliveryNote ?? null,
     floorVisitorName: api.floorVisitorName ?? null,
     floorName: api.floorName ?? null,
+    createdByName: api.createdByName ?? null,
   };
 }
 
