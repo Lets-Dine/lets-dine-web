@@ -21,10 +21,12 @@ import { fetchProfitLoss } from '../../api/finance';
 import { IS_LIVE_API } from '../../api/http';
 import { useAuth, useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
+import { useStaffRoster } from '../../state/queries';
 import { useNow } from '../../state/useNow';
 import { Change, Loading, Segmented } from '../../components/admin/kit';
 import { useCountUp } from '../../components/admin/profile';
 import { LowStockPanel } from '../../components/admin/LowStockPanel';
+import { StaffBoardPanel } from '../../components/admin/StaffBoardPanel';
 import { useOrderSheet } from '../../components/admin/OrderSheet';
 import { PassCardV2 } from '../../components/admin/PassCardV2';
 import { RevenueTrendChart } from '../../components/admin/RevenueTrendChart';
@@ -77,6 +79,9 @@ export function DashboardV2() {
   // Spend and purchases are the finance books, so they follow that permission (and the live API: the mock has no books).
   const branchId = staff.branchId;
   const showSpend = IS_LIVE_API && allows('finance:view') && !!branchId;
+  // One login on many devices usually means a team sharing it — worth a word to whoever manages the roster.
+  const roster = useStaffRoster(allows('settings:view'));
+  const shared = (roster.data ?? []).filter((m) => m.likelyShared);
   const todayRange = report.data?.range;
   const spend = useAsync(async () => {
     if (!showSpend || !todayRange) return notYet();
@@ -315,6 +320,23 @@ export function DashboardV2() {
           </>
         )}
       </section>
+
+      {shared.length > 0 && (
+        <p className="mb-14 max-w-[70ch] animate-rise text-[14px] leading-relaxed text-ink-3">
+          <span className="font-semibold text-gold-ink">
+            {shared.length === 1
+              ? `${shared[0].id === staff.id ? 'Your' : `${shared[0].name}'s`} login was used on ${shared[0].recentDeviceCount} devices this week.`
+              : `${shared.length} logins look shared across several devices this week.`}
+          </span>{' '}
+          Give each person their own account, so every order, void and discount shows who did it.{' '}
+          <Link to="/admin/staff" className="font-semibold text-flame-1 transition-opacity hover:opacity-80">
+            Open staff →
+          </Link>
+        </p>
+      )}
+
+      {/* Re-read as tickets come and go, so a shift sees the race move. */}
+      <StaffBoardPanel memberId={staff.id} refreshKey={queue.reduce((latest, order) => (order.updatedAt > latest ? order.updatedAt : latest), String(queue.length))} />
 
       <LowStockPanel plain />
 

@@ -4,7 +4,7 @@ import { BRANCHES_ENABLED, ROLES_ENABLED, createStaffMember } from '../../api/st
 import { IS_LIVE_API } from '../../api/http';
 import { ROLE_LABEL, ROLE_SCOPE } from '../../domain/permissions';
 import { phoneError } from '../../domain/phone';
-import type { BranchRef, StaffRole } from '../../domain/types';
+import type { BranchRef, StaffMember, StaffRole } from '../../domain/types';
 import { useAuth, useStaff } from '../../state/AuthContext';
 import { ADMIN_GHOST, Empty, Field, Loading, PageTitle, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { Avatar, AvatarPicker } from '../../components/admin/Avatar';
@@ -14,6 +14,7 @@ import { FOOT_PRIMARY, SHEET_FOOT, Sheet } from '../../components/admin/Sheet';
 import { SheetHeader } from '../../components/admin/delivery';
 import { Plus } from '../../components/icons';
 import { DISPLAY, cx } from '../../components/ui';
+import { signedInLabel } from '../../components/time';
 import { useBranches, useCustomRoles, useStaffRoster } from '../../state/queries';
 
 const ROLE_OPTIONS: { value: StaffRole; label: string }[] = [
@@ -25,6 +26,19 @@ const ROLE_OPTIONS: { value: StaffRole; label: string }[] = [
 /** Most access first: the page reads as who runs the place, then who works it. */
 const GROUP_ORDER: StaffRole[] = ['OWNER', 'MANAGER', 'STAFF'];
 const GROUP_TITLE: Record<StaffRole, string> = { OWNER: 'Owners', MANAGER: 'Managers', STAFF: 'Staff' };
+
+/** Small and amber, not red: it is a hint that a team shares one login, not proof of anything. */
+export function SharedLoginTag({ member }: { member: StaffMember }) {
+  if (!member.likelyShared) return null;
+  return (
+    <span
+      title={`Signed in on ${member.recentDeviceCount} devices this week`}
+      className="ml-2 inline-block rounded-full bg-gold/16 px-2 py-0.5 align-middle font-sans text-[11.5px] font-semibold text-gold-ink"
+    >
+      Shared login?
+    </span>
+  );
+}
 
 /**
  * §50 — who's on the team. Adding someone is owner-only, the same gate as
@@ -104,6 +118,7 @@ export function Staff() {
                           <p className={cx(DISPLAY, 'truncate text-[21px]')}>
                             {member.name}
                             {mine && <span className="ml-2 font-sans text-[13px] font-normal text-flame-2">You</span>}
+                            <SharedLoginTag member={member} />
                           </p>
                           <p className="mt-0.5 truncate text-[13.5px] text-ink-3">{member.email}</p>
                           {member.phone && <p className="mt-0.5 text-[13.5px] text-ink-3 tnum">{member.phone}</p>}
@@ -115,6 +130,7 @@ export function Staff() {
                               )}
                             </p>
                           )}
+                          {signedInLabel(member.lastSignInAt) && <p className="mt-0.5 text-[12.5px] text-ink-4">{signedInLabel(member.lastSignInAt)}</p>}
                           {pickBranches && (
                             <p className="mt-0.5 text-[12.5px] text-ink-4">
                               {member.role === 'OWNER' ? 'All branches' : (member.branchIds ?? []).map(branchName).join(' · ') || 'No branch'}

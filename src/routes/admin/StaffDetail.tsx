@@ -18,6 +18,7 @@ import { reduced } from '../../components/admin/profile';
 import { Check, ChevronLeft, ChevronRight } from '../../components/icons';
 import { DISPLAY, cx } from '../../components/ui';
 import { useBranches, useStaffRoster } from '../../state/queries';
+import { signedInLabel } from '../../components/time';
 
 const ROLES: StaffRole[] = ['OWNER', 'MANAGER', 'STAFF'];
 
@@ -187,7 +188,14 @@ function StaffEditor({ member, canEdit, branchList, onSaved }: { member: StaffMe
             <span className="font-semibold text-ink-2">{ROLE_LABEL[member.role]}</span>
             <span className="truncate">{member.email}</span>
             {pickBranches && <span>{member.role === 'OWNER' ? 'All branches' : was.map(branchName).join(' · ') || 'No branch'}</span>}
+            {signedInLabel(member.lastSignInAt) && <span>{signedInLabel(member.lastSignInAt)}</span>}
           </p>
+          {member.likelyShared && (
+            <p className="mt-3 max-w-[62ch] text-[13.5px] leading-relaxed text-gold-ink">
+              This login was used on {member.recentDeviceCount} devices in the last 7 days. If several people share it, give each their own
+              account so orders, voids and discounts show who did them.
+            </p>
+          )}
         </div>
       </header>
 

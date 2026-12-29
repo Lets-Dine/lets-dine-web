@@ -641,6 +641,10 @@ export interface StaffMember {
   customRoleName?: string | null;
   grantedPermissions?: Permission[];
   revokedPermissions?: Permission[];
+  /** Roster reads only: when they last signed in (null = never), and whether the login looks shared across many devices. */
+  lastSignInAt?: string | null;
+  recentDeviceCount?: number;
+  likelyShared?: boolean;
 }
 
 /** A restaurant-defined role: a name and the permissions it holds. */

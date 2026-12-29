@@ -11,6 +11,12 @@ export function relativeTime(iso: string): string {
   return `${Math.round(days / 30)}mo ago`;
 }
 
+/** "Signed in 3h ago" / "Never signed in"; null where the roster carries no sign-in data (the offline demo). */
+export function signedInLabel(lastSignInAt: string | null | undefined): string | null {
+  if (lastSignInAt === undefined) return null;
+  return lastSignInAt ? `Signed in ${relativeTime(lastSignInAt)}` : 'Never signed in';
+}
+
 export function clockTime(iso: string): string {
   return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 }

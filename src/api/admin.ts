@@ -174,9 +174,9 @@ function record(
   return { ...store, audit: [entry, ...store.audit].slice(0, AUDIT_LIMIT) };
 }
 
-export async function listAudit(actor: StaffMember, limit = 80, offset = 0): Promise<{ rows: AuditEntry[]; count: number }> {
+export async function listAudit(actor: StaffMember, limit = 80, offset = 0, subjects?: string[]): Promise<{ rows: AuditEntry[]; count: number }> {
   authorize(actor, 'audit:view');
-  const audit = readStore().audit;
+  const audit = subjects ? readStore().audit.filter((entry) => subjects.includes(entry.subject)) : readStore().audit;
   return { rows: audit.slice(offset, offset + limit), count: audit.length };
 }
 

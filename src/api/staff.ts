@@ -483,8 +483,14 @@ export function setReservationStatus(actor: StaffMember, id: string, status: Exc
 }
 
 /** §51 — every management action, most recent first. */
-export function listAudit(actor: StaffMember, limit = 80, offset = 0): Promise<{ rows: AuditEntry[]; count: number }> {
-  return IS_LIVE_API ? live.listAudit(limit, offset) : mock.listAudit(actor, limit, offset);
+export function listAudit(actor: StaffMember, limit = 80, offset = 0, subjects?: string[]): Promise<{ rows: AuditEntry[]; count: number }> {
+  return IS_LIVE_API ? live.listAudit(limit, offset, subjects) : mock.listAudit(actor, limit, offset, subjects);
+}
+
+/** Top staff by orders taken and suggestions sold. Demo mode has no per-person attribution, so it shows an empty board. */
+export function fetchStaffBoard(period: live.StaffBoardPeriod): Promise<live.StaffBoards> {
+  const empty = { top: [], me: { rank: null, value: 0, behindBy: null } };
+  return IS_LIVE_API ? live.fetchStaffBoard(period) : Promise.resolve({ period, orders: empty, suggestions: empty });
 }
 
 /** §31 — settled-payment revenue for the period against the whole of the one before it. */

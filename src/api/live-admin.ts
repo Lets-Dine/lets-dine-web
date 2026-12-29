@@ -272,6 +272,9 @@ interface ApiStaffMember {
   grantedPermissions?: Permission[];
   revokedPermissions?: Permission[];
   permissions?: Permission[];
+  lastSignInAt?: string | null;
+  recentDeviceCount?: number;
+  likelyShared?: boolean;
 }
 
 interface ApiAuditLog {
@@ -498,6 +501,9 @@ function toStaffMember(api: ApiStaffMember): StaffMember {
     grantedPermissions: api.grantedPermissions ?? [],
     revokedPermissions: api.revokedPermissions ?? [],
     ...(api.permissions && { permissions: api.permissions }),
+    lastSignInAt: api.lastSignInAt ?? null,
+    recentDeviceCount: api.recentDeviceCount ?? 0,
+    likelyShared: api.likelyShared ?? false,
   };
 }
 
@@ -632,10 +638,26 @@ export function toPayment(api: ApiPayment): Payment {
 
 /* ── Auth ──────────────────────────────────────────────────────── */
 
+/** A random id this browser keeps, so the owner can see one login signed in on many devices. Omitted when storage is blocked. */
+function deviceId(): string | undefined {
+  try {
+    const key = 'feastox.deviceId';
+    let id = localStorage.getItem(key);
+    if (!id) {
+      id = crypto.randomUUID();
+      localStorage.setItem(key, id);
+    }
+    return id;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function signIn(email: string, pin: string, branchId?: string): Promise<StaffMember> {
+  const device = deviceId();
   const session = await apiRequest<ApiAuthSession>('/auth/staff/sign-in', {
     method: 'POST',
-    body: JSON.stringify({ email: email.trim(), pin: pin.trim(), ...(branchId && { branchId }) }),
+    body: JSON.stringify({ email: email.trim(), pin: pin.trim(), ...(branchId && { branchId }), ...(device && { deviceId: device }) }),
   });
   storeToken(session.accessToken);
   return toStaff(session.profile);
@@ -1947,13 +1969,15 @@ export function subscribeToBilled(onBilled: (sessionId: string) => void, onResyn
 /* ── Audit log ─────────────────────────────────────────────────── */
 
 /** §51 — every management action, most recent first, 80 at a time (or 20 as the audit log page scrolls). */
-export async function listAudit(limit = 80, offset = 0): Promise<{ rows: AuditEntry[]; count: number }> {
+export async function listAudit(limit = 80, offset = 0, subjects?: string[]): Promise<{ rows: AuditEntry[]; count: number }> {
   const params = new URLSearchParams({
     offset: String(offset),
     limit: String(limit),
     sortBy: 'createdAt',
     sortOrder: 'desc',
   });
+  // Exact subjects, e.g. one order's history: its own entries plus its visit's and its bills'.
+  for (const subject of subjects ?? []) params.append('subject', subject);
   const page = await apiRequest<Paginated<ApiAuditLog>>(`/restaurant/audit-logs?${params.toString()}`, {
     headers: authHeaders(),
   });
@@ -2020,6 +2044,23 @@ export async function fetchTopSellingDishes(startDate?: string, endDate?: string
   return apiRequest<TopSellingDish[]>(`/restaurant/analytics/top-dishes${qs ? `?${qs}` : ''}`, {
     headers: authHeaders(),
   });
+}
+
+export type StaffBoardPeriod = 'today' | 'week';
+export interface StaffBoard {
+  top: { memberId: string; name: string; rank: number; value: number }[];
+  /** `rank` null until the viewer is on the board; `behindBy` is the gap to the next place up, null at #1. */
+  me: { rank: number | null; value: number; behindBy: number | null };
+}
+export interface StaffBoards {
+  period: StaffBoardPeriod;
+  orders: StaffBoard;
+  suggestions: StaffBoard;
+}
+
+/** The team's own leaderboard for the branch being worked in — open to every staff member, no revenue. */
+export async function fetchStaffBoard(period: StaffBoardPeriod): Promise<StaffBoards> {
+  return apiRequest<StaffBoards>(`/restaurant/analytics/staff-board?period=${period}`, { headers: authHeaders() });
 }
 
 /** One row per branch the caller may see, highest revenue first — the cross-branch comparison. */

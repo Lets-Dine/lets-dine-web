@@ -145,6 +145,13 @@ export const Info = ({ size = 16, className }: IconProps) => (
   </svg>
 );
 
+export const Help = ({ size = 16, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <circle cx="12" cy="12" r="8.5" />
+    <path d="M9.6 9.4a2.5 2.5 0 0 1 4.85.85c0 1.65-2.45 2.2-2.45 3.6M12 16.6h.01" />
+  </svg>
+);
+
 export const Printer = ({ size = 16, className }: IconProps) => (
   <svg {...base(size)} className={className}>
     <path d="M7 9V3.5h10V9" />

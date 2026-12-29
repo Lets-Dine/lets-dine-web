@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { IS_LIVE_API } from '../../api/http';
-import { addItemsToOrder, addItemsToTable, fetchOrder, listPayments, listTables, moveOrderItem, reprintKitchenTickets } from '../../api/staff';
+import { addItemsToOrder, addItemsToTable, fetchOrder, listAudit, listPayments, listTables, moveOrderItem, reprintKitchenTickets } from '../../api/staff';
 import { formatMoney } from '../../domain/money';
 import { STATUS_LABEL, billableItems, canChangeCustomer, focusMap, unpaidTotal } from '../../domain/orderStatus';
-import type { Order, OrderItem, OrderStatus, Payment } from '../../domain/types';
+import type { AuditEntry, Order, OrderItem, OrderStatus, Payment } from '../../domain/types';
 import type { DeliveryAssignment } from '../../domain/delivery';
 import { ChevronDown, ChevronLeft, Contact, Plus, Printer, RupeeCoin, X } from '../../components/icons';
 import { QuantityStepper } from '../../components/Bits';
@@ -320,6 +320,15 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
   const bills = useAsync(
     () => (allows('payments:view') && billed ? listPayments(staff, 0, 50, { sessionId: order.sessionId }).then((p) => p.rows) : Promise.resolve([] as Payment[])),
     [staff, order.sessionId, billed, order.status, order.updatedAt],
+  );
+  // Who removed, discounted, cancelled or refunded what on this order — for whoever may read the audit log.
+  const billIds = (bills.data ?? []).map((p) => p.id).join(',');
+  const activity = useAsync(
+    () =>
+      allows('audit:view')
+        ? listAudit(staff, 50, 0, [`Order ${order.reference}`, `Session ${order.sessionId}`, ...(billIds ? billIds.split(',').map((id) => `Payment ${id}`) : [])]).then((page) => page.rows)
+        : Promise.resolve([] as AuditEntry[]),
+    [staff, order.reference, order.sessionId, billIds, order.updatedAt],
   );
   const { move, back, cancel, sheets, courierRun, courierLoading, live } = useOrderMoves(
     order,
@@ -815,6 +824,17 @@ function Page({ order, onApply, onResync }: { order: Order; onApply: (o: Order) 
               />
             )}
           </section>
+
+          {activity.data && activity.data.length > 0 && (
+            <section aria-label="Activity" className="grid gap-4">
+              <h2 className={cx(DISPLAY, 'text-[22px] leading-none')}>Activity</h2>
+              <ul className="divide-y divide-hairline rounded-2xl bg-surface px-5 py-1 ring-1 ring-hairline ring-inset">
+                {activity.data.map((entry) => (
+                  <ActivityRow key={entry.id} entry={entry} />
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
 
         {/* The bill, as one length of till roll: what it comes to, what has been paid against it, and what is left. */}
@@ -1065,5 +1085,22 @@ function Fact({ k, v }: { k: string; v: ReactNode }) {
       <dt className="text-[12.5px] text-ink-4">{k}</dt>
       <dd className="mt-1 font-medium wrap-break-word text-ink">{v}</dd>
     </div>
+  );
+}
+
+/** One audit entry on this order: who did it, what, and when — the name is the point. */
+function ActivityRow({ entry }: { entry: AuditEntry }) {
+  return (
+    <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-3">
+      <span className="text-[13.5px] font-semibold text-ink">{entry.actorName}</span>
+      <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-ink-4">{entry.action.replace(/_/g, ' ')}</span>
+      <span
+        className="ml-auto whitespace-nowrap text-[12px] text-ink-4 tnum"
+        title={new Date(entry.at).toLocaleString('en-GB', { hour12: true })}
+      >
+        {relativeTime(entry.at)}
+      </span>
+      {entry.detail && <span className="basis-full text-[13px] leading-snug text-ink-3">{entry.detail}</span>}
+    </li>
   );
 }

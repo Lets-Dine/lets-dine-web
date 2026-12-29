@@ -108,7 +108,7 @@ export const useMoneyAccounts = (enabled?: boolean) => useShared(MONEY_ACCOUNTS,
 export const usePaymentMethods = (enabled?: boolean) => useShared(PAYMENT_METHODS, enabled);
 export const useBranches = () => useShared(BRANCHES);
 export const useFloors = () => useShared(FLOORS);
-export const useStaffRoster = () => useShared(ROSTER);
+export const useStaffRoster = (enabled?: boolean) => useShared(ROSTER, enabled);
 export const useCustomRoles = () => useShared(ROLES);
 export const useSuppliers = () => useShared(SUPPLIERS);
 export const useIngredients = () => useShared(INGREDIENTS);
