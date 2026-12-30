@@ -72,13 +72,16 @@ const LANES: { value: Lane; label: string; statuses: OrderStatus[] | null }[] = 
 export function DashboardV2() {
   const staff = useStaff();
   const { menu, orders: queue, reloadOrders, applyOrder } = useDashboard();
-  // Today's numbers are the branch being worked in, so the tiles agree with the pass beneath them.
-  const revenue = useAsync(() => fetchRevenueComparison(staff, 'today', staff.branchId), [staff]);
-  const report = useAsync(() => fetchAnalyticsReport(staff, 'today', staff.branchId), [staff]);
   const { allows } = useAuth();
+  // Every figure, chart and ranking below the pass is analytics; without it they are neither fetched nor shown.
+  const seeAnalytics = allows('analytics:view');
+  // Today's numbers are the branch being worked in, so the tiles agree with the pass beneath them.
+  const revenue = useAsync(() => (seeAnalytics ? fetchRevenueComparison(staff, 'today', staff.branchId) : notYet()), [staff, seeAnalytics]);
+  const report = useAsync(() => (seeAnalytics ? fetchAnalyticsReport(staff, 'today', staff.branchId) : notYet()), [staff, seeAnalytics]);
   // Spend and purchases are the finance books, so they follow that permission (and the live API: the mock has no books).
+  // The profit-loss endpoint itself sits behind analytics:view, so both are needed.
   const branchId = staff.branchId;
-  const showSpend = IS_LIVE_API && allows('finance:view') && !!branchId;
+  const showSpend = IS_LIVE_API && seeAnalytics && allows('finance:view') && !!branchId;
   // One login on many devices usually means a team sharing it — worth a word to whoever manages the roster.
   const roster = useStaffRoster(allows('settings:view'));
   const shared = (roster.data ?? []).filter((m) => m.likelyShared);
@@ -92,7 +95,7 @@ export function DashboardV2() {
     const [now, before] = await Promise.all([ask(from, to), ask(from - (to - from), from)]);
     return { now, before };
   }, [staff, showSpend, todayRange?.from, todayRange?.to]);
-  const orderComparison = useAsync(() => fetchOrderComparison(staff, 'today', staff.branchId), [staff]);
+  const orderComparison = useAsync(() => (seeAnalytics ? fetchOrderComparison(staff, 'today', staff.branchId) : notYet()), [staff, seeAnalytics]);
   // Below the fold: these wait (still showing their loading state) until scrolled near.
   const [lowerNear, lowerRef] = useNearViewport();
   const [branchesNear, branchesRef] = useNearViewport();
@@ -105,7 +108,7 @@ export function DashboardV2() {
     [staff, loadedAt, lowerNear],
   );
   // The comparison across locations only means something with more than one to compare.
-  const compareBranches = BRANCHES_ENABLED && (staff.branches?.length ?? 0) > 1;
+  const compareBranches = seeAnalytics && BRANCHES_ENABLED && (staff.branches?.length ?? 0) > 1;
   const branchPerformance = useAsync(
     () => (!compareBranches ? Promise.resolve([]) : branchesNear ? fetchBranchPerformance() : notYet()),
     [staff, compareBranches, branchesNear],
@@ -274,6 +277,7 @@ export function DashboardV2() {
       </section>
 
       {/* ── Today: every figure in one row from tablet width up; two to a row on a phone ── */}
+      {seeAnalytics && (
       <section
         aria-label="Today"
         className={cx(
@@ -320,6 +324,7 @@ export function DashboardV2() {
           </>
         )}
       </section>
+      )}
 
       {shared.length > 0 && (
         <p className="mb-14 max-w-[70ch] animate-rise text-[14px] leading-relaxed text-ink-3">
@@ -372,6 +377,7 @@ export function DashboardV2() {
         </div>
       )}
 
+      {seeAnalytics && (
       <div ref={lowerRef} className="grid gap-x-12 gap-y-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <Block title="Selling today" aside="By dishes served">
           {topDishes.loading && !topDishes.data ? (
@@ -405,7 +411,9 @@ export function DashboardV2() {
           />
         </div>
       </div>
+      )}
 
+      {allows('reviews:view') && (
       <Block title="Feedback" aside="From verified diners">
         <div className="grid grid-cols-2 gap-y-6 lg:grid-cols-4 lg:divide-x lg:divide-hairline">
           <Quiet
@@ -430,6 +438,7 @@ export function DashboardV2() {
           />
         </div>
       </Block>
+      )}
 
       {orderSheet.sheet}
 
