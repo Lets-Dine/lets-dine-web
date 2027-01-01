@@ -43,14 +43,14 @@ function slotTitle(period: TrendPeriod, key: string): string {
 }
 
 /** Rounds the tallest point up to a tidy ceiling so the gridlines land on round numbers. */
-function niceCeiling(max: number): number {
+export function niceCeiling(max: number): number {
   const major = Math.max(max / 100, 1);
   const magnitude = 10 ** Math.floor(Math.log10(major));
   const step = [1, 2, 2.5, 5, 10].find((s) => s * magnitude >= major / 4) ?? 10;
   return Math.ceil(major / (step * magnitude)) * step * magnitude * 100;
 }
 
-function compact(minor: Minor): string {
+export function compact(minor: Minor): string {
   const major = minor / 100;
   if (major === 0) return '0';
   if (major >= 100_000) return `${+(major / 100_000).toFixed(1)}L`;

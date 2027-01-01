@@ -1,6 +1,6 @@
 import { phoneError } from '../../domain/phone';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { addSupplier } from '../../api/suppliers';
 import type { SupplierListItem } from '../../api/suppliers';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Field, Loading, PageTitle, Panel, TextInput, useCommand } from '../../components/admin/kit';
@@ -8,6 +8,7 @@ import { ChevronRight, Plus } from '../../components/icons';
 import { formatMoney } from '../../domain/money';
 import { useAuth } from '../../state/AuthContext';
 import { useDashboard } from './AdminLayout';
+import { SupplierLink } from './SupplierDetailV2';
 import { useSuppliers } from '../../state/queries';
 
 const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -23,6 +24,12 @@ export function Suppliers() {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [params] = useSearchParams();
+  const opened = params.get('supplier');
+  // However it closed (button, Esc, back), a payment or delivery inside may have moved what the cards show.
+  useEffect(() => {
+    if (opened) return list.reload;
+  }, [opened, list.reload]);
 
   const save = (draft: { name: string; phone: string }) =>
     void run('add', () => addSupplier({ ...draft, note: '' }), `${draft.name} saved`).then((ok) => {
@@ -98,13 +105,13 @@ export function Suppliers() {
 function SupplierCard({ s, currency, canSave, busy, onSave }: { s: SupplierListItem; currency: string; canSave: boolean; busy: boolean; onSave: () => void }) {
   return (
     <div className="flex h-full flex-col rounded-2xl bg-surface p-4 ring-1 ring-hairline ring-inset">
-      <Link to={`/admin/suppliers/${encodeURIComponent(s.name)}`} className="group flex items-start justify-between gap-2 rounded-lg">
+      <SupplierLink name={s.name} className="group flex items-start justify-between gap-2 rounded-lg">
         <span className="min-w-0">
           <span className="line-clamp-2 text-[15px] leading-snug font-semibold break-words">{s.name}</span>
           <span className="mt-0.5 block truncate text-[12.5px] text-ink-3">{s.phone || 'No phone saved'}</span>
         </span>
         <ChevronRight size={16} className="mt-0.5 shrink-0 text-ink-4 transition-move group-hover:text-ink" />
-      </Link>
+      </SupplierLink>
       <dl className="mt-4 grid grid-cols-2 gap-3 text-[12.5px]">
         <div>
           <dt className="text-ink-3">Deliveries</dt>

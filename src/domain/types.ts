@@ -730,6 +730,7 @@ export type AuditAction =
   | 'stock_taken'
   | 'stock_transferred'
   | 'loyalty_adjusted'
+  | 'supplier_balance_adjusted'
   | 'loyalty_program_updated';
 
 export type CustomerSegment = 'new' | 'regular' | 'lapsed' | 'occasional';

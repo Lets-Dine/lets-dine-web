@@ -9,7 +9,7 @@ import type { IngredientPrice, IssueKind, SupplierDelivery, SupplierDetail as De
 import { useUnsavedGuard } from '../../components/admin/UnsavedGuard';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, Field, Loading, MoneyInput, Segmented, Select, TextInput, useCommand } from '../../components/admin/kit';
 import { PagedSheet } from '../../components/admin/PagedSheet';
-import { PurchaseSheet } from '../../components/admin/PurchaseSheet';
+import { PurchaseDialog } from '../../components/admin/PurchaseDialog';
 import { ReturnSheet } from '../../components/admin/ReturnSheet';
 import { Tip } from '../../components/admin/Tip';
 import { Block, Num, reduced, useCountUp } from '../../components/admin/profile';
@@ -24,7 +24,7 @@ import { useMoneyAccounts } from '../../state/queries';
 
 const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
-const ISSUES: { kind: IssueKind; label: string; noun: string }[] = [
+export const ISSUES: { kind: IssueKind; label: string; noun: string }[] = [
   { kind: 'LATE', label: 'Late', noun: 'late' },
   { kind: 'SHORT', label: 'Short delivery', noun: 'short' },
   { kind: 'QUALITY', label: 'Poor quality', noun: 'poor quality' },
@@ -378,7 +378,7 @@ function Page({ item, reload }: { item: Detail; reload: () => void }) {
         </div>
       </div>
       {returning && <ReturnSheet supplier={item.name} delivery={returning} currency={currency} onClose={() => setReturning(null)} onSaved={reload} />}
-      {buying && <PurchaseSheet supplier={item.name} currency={currency} onClose={() => setBuying(false)} onSaved={reload} />}
+      {buying && <PurchaseDialog supplier={item.name} currency={currency} onClose={() => setBuying(false)} onSaved={reload} />}
       {modal === 'deliveries' && <PagedSheet title="Deliveries" load={loadDeliveries} onClose={() => setModal(null)} render={(rows) => <DeliveryTable rows={rows} currency={currency} onReturn={canManage ? startReturn : undefined} />} />}
       {modal === 'prices' && <PagedSheet title="Prices" load={loadPrices} onClose={() => setModal(null)} render={(rows) => <PriceList rows={rows} currency={currency} />} />}
     </div>
@@ -394,7 +394,7 @@ function ViewAll({ label, onClick }: { label: string; onClick: () => void }) {
 }
 
 /** Shared by the page's preview and the full list in the sheet. */
-function DeliveryTable({ rows, currency, onReturn, delay }: { rows: SupplierDelivery[]; currency: string; onReturn?: (d: SupplierDelivery) => void; delay?: number }) {
+export function DeliveryTable({ rows, currency, onReturn, delay }: { rows: SupplierDelivery[]; currency: string; onReturn?: (d: SupplierDelivery) => void; delay?: number }) {
   return (
     <div className="-mx-1 overflow-x-auto">
       <table className="w-full min-w-[420px] border-collapse text-left text-[14px]">
@@ -434,7 +434,7 @@ function DeliveryTable({ rows, currency, onReturn, delay }: { rows: SupplierDeli
   );
 }
 
-function PriceList({ rows, currency, delay }: { rows: IngredientPrice[]; currency: string; delay?: number }) {
+export function PriceList({ rows, currency, delay }: { rows: IngredientPrice[]; currency: string; delay?: number }) {
   return (
     <ol>
       {rows.map((p, i) => {

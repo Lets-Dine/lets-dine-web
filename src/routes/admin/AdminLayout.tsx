@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { SupplierModalHost } from './SupplierDetailV2';
 import type { ComponentType, ReactNode } from 'react';
 import { BRANCHES_ENABLED, STAFF_ORDERS_ENABLED, adminMenu, adminRestaurant, isSuspension, listQueue, subscribeToQueue, subscribeToTables } from '../../api/staff';
 import { IS_LIVE_API } from '../../api/http';
@@ -566,6 +567,7 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
                 <PrintAgent />
                 <ServiceRequests />
                 <Outlet />
+                <SupplierModalHost />
               </DashboardContext.Provider>
             ) : (
               <Loading label="Opening the dashboard…" />

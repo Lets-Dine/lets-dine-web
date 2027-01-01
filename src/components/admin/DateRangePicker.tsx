@@ -27,6 +27,7 @@ export function DateRangePicker({
   className,
   compact,
   clearable = true,
+  autoOpen = false,
   'aria-label': ariaLabel,
 }: {
   from: string;
@@ -41,6 +42,8 @@ export function DateRangePicker({
   compact?: boolean;
   /** Show the × that empties the range; off where a range is always needed. */
   clearable?: boolean;
+  /** Open the calendar as soon as the field appears, for a field shown because a range was just asked for. */
+  autoOpen?: boolean;
   'aria-label'?: string;
 }) {
   const panelId = useId();
@@ -79,6 +82,14 @@ export function DateRangePicker({
     locate();
     setOpen(true);
   }
+
+  // Mount only: a field that appears because someone just chose a custom range opens straight onto the calendar.
+  useLayoutEffect(() => {
+    // It measures the field to place the calendar, so it has to wait for the field to be laid out.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (autoOpen) show();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function close(refocus = true) {
     setOpen(false);

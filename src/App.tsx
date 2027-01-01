@@ -57,6 +57,7 @@ import { IngredientDetail } from './routes/admin/IngredientDetail';
 import { Inventory } from './routes/admin/Inventory';
 import { Suppliers } from './routes/admin/Suppliers';
 import { SupplierDetail } from './routes/admin/SupplierDetail';
+import { SupplierDetailV2 } from './routes/admin/SupplierDetailV2';
 import { Ledger } from './routes/admin/Ledger';
 import { LedgerCloses } from './routes/admin/LedgerCloses';
 import { LedgerHistory } from './routes/admin/LedgerHistory';
@@ -166,6 +167,11 @@ function Navigation() {
   }, [location.key, location.pathname, navigationType]);
 
   return null;
+}
+
+/** The original supplier page is the default; `?v=2` previews the redesigned one. */
+function SupplierDetailPage() {
+  return new URLSearchParams(useLocation().search).get('v') === '2' ? <SupplierDetailV2 /> : <SupplierDetail />;
 }
 
 /** The original dish page is the default; `?v=2` previews the redesigned one. */
@@ -320,7 +326,7 @@ function AppRoutes() {
                 <Route path="inventory/watchlist" element={<Watchlist />} />
                 <Route path="inventory/:ingredientId" element={<IngredientDetail />} />
                 <Route path="suppliers" element={<Suppliers />} />
-                <Route path="suppliers/:name" element={<SupplierDetail />} />
+                <Route path="suppliers/:name" element={<SupplierDetailPage />} />
                 <Route path="inventory/margins" element={<Navigate to="/admin/inventory/watchlist" replace />} />
                 <Route path="inventory/quality" element={<Navigate to="/admin/inventory/watchlist" replace />} />
                 <Route path="reviews" element={<Reviews />} />

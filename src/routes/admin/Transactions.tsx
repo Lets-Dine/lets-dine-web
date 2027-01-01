@@ -1,6 +1,7 @@
 import { shortDate, stampText } from '../../components/time';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { SupplierLink } from './SupplierDetailV2';
 import { listCustomers } from '../../api/customers';
 import { fetchTransactionSummary, fetchTransactions } from '../../api/finance';
 import type { Transaction, TransactionType } from '../../api/finance';
@@ -175,7 +176,13 @@ export function Transactions() {
                       {t.counterparty ? ` · ${t.counterparty.name}` : ''}
                       {t.dueDate ? ` · due ${shortDate(t.dueDate)}` : ''}
                       {' · '}
-                      <Link to={link.to} className="font-semibold text-flame underline underline-offset-2">{link.label}</Link>
+                      {t.type === 'PURCHASE' && t.counterparty ? (
+                        <SupplierLink name={t.counterparty.name} className="font-semibold text-flame underline underline-offset-2">
+                          {link.label}
+                        </SupplierLink>
+                      ) : (
+                        <Link to={link.to} className="font-semibold text-flame underline underline-offset-2">{link.label}</Link>
+                      )}
                     </span>
                   </span>
                   <span className="text-right text-[14px] font-semibold tnum">

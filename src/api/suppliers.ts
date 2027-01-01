@@ -22,6 +22,8 @@ export interface SupplierListItem extends DeliveryStats {
   note: string;
   /** Minor units still owed for credit deliveries. */
   owed: Minor;
+  /** Signed minor units: positive is to pay, negative is to collect. */
+  balance: Minor;
 }
 
 export interface SupplierDelivery {
@@ -32,6 +34,8 @@ export interface SupplierDelivery {
   unit: string;
   quantity: number;
   cost: Minor | null;
+  /** Minor units knocked off the price; `cost` is already net of it. */
+  discount: Minor;
   onCredit: boolean;
   /** What is left of this delivery (the most that can go back), and what returns from it have already refunded. */
   remaining: number;
@@ -55,8 +59,10 @@ export interface IngredientPrice {
 
 export interface SupplierPayment {
   id: string;
+  /** What came off the balance: negative for an adjustment that moved it toward paying. */
   amount: Minor;
   method: PaymentMethod;
+  kind: 'PAYMENT' | 'ADJUSTMENT';
   note: string;
   createdAt: string;
 }
@@ -111,6 +117,10 @@ export const updateSupplier = (id: string, patch: { phone?: string; note?: strin
 export const paySupplier = (draft: { supplier: string; amount: Minor; method: PaymentMethod; accountId?: string; note?: string }) =>
   apiRequest<{ id: string }>(`${BASE}/payments`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(draft) });
 
+/** Sets the balance by hand (signed: positive to pay, negative to collect, 0 resets), with its reason. No money moves, so the cash book is untouched. */
+export const adjustSupplierBalance = (draft: { supplier: string; balance: Minor; note: string }) =>
+  apiRequest<{ id: string }>(`${BASE}/adjustments`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(draft) });
+
 export const logSupplierIssue = (draft: { supplier: string; kind: IssueKind; note?: string }) =>
   apiRequest<{ id: string }>(`${BASE}/issues`, { method: 'POST', headers: authHeaders(), body: JSON.stringify(draft) });
 
@@ -132,12 +142,20 @@ export function priceLabel(unitCost: number, unit: string, currency: string): st
   return `${formatMoney(Math.round(unitCost * per.factor), currency)} per ${per.label}`;
 }
 
-/** Every ingredient price from this supplier, paging through all of them. */
-export async function fetchAllSupplierPrices(name: string): Promise<IngredientPrice[]> {
-  const out: IngredientPrice[] = [];
+async function pageAll<T>(load: (offset: number) => Promise<Page<T>>): Promise<T[]> {
+  const out: T[] = [];
   for (;;) {
-    const page = await fetchSupplierPrices(name, out.length);
+    const page = await load(out.length);
     out.push(...page.rows);
     if (page.rows.length === 0 || out.length >= page.count) return out;
   }
 }
+
+/** Every ingredient price from this supplier, paging through all of them. */
+export const fetchAllSupplierPrices = (name: string) => pageAll((offset) => fetchSupplierPrices(name, offset));
+
+/** Every delivery from this supplier, newest first. */
+// ponytail: pages 20 at a time on the client so v2 can sum any date range; swap for a server summary (sums + series per range) once suppliers reach hundreds of deliveries.
+export const fetchAllSupplierDeliveries = (name: string) =>
+  // A delivery added mid-paging shifts the offsets and repeats a row; keep each id once.
+  pageAll((offset) => fetchSupplierDeliveries(name, offset)).then((rows) => [...new Map(rows.map((d) => [d.id, d])).values()]);

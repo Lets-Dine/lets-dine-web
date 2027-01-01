@@ -18,7 +18,7 @@ import { useStaff } from '../../state/AuthContext';
 import { useAsync } from '../../state/useAsync';
 import { useDashboard } from './AdminLayout';
 import { useMoneyAccounts, useSuppliers } from '../../state/queries';
-import { PurchaseSheet } from '../../components/admin/PurchaseSheet';
+import { PurchaseDialog } from '../../components/admin/PurchaseDialog';
 
 const METHODS: { value: PaymentMethod; label: string }[] = [
   { value: 'CASH', label: 'Cash' },
@@ -586,7 +586,7 @@ export function Ledger() {
       )}
 
       {buying && (
-        <PurchaseSheet
+        <PurchaseDialog
           supplier={buySupplier || suppliers.data?.[0]?.name || ''}
           currency={currency}
           cost={amount}

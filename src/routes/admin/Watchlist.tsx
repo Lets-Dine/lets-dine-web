@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { SupplierLink } from './SupplierDetailV2';
 import { fetchMargins, fetchQuality, loadMarginTarget, saveMarginTarget } from '../../api/inventory';
 import type { DishMargin, LotQuality } from '../../api/inventory';
 import { ADMIN_GHOST, INPUT_BOX, Loading, PANEL, Segmented } from '../../components/admin/kit';
@@ -296,9 +297,9 @@ function SupplierLinks({ name, phone }: { name: string; phone: string }) {
   const link = 'inline-flex items-center gap-1 font-semibold text-docket-ink underline-offset-4 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-flame-2/60';
   return (
     <p className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
-      <Link to={`/admin/suppliers/${encodeURIComponent(name)}`} className={link}>
+      <SupplierLink name={name} className={link}>
         {name}
-      </Link>
+      </SupplierLink>
       {digits && (
         <>
           <a href={`tel:${digits}`} className={link}>

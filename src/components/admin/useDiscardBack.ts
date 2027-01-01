@@ -10,11 +10,18 @@ export function useDiscardBack(enabled = true) {
   useEffect(() => {
     if (!enabled) return;
     const hold = () => window.history.pushState(window.history.state, '');
-    hold();
-    window.addEventListener('popstate', hold);
+    // A tick late: React's dev double mount runs mount → cleanup → mount in one go, and an immediate
+    // push/back pair there left a stray entry behind, so the Back after closing did nothing.
+    let held = false;
+    const t = window.setTimeout(() => {
+      hold();
+      held = true;
+      window.addEventListener('popstate', hold);
+    });
     return () => {
+      window.clearTimeout(t);
       window.removeEventListener('popstate', hold);
-      window.history.back();
+      if (held) window.history.back();
     };
   }, [enabled]);
 }

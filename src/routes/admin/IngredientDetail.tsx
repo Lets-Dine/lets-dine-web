@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { SupplierLink } from './SupplierDetailV2';
 import {
   adjustStock,
   consumeStock,
@@ -22,7 +23,7 @@ import {
 import type { ConsumptionSource, Ingredient, IngredientSummary } from '../../api/inventory';
 import {  priceLabel } from '../../api/suppliers';
 import { ADMIN_GHOST, ADMIN_PRIMARY, Empty, Loading, Segmented, useCommand } from '../../components/admin/kit';
-import { PurchaseSheet } from '../../components/admin/PurchaseSheet';
+import { PurchaseDialog } from '../../components/admin/PurchaseDialog';
 import { Num } from '../../components/admin/profile';
 import { ChevronLeft, ChevronRight } from '../../components/icons';
 import { DISPLAY, cx } from '../../components/ui';
@@ -204,7 +205,7 @@ function Page({ ing, reload }: { ing: Ingredient; reload: () => void }) {
       </div>
 
       {buyFrom && (
-        <PurchaseSheet
+        <PurchaseDialog
           supplier={buyFrom}
           ingredientId={ing.id}
           currency={currency}
@@ -326,9 +327,9 @@ function SupplierPrices({ ing, currency, onBuy }: { ing: Ingredient; currency: s
                 {rows.map((r, i) => (
                   <tr key={r.supplier} className="border-t border-hairline">
                     <td className="max-w-[12rem] px-3 py-3">
-                      <Link to={`/admin/suppliers/${encodeURIComponent(r.supplier)}`} className="block truncate font-semibold hover:underline">
+                      <SupplierLink name={r.supplier} className="block truncate font-semibold hover:underline">
                         {r.supplier}
-                      </Link>
+                      </SupplierLink>
                       <span className="block text-[12px] text-ink-3">
                         {r.count} {r.count === 1 ? 'delivery' : 'deliveries'} · last {dayOnly.format(new Date(r.latestAt))}
                       </span>
