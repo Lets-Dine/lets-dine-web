@@ -19,6 +19,7 @@ import { DishDetailV2 } from './routes/DishDetailV2';
 import { Claim } from './routes/Claim';
 import { GetStarted } from './routes/GetStarted';
 import { Landing } from './routes/Landing';
+import { AppRedirect } from './routes/AppRedirect';
 import { Pricing } from './routes/Pricing';
 import { BlogIndex, BlogPost } from './routes/Blog';
 import { RestaurantPage } from './routes/RestaurantPage';
@@ -226,6 +227,7 @@ function AppRoutes() {
             <Routes>
               <Route path="/" element={<Landing />} />
               {/* The public, self-serve restaurant sign-up — what the landing page's "Get started" CTA points at. */}
+              <Route path="/app" element={<AppRedirect />} />
               <Route path="/get-started" element={<GetStarted />} />
               {/* Where an owner activates a restaurant that was already set up for them (from the order welcome screen). */}
               <Route path="/claim" element={<Claim />} />

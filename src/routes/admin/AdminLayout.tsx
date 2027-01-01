@@ -28,6 +28,7 @@ import { PrintAgent } from '../../components/admin/PrintAgent';
 import { KitchenWatch } from '../../components/admin/KitchenWatch';
 import { ServiceRequests } from '../../components/admin/ServiceRequests';
 import { BrandName } from '../../components/BrandName';
+import { AppNudge } from '../../components/admin/AppNudge';
 import { RestaurantCard } from '../../components/admin/RestaurantCard';
 import { LockedScreen, PlanChip, SubscriptionBanner } from '../../components/admin/SubscriptionBits';
 import { DISPLAY, GLASS, cx } from '../../components/ui';
@@ -546,6 +547,7 @@ function SignedIn({ allows, signOut }: { allows: (p: Permission) => boolean; sig
           </header>
 
           <main className="mx-auto w-full px-5 pb-[calc(6rem+var(--safe-b))] pt-6 sm:px-8 lg:max-w-[80%] lg:px-12 lg:py-9">
+            <AppNudge />
             {!locked && !onPlanPage && subscription.notice &&<SubscriptionBanner notice={subscription.notice} onDismiss={subscription.dismissNotice} />}
             {locked ? (
               canManagePlan ? (

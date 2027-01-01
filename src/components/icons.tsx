@@ -511,6 +511,16 @@ export const Android = ({ size = 16, className }: IconProps) => (
   </svg>
 );
 
+/** Google Play triangle, in the four Play colours. */
+export const PlayStore = ({ size = 16, className }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" className={className} aria-hidden>
+    <path fill="#00d2ff" d="M3.6 1.6c-.3.3-.5.8-.5 1.4v18c0 .6.2 1.1.5 1.4l.1.1L13.8 12.4v-.2L3.7 1.5z" />
+    <path fill="#ffce00" d="M17.2 15.8 13.8 12.4v-.2l3.4-3.4.1.1 4 2.3c1.1.6 1.1 1.7 0 2.3l-4 2.3z" />
+    <path fill="#f43b56" d="m17.3 15.7-3.5-3.5L3.6 22.4c.4.4 1 .4 1.7.1l12-6.8" />
+    <path fill="#00f076" d="M17.3 8.7 5.3 1.9c-.7-.4-1.3-.3-1.7.1l10.2 10.2z" />
+  </svg>
+);
+
 /** Stroke icons for the public restaurant page's quick actions and social row. */
 export const Phone = ({ size = 16, className }: IconProps) => (
   <svg {...base(size)} className={className}>

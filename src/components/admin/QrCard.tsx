@@ -18,8 +18,8 @@ export function tableUrl(slug: string, table: DiningTable, origin?: string): str
   return `${base}/r/${slug}/t/${table.qrToken}`;
 }
 
-export function QrImage({ value, className, logoUrl }: { value: string; className?: string; logoUrl?: string }) {
-  const matrix = useMemo(() => (logoUrl ? qrClearCentre(encodeQr(value, { ecl: 'Q' })) : encodeQr(value, { ecl: 'Q' })), [value, logoUrl]);
+export function QrImage({ value, className, logoUrl, label = 'QR code for this table', logoScale = 1 }: { value: string; className?: string; logoUrl?: string; label?: string; logoScale?: number }) {
+  const matrix = useMemo(() => (logoUrl ? qrClearCentre(encodeQr(value, { ecl: 'Q' }), logoScale) : encodeQr(value, { ecl: 'Q' })), [value, logoUrl, logoScale]);
   const dots = useMemo(() => qrDotsPath(matrix), [matrix]);
   const eyes = useMemo(() => qrEyesPath(matrix), [matrix]);
   return (
@@ -27,20 +27,20 @@ export function QrImage({ value, className, logoUrl }: { value: string; classNam
       viewBox={qrViewBox(matrix)}
       className={cx('block size-full', className)}
       role="img"
-      aria-label="QR code for this table"
+      aria-label={label}
     >
       <rect width="100%" height="100%" fill="var(--color-paper)" />
       <path d={dots} fill="#000000" />
       <path d={eyes.ring} fill="#000000" fillRule="evenodd" />
       <path d={eyes.pupil} fill="#000000" />
-      {logoUrl && <QrLogo extent={matrix.size + 4} href={logoUrl} />}
+      {logoUrl && <QrLogo extent={matrix.size + 4} href={logoUrl} scale={logoScale} />}
     </svg>
   );
 }
 
 /** Round restaurant mark in the middle of the code, ~24% of its width on a white disc — well inside what ecl Q can lose. `extent` is the full viewBox side, margin included. */
-function QrLogo({ extent, href }: { extent: number; href: string }) {
-  const r = extent * 0.12;
+function QrLogo({ extent, href, scale }: { extent: number; href: string; scale: number }) {
+  const r = extent * 0.12 * scale;
   const c = extent / 2;
   return (
     <g>

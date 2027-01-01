@@ -1,15 +1,13 @@
 import { Link, useLocation } from 'react-router-dom';
 import { BrandName, BrandLogo } from '../../components/BrandName';
 import { cx } from '../../components/ui';
-import { Android } from '../../components/icons';
+import { QrImage } from '../../components/admin/QrCard';
+import { PlayStore } from '../../components/icons';
+import { APP_LINK, PLAY_STORE_URL } from '../../platform/appLinks';
 import { RAIL } from './kit';
 import { scrollToSection } from './motion';
 import features from '../../content/features.json';
 import { legal } from '../../content/legal';
-
-// Drive share link ("Anyone with the link") to the APK. Empty hides the footer link.
-// ponytail: swap for the Play Store URL once the app is published.
-const ANDROID_APP_URL = 'https://drive.google.com/file/d/1BCQJkh5rb5_n3gwWvdfn0AfPKf2L8pc3/view?usp=drive_link';
 
 const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
   {
@@ -63,21 +61,25 @@ export function LandingFooter() {
               Restaurant software for Nepal: QR table ordering, POS, kitchen display, inventory, accounts and
               delivery, with verified dish ratings.
             </p>
-            {ANDROID_APP_URL && (
-              <div className="mt-8">
-                <h2 className="label text-ink-4">Download our app</h2>
-                <a
-                  href={ANDROID_APP_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="Download the FeastoX app for Android (APK)"
-                  className="group mt-4 inline-flex items-center gap-3 rounded-xl border border-hairline bg-[#171310] py-2.5 pl-3 pr-4 text-[#fdf6ee] transition-colors hover:text-flame-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flame-1"
-                >
-                  <Android size={22} className="text-[#3ddc84]" />
-                  <span className="text-[14px] font-medium">Android</span>
-                </a>
+            <div className="mt-8">
+              <h2 className="label text-ink-4">Get the app</h2>
+              <div className="mt-4 hidden size-40 overflow-hidden rounded-xl ring-1 ring-hairline ring-inset sm:block">
+                <QrImage value={APP_LINK} logoUrl="/feastox-transparent-icon-2048.png" label="QR code to download the FeastoX app" />
               </div>
-            )}
+              <a
+                href={PLAY_STORE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Get the FeastoX app on Google Play"
+                className="mt-4 inline-flex items-center gap-3 rounded-xl bg-[#171310] py-2.5 pl-3.5 pr-5 text-[#fdf6ee] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-flame-1"
+              >
+                <PlayStore size={24} />
+                <span className="flex flex-col leading-none">
+                  <span className="text-[9.5px] font-medium uppercase tracking-[0.08em] opacity-80">Get it on</span>
+                  <span className="mt-1 text-[16px] font-semibold">Google Play</span>
+                </span>
+              </a>
+            </div>
           </div>
 
           {COLUMNS.map((column) => (
